@@ -37,7 +37,7 @@ the guide that shows it in full.
    map](first-map.md) has the exact steps for Android, iOS, React Native, and
    WebAssembly.
 2. **Create the SDK and register a provider.** `MapSdk` starts with no
-   providers. Apply a credential with `setProviderCredential`, or register a
+   providers. Apply a credential with `configureProviderSet`, or register a
    URL-template base map. Calls into an unregistered contract throw
    `ProviderNotConfigured`.
 3. **Open the map and set the camera.** Give the map view an SDK instance and a

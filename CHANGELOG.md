@@ -4,6 +4,14 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the positioning chapter states the permission declarations)
+
+- The Android section asked for `ACCESS_FINE_LOCATION` at runtime without the manifest declaration the grant requires, and the iOS section stated the `Info.plist` key as a fact rather than a step. Both are now explicit steps, and the React Native section names the declarations its host app needs.
+
+### Fixed (2026-11-29 — the web entry point and the first-map calls name what ships)
+
+- The README's platform table named the React Native classes for the WebAssembly package, which exports `MapSdk` and `BrowserMapView`. The quickstart told every reader to apply a credential with `setProviderCredential`, a React Native convenience method; the cross-target call is `configureProviderSet`. The first-map page named three free gesture functions that do not exist; the camera exposes them as `panByScreenPixels`, `zoomByLevelsAroundScreenPoint` and `rotateByDegreesAroundScreenPoint`.
+
 ### Changed (2026-11-29 — the local gate checks the feature sets CI checks)
 
 - `scripts/run-gate.sh` ran fmt, workspace clippy and workspace tests with default features, while `format-and-lint` lints and tests with `--all-features` and adds the bench-feature budget test and the runnable rustdoc examples. A defect that only compiles under a non-default feature could pass the local stamp and fail in CI. The gate now runs clippy and the tests with `--all-features`, the bench-feature test and the doc tests, so its stamp covers what CI covers.
