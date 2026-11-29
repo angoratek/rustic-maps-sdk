@@ -85,9 +85,12 @@ permissions:
   contents: read
 
 jobs:
-  format-and-lint:
+  script-checks:
+    # Everything that needs no Rust toolchain (or only the workspace's own
+    # version line) runs first and fast, so a parity or version drift fails
+    # the pull request before any compilation starts.
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -118,39 +121,86 @@ jobs:
         # must be painted by a committed style artifact or documented in the
         # audit's allow-list. Node only, no toolchain needed.
         run: node scripts/check-style-layer-coverage.mjs
+
+  format:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+          components: rustfmt
       - name: Format check
         run: cargo fmt --all --check
+
+  clippy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Clippy
         run: cargo clippy --all-targets --all-features -- -D warnings
+
+  test:
+    # The unit and integration suite used to share this job with clippy,
+    # the bench-feature test and the doc tests: four distinct compilations
+    # in series. The jobs now run in parallel and share one cache key, so
+    # each reuses what the others built.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Walkthrough contract validation
         # Validates the committed contract, its references to the reference
         # flow steps and every published image it names. Reads local files
         # only; no network access.
         run: cargo run --quiet -p rustic-maps-walkthrough -- validate
-      # The unit/integration suite runs in this job instead of a separate
-      # workflow: clippy and nextest both compile the workspace, and a
-      # second workflow paid for a cold target directory every time
-      # (PLAN M16). The shared rust-cache and the already-built artifacts
-      # make the test step incremental.
       - name: Install cargo-nextest
         uses: taiki-e/install-action@e800962fea8b802cd1bd32c4e6f08fbda4bb0048 # nextest
       - name: Unit and integration tests
         run: cargo nextest run --all-features
+
+  bench-and-docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: Offline routing benchmark budget alarm
         # The benchmark support module and the Dijkstra reference search are
         # behind the non-default `bench` feature; this keeps the coarse
         # solve-budget test in the ordinary CI run.
         run: cargo test -p rustic-maps-core --features bench
-      # Runnable rustdoc examples are a standing convention; this step runs
-      # them and fails on any broken one. It currently runs zero tests (no
-      # `/// ``` ` fences exist yet) and is still a real gate: the first doc
-      # test that lands runs here and must pass.
       - name: Documentation tests (runnable rustdoc examples)
+        # Runnable rustdoc examples are a standing convention; this step runs
+        # them and fails on any broken one. It currently runs zero tests (no
+        # ``` fences exist yet) and is still a real gate: the first doc test
+        # that lands runs here and must pass.
         run: cargo test --workspace --doc
+
+  deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
       - name: Third-party license and advisory gates
         # Pinned: cargo-deny's config schema has drifted across versions
         # (the M0-era `[licensing]` section broke once already); the allow
