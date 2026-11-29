@@ -35,6 +35,7 @@ gate 'cargo clippy' cargo clippy --workspace --all-targets --all-features -- -D 
 gate 'cargo test' cargo test --workspace --all-features
 gate 'cargo test (bench feature)' cargo test -p rustic-maps-core --features bench
 gate 'cargo test (rustdoc)' cargo test --workspace --doc
+gate 'style artifact converter' node scripts/convert-vector-style-artifacts.mjs --check
 
 # The browser closure compiles only under the wasm32 target, so a native
 # clippy pass never sees it. The CI workflow lints this exact crate set;

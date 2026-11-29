@@ -24,7 +24,9 @@
 //   gates inside the layer filter, because neither has a direct property;
 // - symbol fields map to `text-field` fallbacks, `text-size`, `text-color`,
 //   `text-halo-color`, `text-halo-width`, `symbol-placement`,
-//   `symbol-sort-key` and `text-allow-overlap`.
+//   `symbol-sort-key` and `text-allow-overlap`; a symbol layer's `shield`
+//   block passes through unchanged, because the parser reads its members and
+//   already-scaled 0..=255 colour arrays as written.
 //
 // Usage: node scripts/convert-vector-style-artifacts.mjs [--check]
 
@@ -193,8 +195,13 @@ const combinedFilter = (artifactLayer) => {
 };
 
 /// The ordered text fallbacks as a `case` chain: the first fallback that the
-/// feature carries as a non-empty string wins, and no match yields "".
+/// feature carries as a non-empty string wins, and no match yields "". A
+/// single fallback needs no chain; it reads the attribute directly, as the
+/// committed documents do.
 const textFieldExpression = (fallbacks) => {
+  if (fallbacks.length === 1) {
+    return ["get", fallbacks[0]];
+  }
   let expression = "";
   for (let index = fallbacks.length - 1; index >= 0; index -= 1) {
     const key = fallbacks[index];
@@ -273,8 +280,88 @@ const layoutObject = (artifactLayer) => {
   };
 };
 
+/// The artifact key whose value is a symbol layer's badge block.
+const SHIELD_KEY = "shield";
+
+/// The index of the brace closing the JSON object that opens at `openIndex`,
+/// skipping braces inside strings.
+const matchingBraceIndex = (sourceText, openIndex) => {
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+  for (let index = openIndex; index < sourceText.length; index += 1) {
+    const character = sourceText[index];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (character === "\\") {
+        escaped = true;
+      } else if (character === '"') {
+        inString = false;
+      }
+      continue;
+    }
+    if (character === '"') {
+      inString = true;
+    } else if (character === "{") {
+      depth += 1;
+    } else if (character === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return index;
+      }
+    }
+  }
+  throw new Error("unterminated JSON object in the style artifact");
+};
+
+/// Every `"shield"` object's raw JSON text, in document order, so the block
+/// can be re-emitted exactly as the artifact spells it.
+const shieldObjectTexts = (sourceText) => {
+  const keyToken = `"${SHIELD_KEY}"`;
+  const texts = [];
+  let searchFrom = 0;
+  for (;;) {
+    const keyIndex = sourceText.indexOf(keyToken, searchFrom);
+    if (keyIndex === -1) {
+      return texts;
+    }
+    let index = keyIndex + keyToken.length;
+    while (index < sourceText.length && /\s/.test(sourceText[index])) {
+      index += 1;
+    }
+    if (sourceText[index] !== ":") {
+      searchFrom = index;
+      continue;
+    }
+    index += 1;
+    while (index < sourceText.length && /\s/.test(sourceText[index])) {
+      index += 1;
+    }
+    if (sourceText[index] !== "{") {
+      searchFrom = index;
+      continue;
+    }
+    const endIndex = matchingBraceIndex(sourceText, index);
+    texts.push(sourceText.slice(index, endIndex + 1));
+    searchFrom = endIndex + 1;
+  }
+};
+
+/// A shield block parsed so every number keeps the artifact's spelling. The
+/// committed documents carry `1.0` where `JSON.parse` alone would emit `1`,
+/// and the style parser reads the block verbatim, so the source number text
+/// is preserved with `JSON.rawJSON`.
+const parseShieldObject = (rawText) =>
+  JSON.parse(rawText, (key, value, context) => {
+    if (typeof value === "number" && context?.source !== undefined) {
+      return JSON.rawJSON(context.source);
+    }
+    return value;
+  });
+
 /// One artifact layer as a version-8 style layer.
-const styleLayer = (artifactLayer, styleName, index) => {
+const styleLayer = (artifactLayer, styleName, index, shieldValue) => {
   const layer = {
     id: `${styleName}-${index}`,
     type: artifactLayer.geometry_kind,
@@ -295,12 +382,20 @@ const styleLayer = (artifactLayer, styleName, index) => {
     layer.layout = layoutObject(artifactLayer);
   }
   layer.paint = paintObject(artifactLayer);
+  // The artifact's shield block already uses the parser's member names and
+  // 0..=255 colour arrays, so it passes through unchanged; the style parser
+  // reads it as the badge a symbol layer paints instead of plain text.
+  if (artifactLayer.geometry_kind === "symbol" && shieldValue) {
+    layer.shield = shieldValue;
+  }
   return layer;
 };
 
 /// One artifact as a complete version-8 document.
-const styleDocument = (artifact, sourceFileName) => {
+const styleDocument = (artifact, sourceFileName, sourceText) => {
   const styleName = basename(sourceFileName, ".json");
+  const rawShields = shieldObjectTexts(sourceText);
+  let shieldIndex = 0;
   const layers = [];
   if (artifact.background) {
     layers.push({
@@ -310,7 +405,17 @@ const styleDocument = (artifact, sourceFileName) => {
     });
   }
   artifact.layers.forEach((artifactLayer, index) => {
-    layers.push(styleLayer(artifactLayer, styleName, index));
+    let shieldValue;
+    if (artifactLayer.shield) {
+      if (shieldIndex >= rawShields.length) {
+        throw new Error(
+          `${sourceFileName}: a shield block is declared without raw text`,
+        );
+      }
+      shieldValue = parseShieldObject(rawShields[shieldIndex]);
+      shieldIndex += 1;
+    }
+    layers.push(styleLayer(artifactLayer, styleName, index, shieldValue));
   });
   return {
     version: 8,
@@ -322,6 +427,11 @@ const styleDocument = (artifact, sourceFileName) => {
 };
 
 const main = () => {
+  if (typeof JSON.rawJSON !== "function") {
+    throw new Error(
+      "the converter needs JSON.rawJSON to reproduce the committed number text; run it with Node 22 or newer",
+    );
+  }
   const checkOnly = process.argv.includes("--check");
   if (!checkOnly) {
     mkdirSync(outputDirectory, { recursive: true });
@@ -332,8 +442,9 @@ const main = () => {
     if (!existsSync(sourcePath)) {
       throw new Error(`the style artifact ${sourcePath} is missing`);
     }
-    const artifact = JSON.parse(readFileSync(sourcePath, "utf8"));
-    const document = styleDocument(artifact, sourceFileName);
+    const sourceText = readFileSync(sourcePath, "utf8");
+    const artifact = JSON.parse(sourceText);
+    const document = styleDocument(artifact, sourceFileName, sourceText);
     const output = `${JSON.stringify(document, null, 2)}\n`;
     const outputPath = join(outputDirectory, sourceFileName);
     if (checkOnly) {

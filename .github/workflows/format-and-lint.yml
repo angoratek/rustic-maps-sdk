@@ -95,6 +95,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          # The converter reproduces the committed number text with
+          # JSON.rawJSON, which Node 22 introduced.
+          node-version: 22
       - name: Workspace version sync
         # docs/Release.md (Versioning and identities): one version line. Cheap (bash only),
         # so it rides the ordinary lint gate as well as the release workflow.
@@ -121,6 +126,11 @@ jobs:
         # must be painted by a committed style artifact or documented in the
         # audit's allow-list. Node only, no toolchain needed.
         run: node scripts/check-style-layer-coverage.mjs
+      - name: Style artifact converter
+        # The committed version-8 style documents are generated from the style
+        # artifacts; --check fails when the converter and the committed
+        # documents drift. Node only, no toolchain needed.
+        run: node scripts/convert-vector-style-artifacts.mjs --check
 
   format:
     runs-on: ubuntu-latest
