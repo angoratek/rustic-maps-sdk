@@ -76,16 +76,67 @@ test('the round control starts the source, centres on the first fix and reports 
   expect(camera.latitude).toBeCloseTo(DEVICE_LATITUDE_DEGREES, 3);
   expect(camera.longitude).toBeCloseTo(DEVICE_LONGITUDE_DEGREES, 3);
 
-  // The panel's Stop action is the one stop surface.
+  // The panel's row offers the running source's Stop action, not Start.
+  await expect(page.locator('#device-location-start')).toBeHidden();
+  await expect(page.locator('#device-location-stop')).toBeVisible();
   await page.locator('#device-location-stop').click();
   await expect(page.locator('#my-location-control')).toHaveAttribute(
     'aria-pressed',
     'false',
   );
   await expect(page.locator('#device-location-status')).toHaveText('Off');
+  await expect(page.locator('#device-location-start')).toBeVisible();
+  await expect(page.locator('#device-location-stop')).toBeHidden();
   const stopped = await page.evaluate(() => window.mapDeviceLocationState());
   expect(stopped.isActive).toBe(false);
   expect(stopped.fix).toBeNull();
+});
+
+test('the layers panel Start action starts the source and Stop ends it', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['geolocation'], {
+    origin: HARNESS_ORIGIN,
+  });
+  await context.setGeolocation({
+    latitude: DEVICE_LATITUDE_DEGREES,
+    longitude: DEVICE_LONGITUDE_DEGREES,
+    accuracy: DEVICE_ACCURACY_METERS,
+  });
+  await page.goto('/');
+  await waitForMapTestReady(page);
+
+  // The location surface itself starts the source while it is off.
+  await open_map_layers_panel(page);
+  const start_action = page.locator('#device-location-start');
+  await expect(start_action).toBeVisible();
+  await expect(start_action).toHaveText('Show my location');
+  await expect(page.locator('#device-location-stop')).toBeHidden();
+  await start_action.click();
+
+  await expect
+    .poll(
+      () => page.evaluate(() => window.mapDeviceLocationState()?.fix?.latitude ?? null),
+      { timeout: DEVICE_FIX_TIMEOUT_MILLISECONDS },
+    )
+    .not.toBeNull();
+  expect(
+    (await page.evaluate(() => window.mapDeviceLocationState())).isActive,
+  ).toBe(true);
+  await expect(page.locator('#device-location-status')).toHaveText('Active');
+  await expect(page.locator('#device-location-stop')).toBeVisible();
+  await expect(page.locator('#device-location-stop')).toHaveText('Hide my location');
+  await expect(start_action).toBeHidden();
+
+  // Stop on the same surface ends the source and brings Start back.
+  await page.locator('#device-location-stop').click();
+  await expect(page.locator('#device-location-status')).toHaveText('Off');
+  await expect(start_action).toBeVisible();
+  await expect(page.locator('#device-location-stop')).toBeHidden();
+  expect(
+    (await page.evaluate(() => window.mapDeviceLocationState())).isActive,
+  ).toBe(false);
 });
 
 test('a denied permission is reported honestly to the controller, the panel and the chips', async ({

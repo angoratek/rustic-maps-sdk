@@ -484,7 +484,11 @@
             <h3 id="map-layers-location-heading">Device location</h3>
             <div class="map-layers-device-location-row">
               <p id="device-location-status" role="status">Off</p>
-              <button id="device-location-stop" type="button" class="quiet" hidden>Stop</button>
+              <!-- The source's one start/stop pair: Start shows while the
+                   source is off and Stop while it runs, so the location
+                   surface offers both acts without duplicating the row. -->
+              <button id="device-location-start" type="button" class="quiet">Show my location</button>
+              <button id="device-location-stop" type="button" class="quiet" hidden>Hide my location</button>
             </div>
           </section>
           <p id="map-layers-status" class="reason-strip" role="status" hidden></p>

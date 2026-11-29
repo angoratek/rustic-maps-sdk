@@ -34,8 +34,20 @@ export const MAP_LAYER_TRAFFIC_IDENTIFIER = 'map-layer-traffic';
 /** The panel's device-location status row. */
 export const DEVICE_LOCATION_STATUS_IDENTIFIER = 'device-location-status';
 
+/** The panel's Start action for the device-location source. */
+export const DEVICE_LOCATION_START_IDENTIFIER = 'device-location-start';
+
 /** The panel's Stop action for the device-location source. */
 export const DEVICE_LOCATION_STOP_IDENTIFIER = 'device-location-stop';
+
+/**
+ * The Start action's copy: the shared "Show my location" label the native
+ * reference applications use, so every target names the same act.
+ */
+export const DEVICE_LOCATION_START_ACTION_TEXT = 'Show my location';
+
+/** The Stop action's copy: the shared "Hide my location" label. */
+export const DEVICE_LOCATION_STOP_ACTION_TEXT = 'Hide my location';
 
 /** The origin field's "My location" chip. */
 export const ORIGIN_MY_LOCATION_CHIP_IDENTIFIER = 'origin-my-location';

@@ -283,6 +283,7 @@ const MAP_LAYERS_SOURCES = [
       'id="map-layers-control"',
       'id="map-layers-panel"',
       'id="device-location-status"',
+      'id="device-location-start"',
       'id="device-location-stop"',
       'id="origin-my-location"',
       'id="destination-my-location"',
