@@ -32,6 +32,8 @@ readonly REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly BINDING_CRATE_NAME="rustic-maps-native-core"
 readonly BINDING_CRATE_FFI_LIBRARY_NAME="librustic_maps.so"
 readonly GRADLE_ROOT="${REPO_ROOT}/platform/android"
+readonly GRADLE_VERSION="9.9.2"
+readonly GRADLE_WRAPPER_PROPERTIES="${GRADLE_ROOT}/gradle/wrapper/gradle-wrapper.properties"
 readonly GRADLE_MODULE_PATH="${GRADLE_ROOT}/maps-sdk-native"
 readonly KOTLIN_GENERATED_SOURCES_DIR="${GRADLE_MODULE_PATH}/src/main/kotlin"
 readonly JNILIBS_DIR="${GRADLE_MODULE_PATH}/src/main/jniLibs"
@@ -433,8 +435,18 @@ main() {
     echo "==> staging the licenses and third-party notices for the AAR"
     stage_license_notices_assets
 
-    echo "==> regenerating the Gradle wrapper at 9.9.2"
-    (cd "${GRADLE_ROOT}" && gradle --no-daemon -q wrapper --gradle-version 9.9.2)
+    if grep -q "gradle-${GRADLE_VERSION}-bin.zip" "${GRADLE_WRAPPER_PROPERTIES}"; then
+        # The wrapper is already at the pinned distribution, so the
+        # regeneration would rewrite identical files. Skipping it keeps the
+        # step a true no-op on re-run and leaves the host's Gradle release out
+        # of the build: the wrapper task refuses a properties file whose
+        # recorded checksum it cannot repeat, which an older host release
+        # cannot.
+        echo "==> the Gradle wrapper is already at ${GRADLE_VERSION}"
+    else
+        echo "==> regenerating the Gradle wrapper at ${GRADLE_VERSION}"
+        (cd "${GRADLE_ROOT}" && gradle --no-daemon -q wrapper --gradle-version "${GRADLE_VERSION}")
+    fi
 
     echo "==> assembling the one AAR"
     # `:maps-sdk` compiles the generated bindings, the ABI libraries and the
