@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — the browser package has one `MapCamera` shape)
+
+- **Breaking for `@angoratek/rustic-maps-sdk-web` consumers.** The canvas `MapCamera` now takes the contract's `GeographicCoordinate` record as its center, so both classes named `MapCamera` share one constructor: `new MapCamera({latitude, longitude}, zoomLevel, bearingDegrees, pitchDegrees)`. The old five-positional-argument constructor is gone. The `fittingBounds(southWestLatitude, …, maximumZoomLevel)` factory is renamed `fitBounds` and takes the contract records: `MapCamera.fitBounds(boundingBox, viewport, edgeInsets, maximumZoomLevel)`, with `{southWest, northEast}`, `{widthPixels, heightPixels}` and `{top, right, bottom, left}`. `BrowserMapView.fitBounds` keeps its explicit viewport arguments because the browser view has no attached surface; the page and the canvas tests construct cameras and fit routes through the unified shape. The first-map and search-and-routing WebAssembly examples, including their import and duplicate-declaration defects, now compile against it.
+
 ### Changed (2026-11-29 — surface frames reuse GPU buffers and one projection)
 
 - The native surface renderer created a fresh vertex and index buffer for every draw list each frame, and the tile path built the frame's view-projection matrix separately for requested-level culling, retained-level selection and fragment projection. Its per-draw-list upload slots now reuse their allocation until a payload outgrows it — the shared `ReusableUploadBuffer` the browser canvas already used, moved into `rustic-maps-rendering` — and one `FrameProjection` is threaded through all three stages. A steady frame allocates no GPU buffer and builds its projection once; the renderer reports its buffer allocation count and a unit test pins the single projection per frame.

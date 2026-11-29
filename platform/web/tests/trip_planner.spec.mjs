@@ -64,7 +64,8 @@ test('a keyless visitor plans any demo pair and starts the recorded trip', async
     const state = window.mapCameraState();
     const canvas = document.getElementById('map-canvas');
     const camera = new window.mapTest.MapCamera(
-      state.latitude, state.longitude, state.zoom, state.bearing, state.pitch);
+      { latitude: state.latitude, longitude: state.longitude },
+      state.zoom, state.bearing, state.pitch);
     const project = (latitude, longitude) => camera.projectToScreen(
       latitude, longitude, canvas.clientWidth, canvas.clientHeight, 60);
     return {

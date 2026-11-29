@@ -310,8 +310,10 @@ export function definePreferences(runtime) {
     runtime.state.camera_preset_animation = {
       start_camera: runtime.services.build_camera(),
       target_camera: new window.mapTest.MapCamera(
-        preset.latitude_degrees,
-        preset.longitude_degrees,
+        {
+          latitude: preset.latitude_degrees,
+          longitude: preset.longitude_degrees,
+        },
         preset.zoom_level,
         preset.bearing_degrees,
         preset.pitch_degrees,
@@ -327,8 +329,10 @@ export function definePreferences(runtime) {
   function apply_camera_preset_pose_immediately(preset) {
     runtime.services.select_camera_preset_button(preset.id);
     runtime.services.adopt_camera(new window.mapTest.MapCamera(
-      preset.latitude_degrees,
-      preset.longitude_degrees,
+      {
+        latitude: preset.latitude_degrees,
+        longitude: preset.longitude_degrees,
+      },
       preset.zoom_level,
       preset.bearing_degrees,
       preset.pitch_degrees,

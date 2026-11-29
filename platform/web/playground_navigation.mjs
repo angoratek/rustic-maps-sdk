@@ -1041,8 +1041,10 @@ export function defineNavigation(runtime) {
     runtime.services.apply_location_indicator(null, null);
     if (pre_trip_camera) {
       runtime.services.adopt_camera(new window.mapTest.MapCamera(
-        pre_trip_camera.centerLatitudeDegrees,
-        pre_trip_camera.centerLongitudeDegrees,
+        {
+          latitude: pre_trip_camera.centerLatitudeDegrees,
+          longitude: pre_trip_camera.centerLongitudeDegrees,
+        },
         pre_trip_camera.zoomLevel,
         pre_trip_camera.bearingDegrees,
         pre_trip_camera.pitchDegrees,
@@ -2221,19 +2223,18 @@ export function installNavigationPhase10(runtime) {
       if (fitted_camera === null || fitted_camera === undefined) {
         // The view answers null before its surface initializes (a route
         // planned while the renderer is still starting); the camera's own
-        // fitted constructor frames that route so the fit is not lost.
+        // fitted factory frames that route so the fit is not lost.
         try {
-          fitted_camera = window.mapTest.MapCamera.fittingBounds(
-            route_box.south_west.latitude,
-            route_box.south_west.longitude,
-            route_box.north_east.latitude,
-            route_box.north_east.longitude,
-            viewport.width,
-            viewport.height,
-            edge_insets.top,
-            edge_insets.right,
-            edge_insets.bottom,
-            edge_insets.left,
+          fitted_camera = window.mapTest.MapCamera.fitBounds(
+            {
+              southWest: route_box.south_west,
+              northEast: route_box.north_east,
+            },
+            {
+              widthPixels: viewport.width,
+              heightPixels: viewport.height,
+            },
+            edge_insets,
             TRIP_FIT_MAXIMUM_ZOOM_LEVEL,
           );
         } catch (fit_failure) {

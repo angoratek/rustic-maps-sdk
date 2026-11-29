@@ -117,8 +117,7 @@ async function require_test_canvas(page) {
           // double-free the moved binding).
           renderFrame: async (camera_pose, field_of_view_degrees) => {
             const camera = new window.mapTest.MapCamera(
-              camera_pose.latitude,
-              camera_pose.longitude,
+              { latitude: camera_pose.latitude, longitude: camera_pose.longitude },
               camera_pose.zoom,
               camera_pose.bearing,
               camera_pose.pitch,
@@ -137,8 +136,7 @@ async function require_test_canvas(page) {
               settle_frame += 1
             ) {
               const camera = new window.mapTest.MapCamera(
-                camera_pose.latitude,
-                camera_pose.longitude,
+                { latitude: camera_pose.latitude, longitude: camera_pose.longitude },
                 camera_pose.zoom,
                 camera_pose.bearing,
                 camera_pose.pitch,

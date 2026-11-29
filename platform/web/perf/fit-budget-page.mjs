@@ -92,8 +92,10 @@ window.runFitBudgetScenario = async ({
   // fit, not the surface's very first resolve.
   await view.renderFrame(
     new MapCamera(
-      FIT_CENTER_LATITUDE_DEGREES,
-      FIT_CENTER_LONGITUDE_DEGREES,
+      {
+        latitude: FIT_CENTER_LATITUDE_DEGREES,
+        longitude: FIT_CENTER_LONGITUDE_DEGREES,
+      },
       startZoomLevel,
       0,
       0,
@@ -105,8 +107,10 @@ window.runFitBudgetScenario = async ({
   // is the camera's own listing at that zoom.
   const servedZoomLevel = Math.min(fitZoomLevel, maximumZoomLevel);
   const probeCamera = new MapCamera(
-    FIT_CENTER_LATITUDE_DEGREES,
-    FIT_CENTER_LONGITUDE_DEGREES,
+    {
+      latitude: FIT_CENTER_LATITUDE_DEGREES,
+      longitude: FIT_CENTER_LONGITUDE_DEGREES,
+    },
     fitZoomLevel,
     0,
     0,
@@ -127,8 +131,10 @@ window.runFitBudgetScenario = async ({
     const renderStartedMilliseconds = performance.now();
     const statistics = await view.renderFrame(
       new MapCamera(
-        FIT_CENTER_LATITUDE_DEGREES,
-        FIT_CENTER_LONGITUDE_DEGREES,
+        {
+          latitude: FIT_CENTER_LATITUDE_DEGREES,
+          longitude: FIT_CENTER_LONGITUDE_DEGREES,
+        },
         fitZoomLevel,
         0,
         0,
@@ -173,8 +179,10 @@ window.runFitBudgetScenario = async ({
     const renderStartedMilliseconds = performance.now();
     const statistics = await view.renderFrame(
       new MapCamera(
-        FIT_CENTER_LATITUDE_DEGREES,
-        FIT_CENTER_LONGITUDE_DEGREES,
+        {
+          latitude: FIT_CENTER_LATITUDE_DEGREES,
+          longitude: FIT_CENTER_LONGITUDE_DEGREES,
+        },
         fitZoomLevel,
         0,
         0,
@@ -194,8 +202,10 @@ window.runFitBudgetScenario = async ({
   if (measureZ8Settle && firstFullFrameMilliseconds !== null) {
     const z8Camera = () =>
       new MapCamera(
-        FIT_CENTER_LATITUDE_DEGREES,
-        FIT_CENTER_LONGITUDE_DEGREES,
+        {
+          latitude: FIT_CENTER_LATITUDE_DEGREES,
+          longitude: FIT_CENTER_LONGITUDE_DEGREES,
+        },
         Z8_SETTLE_ZOOM_LEVEL,
         0,
         0,

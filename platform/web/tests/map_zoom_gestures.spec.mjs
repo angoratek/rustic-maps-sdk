@@ -28,8 +28,7 @@ async function ground_under_page_point(page, page_point_pixels) {
     ([page_point, field_of_view_degrees]) => {
       const state = window.mapCameraState();
       const live_camera = new window.mapTest.MapCamera(
-        state.latitude,
-        state.longitude,
+        { latitude: state.latitude, longitude: state.longitude },
         state.zoom,
         state.bearing,
         state.pitch,
@@ -52,8 +51,7 @@ async function screen_point_of(page, ground_coordinate) {
     ([ground, field_of_view_degrees]) => {
       const state = window.mapCameraState();
       const live_camera = new window.mapTest.MapCamera(
-        state.latitude,
-        state.longitude,
+        { latitude: state.latitude, longitude: state.longitude },
         state.zoom,
         state.bearing,
         state.pitch,

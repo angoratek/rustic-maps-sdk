@@ -1208,11 +1208,11 @@ impl BrowserMapView {
     /// Frames a bounding box in the caller's viewport and adopts the fitted
     /// camera — the browser shape of the contract's `MapView.fit_bounds`.
     ///
-    /// The viewport and insets are explicit arguments, exactly like
-    /// `MapCamera.fittingBounds` and `groundMetersPerScreenPixel`, because a
-    /// page frames its CSS-pixel viewport rather than the canvas' drawing
-    /// buffer. The fit is top-down and north-up and keeps the whole box
-    /// inside the inset area, clamped to `maximum_zoom_level`.
+    /// The viewport and insets are explicit arguments, like
+    /// `MapCamera.groundMetersPerScreenPixel`'s viewport, because a page
+    /// frames its CSS-pixel viewport rather than the canvas' drawing buffer.
+    /// The fit is top-down and north-up and keeps the whole box inside the
+    /// inset area, clamped to `maximum_zoom_level`.
     ///
     /// # Parameters
     /// - `south_west_latitude` / `south_west_longitude` — the box's
@@ -1233,8 +1233,9 @@ impl BrowserMapView {
     /// canonical, the viewport is not positive, the insets are negative or
     /// unusable, the maximum zoom is not finite, or the box spans no positive
     /// world area. A refused fit keeps the previous camera.
-    // The argument count is the JavaScript API's shape (a bounding box plus a
-    // viewport plus insets), matching `MapCamera.fittingBounds`.
+    // The argument count is the browser view's shape (a bounding box plus a
+    // viewport plus insets); the view has no attached surface to read the
+    // viewport from, so it takes one explicitly.
     #[allow(clippy::too_many_arguments)]
     #[wasm_bindgen(js_name = fitBounds)]
     pub fn fit_bounds(

@@ -85,8 +85,7 @@ async function require_test_canvas(page) {
           // `renderFrame` consumes the camera by value, so the frame builds
           // its own and never frees it.
           const camera = new window.mapTest.MapCamera(
-            camera_pose.latitude,
-            camera_pose.longitude,
+            { latitude: camera_pose.latitude, longitude: camera_pose.longitude },
             camera_pose.zoom,
             camera_pose.bearing,
             camera_pose.pitch,
