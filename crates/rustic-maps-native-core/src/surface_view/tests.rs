@@ -324,6 +324,9 @@ fn install_test_session(
         previous_label_placements: Vec::new(),
         zoom_transition: rustic_maps_rendering::ZoomTransition::new(),
         zoom_transition_clock_origin: std::time::Instant::now(),
+        overlay_content_revision: 0,
+        last_declared_overlay_revision: None,
+        last_declared_vector_base_content_revision: None,
     };
     *surface_view.surface_slot_lock() = SurfaceSlot::Idle(Box::new(surface_session));
     surface_view.camera_state_lock().viewport = Some(ViewportSize {

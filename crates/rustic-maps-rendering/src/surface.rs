@@ -66,8 +66,8 @@ use crate::headless::{
 };
 use crate::labels::{ClipSpaceGlyphVertex, LabelFont, LabelLayer};
 use crate::overlay::{
-    ClipSpaceOverlayVertex, MapOverlay, OVERLAY_TRIANGLE_VERTEX_COUNT, UNSCALED_DEVICE_PIXEL_RATIO,
-    overlay_triangle_vertices_for_layers,
+    ClipSpaceOverlayVertex, MapOverlay, OVERLAY_TRIANGLE_VERTEX_COUNT, OverlayTessellationCache,
+    OverlayTessellationKey, UNSCALED_DEVICE_PIXEL_RATIO, overlay_triangle_vertices_for_layers,
 };
 use crate::renderer::{CLEAR_COLOR_RGBA, ClipSpaceTileVertex, Renderer};
 use crate::reusable_upload_buffer::ReusableUploadBuffer;
@@ -531,6 +531,14 @@ pub struct SurfaceTileRenderer {
     /// Starts at the shared dark clear; a styled vector base replaces it with
     /// the style's own canvas background.
     clear_color: [f32; 4],
+    /// The declared overlay content revision of the following frames' overlay
+    /// layers, or `None` when no caller declared one (every frame then
+    /// re-tessellates). See [`Self::set_overlay_content_revision`].
+    overlay_content_revision: Option<u64>,
+    /// The camera-space overlay tessellation, reused across frames whose
+    /// declared revision, camera pose, viewport, field of view and device
+    /// pixel ratio all match.
+    overlay_tessellation_cache: OverlayTessellationCache,
 }
 
 impl SurfaceTileRenderer {
@@ -583,6 +591,8 @@ impl SurfaceTileRenderer {
             ),
             surface_format,
             clear_color: CLEAR_COLOR_RGBA,
+            overlay_content_revision: None,
+            overlay_tessellation_cache: OverlayTessellationCache::new(),
         })
     }
 
@@ -610,6 +620,24 @@ impl SurfaceTileRenderer {
     /// `setBackgroundColor` does.
     pub fn set_clear_color(&mut self, clear_color: [f32; 4]) {
         self.clear_color = clear_color;
+    }
+
+    /// Declares the overlay content revision of the overlay layers the
+    /// following frames draw.
+    ///
+    /// The renderer caches its camera-space overlay tessellation and reuses
+    /// it across frames whose content revision, camera pose, viewport, field
+    /// of view and device pixel ratio all match, so a static camera over an
+    /// unchanged overlay list skips the filled polygons' ear-clip
+    /// triangulation and the styled lines' thickening. Two frames declared
+    /// with the same revision must pass equal overlay layers; a content
+    /// change must advance the revision.
+    ///
+    /// A renderer that never receives a revision keeps the uncached
+    /// behavior and re-tessellates every frame, so the low-level render
+    /// entry points stay correct for callers that do not track one.
+    pub fn set_overlay_content_revision(&mut self, overlay_content_revision: u64) {
+        self.overlay_content_revision = Some(overlay_content_revision);
     }
 
     /// The cache of uploaded tile textures, for diagnostics (uploads vs
@@ -1043,22 +1071,53 @@ impl SurfaceTileRenderer {
         // The overlay layer assembles through the same camera pose as the
         // tile quads and draws after them; the composed layers' screen sizes
         // scale at emission, and no layer creates no buffer and no draw.
-        let overlay_vertices = overlay_triangle_vertices_for_layers(
-            camera,
-            viewport,
-            self.quad_composer.field_of_view_degrees(),
-            overlay_layers,
-            overlay_device_pixel_ratio,
-        );
-        let overlay_vertex_buffer = (!overlay_vertices.is_empty()).then(|| {
-            self.frame_buffers.overlay_vertices.upload(
+        // The tessellation is reused across frames whose declared content
+        // revision and pose match, so a static camera skips the filled
+        // polygons' ear-clip triangulation and the styled lines' thickening.
+        // The pose, viewport, field of view and device pixel ratio are part
+        // of the key because the emitted geometry is screen-space: a camera
+        // move re-tessellates even at an unchanged revision. A caller that
+        // declared no revision keeps the uncached path.
+        let field_of_view_degrees = self.quad_composer.field_of_view_degrees();
+        let overlay_tessellation_key =
+            self.overlay_content_revision
+                .map(|content_revision| OverlayTessellationKey {
+                    content_revision,
+                    camera: *camera,
+                    viewport: *viewport,
+                    field_of_view_degrees,
+                    device_pixel_ratio: overlay_device_pixel_ratio,
+                });
+        let (overlay_vertices, overlay_vertices_were_rebuilt) = self
+            .overlay_tessellation_cache
+            .tessellation(overlay_tessellation_key, || {
+                overlay_triangle_vertices_for_layers(
+                    camera,
+                    viewport,
+                    field_of_view_degrees,
+                    overlay_layers,
+                    overlay_device_pixel_ratio,
+                )
+            });
+        // A reused tessellation keeps the slot's upload from the frame that
+        // built it; a rebuilt one uploads through the slot, which reuses the
+        // allocation when it is large enough.
+        let overlay_vertex_count = overlay_vertices.len();
+        let overlay_vertex_buffer = if overlay_vertices.is_empty() {
+            None
+        } else if overlay_vertices_were_rebuilt
+            || self.frame_buffers.overlay_vertices.buffer().is_none()
+        {
+            Some(self.frame_buffers.overlay_vertices.upload(
                 &device,
                 &queue,
                 "rustic-maps-rendering-surface-overlay-vertices",
                 wgpu::BufferUsages::VERTEX,
-                &encoded_overlay_vertices(&overlay_vertices),
-            )
-        });
+                &encoded_overlay_vertices(overlay_vertices),
+            ))
+        } else {
+            self.frame_buffers.overlay_vertices.buffer().cloned()
+        };
 
         // The location-indicator layer assembles through the same camera pose
         // and draws through the same overlay pipeline after the overlays; a
@@ -1212,7 +1271,7 @@ impl SurfaceTileRenderer {
             if let Some(overlay_vertex_buffer) = &overlay_vertex_buffer {
                 render_pass.set_pipeline(&self.overlay_pipeline);
                 render_pass.set_vertex_buffer(0, overlay_vertex_buffer.slice(..));
-                let overlay_vertex_count = u32::try_from(overlay_vertices.len())
+                let overlay_vertex_count = u32::try_from(overlay_vertex_count)
                     .expect("the overlay triangle list stays inside u32");
                 render_pass.draw(0..overlay_vertex_count, 0..1);
             }
@@ -1271,7 +1330,7 @@ impl SurfaceTileRenderer {
         Ok(
             SurfaceFrameStatistics::from_frame_readiness_and_overlay_vertices(
                 prepared_tiles,
-                overlay_vertices.len(),
+                overlay_vertex_count,
             ),
         )
     }
