@@ -4,6 +4,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — the lint workflow runs its checks in parallel)
+
+- `format-and-lint` ran fmt, clippy, the test suite, the bench-feature test, the doc tests and the license gates in one job: four distinct workspace compilations in series on the critical path. It is now six jobs — script checks, format, clippy, test, bench-and-docs and deny — that run in parallel and share one cache key, and the Node-only parity checks finish before any compilation starts.
+
+
 ### Changed (2026-11-29 — the React Native workflow checks binding drift once)
 
 - `rn-app-shell` generated the bindings and ran `--check` in its first job, and a separate `rn-binding-drift` job repeated both steps with its own checkout, dependency install and cache. The drift guarantee is unchanged — `--check` regenerates into a temporary tree and compares every generated file — and a React Native change now pays one setup instead of two.
