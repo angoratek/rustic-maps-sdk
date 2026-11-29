@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — the provider layer moves to 0.6.0 and HERE raster registers)
+
+- Every `everymap-*` dependency is now 0.6.0, whose additions are HERE's raster tile provider and the verbose constructors; no SDK code changed for it. HERE's catalog row declares `raster_tiles` and fills the raster slot with `HereRasterTileProvider` through the existing vendor implementations, with a 30-day tile cache ceiling and a maximum zoom of 20. `platform/providers.json` and its iOS mirror carry the same served contract, cache term, zoom and a Raster Tile API fixture route. A committed neutral PNG and an integration test prove the catalog fills the slot and replays the tile over the loopback fixture server while the observed request carries a redacted `apiKey`. The fixture provenance manifest records provider layer 0.6 / resolved 0.6.0 with all 53 source versions reviewed.
+
 ### Added (2026-11-29 — golden regeneration can be checked byte for byte)
 
 - `UPDATE_GOLDENS=check` writes every regenerated golden scene into a temporary directory (overridable with `GOLDEN_REGENERATION_DIRECTORY`) and never over a committed fixture. A byte difference fails naming the fixture, the first differing byte, the per-channel error spread and the differing region, so a stale baseline cannot hide behind the tolerance. It is a reference-machine check, not a CI step. Two consecutive runs here wrote byte-identical PNGs for all 25 fixtures; the four that differ from the committed bytes on this machine (demotiles, place labels, road names, route line) remain within the unchanged tolerance, with road names closest to the outlier-fraction limit at 0.01978, and the committed goldens were left unchanged because the evidence does not show them stale.
