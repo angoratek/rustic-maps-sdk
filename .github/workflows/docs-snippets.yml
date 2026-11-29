@@ -28,6 +28,13 @@ on:
       - "platform/web/**"
       - "platform/web/types/**"
       - "crates/rustic-maps-native-core/src/rustic_maps.udl"
+      - "crates/geospatial-types/src/**"
+      - "crates/rustic-maps-rendering/src/**"
+      - "crates/rustic-maps-core/src/**"
+      - "crates/rustic-maps-positioning/src/**"
+      - "crates/rustic-maps-navigation/src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "platform/ios/Sources/MapNativeCoreUI/MapView.swift"
       - ".github/workflows/docs-snippets.yml"
   pull_request:
@@ -43,6 +50,13 @@ on:
       - "platform/web/**"
       - "platform/web/types/**"
       - "crates/rustic-maps-native-core/src/rustic_maps.udl"
+      - "crates/geospatial-types/src/**"
+      - "crates/rustic-maps-rendering/src/**"
+      - "crates/rustic-maps-core/src/**"
+      - "crates/rustic-maps-positioning/src/**"
+      - "crates/rustic-maps-navigation/src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
       - "platform/ios/Sources/MapNativeCoreUI/MapView.swift"
       - ".github/workflows/docs-snippets.yml"
 
@@ -90,7 +104,7 @@ jobs:
   # against real declarations, never a hand-written stand-in.
   typescript-snippets:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,6 +113,12 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Fetch the locked dependencies
+        # The Rust fence check compiles natively against the workspace crates
+        # with `--offline`; fetching the whole lock first means every crate the
+        # native dependency graph needs is already in the registry cache.
+        run: cargo fetch --locked
 
       - name: Compile the wasm bindings
         # Library only: the crate's `uniffi-bindgen` binary is a native tool

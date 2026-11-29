@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Added (2026-11-29 — Rust snippets are compile-checked)
+
+- `scripts/check-doc-snippets.mjs` now type-checks every Rust fence against the workspace crates as well as parsing it. The harness generates a standalone crate under `target/docs-snippets/` with one module per fence, path dependencies on the crates the fences import and a copy of the workspace lock, then runs `cargo check --offline` once for the whole set. A fence using `?` is compiled as the body of a `Result` function, and the positioning excerpt receives the same ambient `route` and `pace` context the Swift checker supplies. A compile error names the chapter and line, and `--self-test` proves the checker rejects an injected type error. The check adds no dependency and needs no network access.
+
 ### Added (2026-11-29 — Rust snippets are parse-checked)
 
 - `scripts/check-doc-snippets.mjs` now recognises `rust` and `rs` fences and parses each one with `rustfmt --edition 2021 --emit stdout`, so formatting differences never fail. A statement fragment is wrapped in `fn main` unless it already defines one. The seven Rust snippets under `site/book-src` are checked by default and under `--langs rust --strict`; a missing `rustfmt` is reported as unavailable. Compilation against the SDK crates is a later step.
