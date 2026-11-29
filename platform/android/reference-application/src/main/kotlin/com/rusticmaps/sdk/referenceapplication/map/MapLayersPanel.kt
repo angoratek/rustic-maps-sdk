@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -242,6 +243,7 @@ fun MapLayersPanel(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clickable { applicationState.closeMapLayersPanel() }
+                    .minimumInteractiveComponentSize()
                     .testTag(ReferenceApplicationConstants.MAP_LAYERS_CLOSE_TEST_TAG),
             )
         }
@@ -469,6 +471,7 @@ private fun OverlaysSection(applicationState: ReferenceApplicationState) {
                     applicationState.clearTheOverlaysOnSurface()
                     applicationState.clearSceneToggles()
                 }
+                .minimumInteractiveComponentSize()
                 .padding(vertical = ReferenceAppUXDimensions.StackTight),
         )
     }

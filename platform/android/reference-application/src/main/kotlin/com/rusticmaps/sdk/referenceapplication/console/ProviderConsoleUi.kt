@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -255,6 +256,7 @@ private fun ConsoleHeader(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clickable { applicationState.dismissProviderConsole() }
+                    .minimumInteractiveComponentSize()
                     .testTag(ReferenceApplicationConstants.DEVELOPER_CONSOLE_CLOSE_TEST_TAG),
             )
         }

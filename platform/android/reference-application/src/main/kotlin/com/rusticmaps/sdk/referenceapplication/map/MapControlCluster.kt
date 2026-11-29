@@ -271,7 +271,16 @@ fun CompassControl(
                     color = MaterialTheme.colorScheme.outlineVariant,
                     shape = CircleShape,
                 )
-                .clickable { applicationState.onCompassControlRequested() },
+                .clickable(
+                    onClickLabel =
+                        ReferenceApplicationConstants.MAP_CONTROL_COMPASS_ACCESSIBILITY_TEXT,
+                ) {
+                    applicationState.onCompassControlRequested()
+                }
+                .semantics {
+                    this.contentDescription =
+                        ReferenceApplicationConstants.MAP_CONTROL_COMPASS_ACCESSIBILITY_TEXT
+                },
             contentAlignment = Alignment.Center,
         ) {
             Text(
