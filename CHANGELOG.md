@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the browser e2e workflow watches its whole closure)
+
+- `.github/workflows/wasm-e2e.yml` triggered only for part of its browser closure: a change to the style, glyph, positioning, providers or refapp crates, or to either contract file, merged without the browser suite or the contract-drift check, because `platform/web/tests/contract_sync.mjs` runs only from that suite. The missing paths now trigger the workflow on push and on pull request.
+
 ### Fixed (2026-11-29 — the positioning chapter states the permission declarations)
 
 - The Android section asked for `ACCESS_FINE_LOCATION` at runtime without the manifest declaration the grant requires, and the iOS section stated the `Info.plist` key as a fact rather than a step. Both are now explicit steps, and the React Native section names the declarations its host app needs.
