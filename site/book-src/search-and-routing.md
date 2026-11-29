@@ -36,8 +36,10 @@ Each surface shows the disabled-with-reason sentence:
 | WebAssembly | No reason line. The browser API exposes `routeCapabilities()`; the demo sends the selected pair and the route card states the mode and strategy. | No reason line. The selected strategy is sent, and the provider's documented ranking applies. |
 
 On Android, iOS and React Native, a capability read that fails because no
-routing provider is installed disables both mode choices and Shortest with the
-contract's sentence, `no 'RoutingProvider' provider is configured`.
+routing provider is installed disables both mode choices and Shortest, with
+the reference application's sentence `no 'RoutingProvider' provider is
+configured`. The SDK error the application maps reads
+`no provider configured for RoutingProvider`.
 
 ## The calls
 

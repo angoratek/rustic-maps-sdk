@@ -4,15 +4,17 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — one rule for error details, and details read as sentences)
+
+- Three pages disagreed on an error's detail: the contract said not to display it without your own wording, the API reference called it safe to show to a developer, and the contract chapter said to surface it as it arrives. All three now say the detail is written for a developer and the application supplies the user wording. The cache and offline reasons also reached the bindings as their debug names (`StoreUnavailable`); the reason types now render sentences (`the backing store could not be opened`), the binding detail carries the sentence, and the guide attributes the reference application's capability sentence to the application rather than to the SDK.
+
 ### Changed (2026-11-29 — the macOS snippet check runs only when native snippets can change)
 
 - `docs-snippets` ran its macOS `native-snippets` job for every path the workflow watched, including browser, React Native and reference-application changes that cannot reach a Swift or Kotlin snippet. A `changes` job now classifies the diff first, and the macOS job runs only for a chapter, the snippet manifest, the checker, the contract file or the mirrored `MapView.swift`. That file, which the Swift snippet mirrors, was missing from the trigger and is now included.
 
-
 ### Fixed (2026-11-29 — the addition-only promise names its closed sets)
 
 - The contract page promised that an upgrade never rewrites consumer calls, but two shapes are closed sets: the error's variants and `ProviderContract`. Adding a variant to either is an addition under the rule, yet an exhaustive Swift `switch` over the generated `SdkError` enum stops compiling until it gains a `default` arm. The page now says which shapes are closed, what an addition means for an exhaustive match, and that the changelog names every new variant.
-
 
 ### Fixed (2026-11-29 — public rustdoc carries no internal round vocabulary)
 

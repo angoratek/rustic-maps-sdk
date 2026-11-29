@@ -209,10 +209,10 @@ impl From<SDKError> for SdkError {
                 Self::ProviderNotConfigured { contract_name }
             }
             SDKError::CacheOperationFailure(reason) => Self::CacheOperationFailure {
-                detail: format!("{reason:?}"),
+                detail: reason.to_string(),
             },
             SDKError::OfflineRoutingFailure(reason) => Self::OfflineRoutingFailure {
-                detail: format!("{reason:?}"),
+                detail: reason.to_string(),
             },
             // Every core variant now has its own binding variant, so there is
             // no catch-all: a new core failure must choose its surface
@@ -283,7 +283,7 @@ mod tests {
         match cache_failure {
             SdkError::CacheOperationFailure { detail } => {
                 assert!(
-                    detail.contains("StoreUnavailable"),
+                    detail.contains("backing store could not be opened"),
                     "the reason survives into the detail, got {detail:?}"
                 );
             }
@@ -416,13 +416,16 @@ mod tests {
         .into();
         assert_eq!(
             offline.to_string(),
-            "offline routing failure: ArchiveMalformed"
+            "offline routing failure: the archive header or offsets are malformed"
         );
         let cache: SdkError = SDKError::CacheOperationFailure(
             geospatial_types::CacheOperationFailureReason::WriteRejected,
         )
         .into();
-        assert_eq!(cache.to_string(), "cache operation failure: WriteRejected");
+        assert_eq!(
+            cache.to_string(),
+            "cache operation failure: a write or eviction could not complete within budget"
+        );
     }
 
     #[test]

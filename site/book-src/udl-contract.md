@@ -113,7 +113,8 @@ policy records.
 
 Every failure the contract declares is one variant of `SdkError`. A variant that
 carries a `detail` field carries the provider's or the validator's reason
-verbatim: surface that text as it arrives. `ProviderNotConfigured` carries the
+verbatim: keep it as it arrives, and show users your own wording.
+`ProviderNotConfigured` carries the
 contract name instead of a detail string, and `RateLimitExhausted` carries no
 payload. Retry `NetworkRequestFailed` with backoff, `RateLimitExhausted` after
 the next refill, and `RenderingSurfaceUnavailable` on the next frame. The other
