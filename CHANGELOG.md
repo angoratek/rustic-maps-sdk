@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — tile cache eviction is ordered instead of scanned)
+
+- The encoded-payload pool and the GPU texture cache found their least recently used entry by scanning every entry on each eviction, so a pan that inserted many tiles rescanned the whole cache each time. Both now keep their access stamps in a shared ordered index: the victim is the first ordered entry, and recording a use is one removal plus one insertion. Eviction behaviour is unchanged and the cache tests pass.
+
 ### Changed (2026-11-29 — every workflow job has a timeout)
 
 - No workflow job set `timeout-minutes`, so a hung build, a browser server that never answers or a deadlocked test run could hold a runner for the 360-minute default and block its concurrency group. Every job in every workflow now carries a cap of roughly twice its observed duration.
