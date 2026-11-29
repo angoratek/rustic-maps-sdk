@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — the local gate checks the feature sets CI checks)
+
+- `scripts/run-gate.sh` ran fmt, workspace clippy and workspace tests with default features, while `format-and-lint` lints and tests with `--all-features` and adds the bench-feature budget test and the runnable rustdoc examples. A defect that only compiles under a non-default feature could pass the local stamp and fail in CI. The gate now runs clippy and the tests with `--all-features`, the bench-feature test and the doc tests, so its stamp covers what CI covers.
+
 ### Changed (2026-11-29 — the Android build skips wrapper regeneration when it is already pinned)
 
 - `scripts/build-android.sh` regenerated the Gradle wrapper on every run with whatever host `gradle` it found, and the wrapper task refuses a properties file that records a `distributionSha256Sum` the task configuration does not repeat. On a host whose Gradle is older than the pinned 9.9.2 the step failed before the AAR was assembled. It is now a no-op when the wrapper already points at the pinned distribution, so a normal checkout builds with any host Gradle and the pin stays where it is.
