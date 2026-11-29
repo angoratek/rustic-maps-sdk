@@ -14,6 +14,7 @@
 //! encoded-payload pool's byte budget idea: as with the pool, a single
 //! oversized texture is kept alone rather than flash the map.
 
+use crate::recency_order::RecencyOrder;
 use crate::tile_key::TileKey;
 use std::collections::HashMap;
 use wgpu::{BindGroup, Texture};
@@ -59,7 +60,9 @@ impl GpuTileTexture {
 pub struct GpuTileTextureCache {
     maximum_stored_bytes: u64,
     stored_bytes: u64,
-    recency_counter: u64,
+    /// Access order over the uploaded tiles, so the eviction victim is the
+    /// first ordered entry instead of a scan of the map.
+    recency_order: RecencyOrder<TileKey>,
     /// Diagnostics: uploads ever inserted (each insert decodes and copies a
     /// payload onto the device), and lookups served by an existing upload.
     total_upload_count: u64,
@@ -73,7 +76,7 @@ impl GpuTileTextureCache {
         Self {
             maximum_stored_bytes,
             stored_bytes: 0,
-            recency_counter: 0,
+            recency_order: RecencyOrder::new(),
             total_upload_count: 0,
             total_cache_hit_count: 0,
             entries: HashMap::new(),
@@ -94,9 +97,8 @@ impl GpuTileTextureCache {
     /// inside a frame cannot remove an entry a later quad of the same frame
     /// reuses.
     pub(crate) fn touch(&mut self, tile_key: &TileKey) -> bool {
-        if let Some(cache_entry) = self.entries.get_mut(tile_key) {
-            self.recency_counter += 1;
-            cache_entry.last_accessed_recency = self.recency_counter;
+        if self.entries.contains_key(tile_key) {
+            self.mark_recent(tile_key);
             true
         } else {
             false
@@ -111,14 +113,30 @@ impl GpuTileTextureCache {
         tile_key: &TileKey,
         pool_revision: u64,
     ) -> Option<(&Texture, &BindGroup)> {
-        let cache_entry = self.entries.get_mut(tile_key)?;
-        if !cache_entry.matches_pool_revision(pool_revision) {
+        let matches_revision = self
+            .entries
+            .get(tile_key)
+            .is_some_and(|cache_entry| cache_entry.matches_pool_revision(pool_revision));
+        if !matches_revision {
             return None;
         }
-        self.recency_counter += 1;
-        cache_entry.last_accessed_recency = self.recency_counter;
+        self.mark_recent(tile_key);
         self.total_cache_hit_count += 1;
-        Some((&cache_entry.texture, &cache_entry.bind_group))
+        self.entries
+            .get(tile_key)
+            .map(|cache_entry| (&cache_entry.texture, &cache_entry.bind_group))
+    }
+
+    /// Records the entry as the most recently used, in the entry itself and
+    /// in the cache's recency order.
+    fn mark_recent(&mut self, tile_key: &TileKey) {
+        let Some(cache_entry) = self.entries.get_mut(tile_key) else {
+            return;
+        };
+        let previous_stamp =
+            (cache_entry.last_accessed_recency != 0).then_some(cache_entry.last_accessed_recency);
+        let stamp = self.recency_order.note(*tile_key, previous_stamp);
+        cache_entry.last_accessed_recency = stamp;
     }
 
     /// Stores a fresh upload, evicting least-recently-used entries until the
@@ -133,7 +151,6 @@ impl GpuTileTextureCache {
         bind_group: BindGroup,
         texture_bytes: u64,
     ) {
-        self.recency_counter += 1;
         self.total_upload_count += 1;
         if let Some(previous_entry) = self.entries.insert(
             tile_key,
@@ -142,12 +159,15 @@ impl GpuTileTextureCache {
                 texture,
                 bind_group,
                 texture_bytes,
-                last_accessed_recency: self.recency_counter,
+                last_accessed_recency: 0,
             },
         ) {
             self.stored_bytes -= previous_entry.texture_bytes;
+            self.recency_order
+                .forget(previous_entry.last_accessed_recency);
         }
         self.stored_bytes += texture_bytes;
+        self.mark_recent(&tile_key);
         self.evict_until_within_budget();
     }
 
@@ -156,26 +176,28 @@ impl GpuTileTextureCache {
     /// replaced or no longer holds. Called by the renderer once per frame
     /// against the pool's current revisions.
     pub(crate) fn retain_matching(&mut self, mut matches: impl FnMut(&TileKey, u64) -> bool) {
-        self.entries.retain(|tile_key, cache_entry| {
-            let keep = matches(tile_key, cache_entry.pool_revision);
-            if !keep {
+        let stale_entries: Vec<(TileKey, u64)> = self
+            .entries
+            .iter()
+            .filter(|(tile_key, cache_entry)| !matches(tile_key, cache_entry.pool_revision))
+            .map(|(tile_key, cache_entry)| (*tile_key, cache_entry.last_accessed_recency))
+            .collect();
+        for (tile_key, recency_stamp) in stale_entries {
+            if let Some(cache_entry) = self.entries.remove(&tile_key) {
                 self.stored_bytes -= cache_entry.texture_bytes;
+                self.recency_order.forget(recency_stamp);
             }
-            keep
-        });
+        }
     }
 
     fn evict_until_within_budget(&mut self) {
         while self.stored_bytes > self.maximum_stored_bytes && self.entries.len() > 1 {
-            let eviction_candidate = self
-                .entries
-                .iter()
-                .min_by_key(|(_, cache_entry)| cache_entry.last_accessed_recency)
-                .map(|(tile_key, _)| *tile_key);
-            match eviction_candidate {
+            match self.recency_order.least_recent() {
                 Some(candidate) => {
                     if let Some(evicted_entry) = self.entries.remove(&candidate) {
                         self.stored_bytes -= evicted_entry.texture_bytes;
+                        self.recency_order
+                            .forget(evicted_entry.last_accessed_recency);
                     }
                 }
                 None => break,

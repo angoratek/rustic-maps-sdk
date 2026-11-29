@@ -5,11 +5,14 @@
 //! the renderer reads an entry, uploads it to device memory, and lets the
 //! recency order decide which payloads leave first.
 
+use crate::recency_order::RecencyOrder;
 use crate::tile_key::TileKey;
 use std::collections::HashMap;
 
 struct PoolEntry {
     encoded_image_bytes: Vec<u8>,
+    /// The stamp this entry holds in the pool's recency order; zero before
+    /// the entry is first noted.
     last_accessed_recency: u64,
     /// Monotonic stamp distinguishing this payload's contents from every
     /// payload ever stored under the same tile key. The GPU texture cache
@@ -24,7 +27,9 @@ struct PoolEntry {
 pub struct TileTexturePool {
     maximum_stored_bytes: u64,
     stored_bytes: u64,
-    recency_counter: u64,
+    /// Access order over the pooled tiles, so the eviction victim is the
+    /// first ordered entry instead of a scan of the map.
+    recency_order: RecencyOrder<TileKey>,
     /// Monotonic source of payload revisions: every insert or replace stamp
     /// the next value, so a payload's revision is unique among all payloads
     /// the pool ever held.
@@ -38,7 +43,7 @@ impl TileTexturePool {
         Self {
             maximum_stored_bytes,
             stored_bytes: 0,
-            recency_counter: 0,
+            recency_order: RecencyOrder::new(),
             revision_counter: 0,
             entries: HashMap::new(),
         }
@@ -60,19 +65,18 @@ impl TileTexturePool {
             },
         ) {
             self.stored_bytes -= previous_entry.encoded_image_bytes.len() as u64;
+            self.recency_order
+                .forget(previous_entry.last_accessed_recency);
         }
         self.stored_bytes += payload_bytes;
         self.touch(&tile_key);
         while self.stored_bytes > self.maximum_stored_bytes && self.entries.len() > 1 {
-            let eviction_candidate = self
-                .entries
-                .iter()
-                .min_by_key(|(_, pool_entry)| pool_entry.last_accessed_recency)
-                .map(|(tile_key, _)| *tile_key);
-            match eviction_candidate {
+            match self.recency_order.least_recent() {
                 Some(candidate) => {
                     if let Some(evicted_entry) = self.entries.remove(&candidate) {
                         self.stored_bytes -= evicted_entry.encoded_image_bytes.len() as u64;
+                        self.recency_order
+                            .forget(evicted_entry.last_accessed_recency);
                     }
                 }
                 None => break,
@@ -127,6 +131,7 @@ impl TileTexturePool {
         match self.entries.remove(tile_key) {
             Some(pool_entry) => {
                 self.stored_bytes -= pool_entry.encoded_image_bytes.len() as u64;
+                self.recency_order.forget(pool_entry.last_accessed_recency);
                 true
             }
             None => false,
@@ -144,9 +149,11 @@ impl TileTexturePool {
     }
 
     fn touch(&mut self, tile_key: &TileKey) {
-        self.recency_counter += 1;
         if let Some(pool_entry) = self.entries.get_mut(tile_key) {
-            pool_entry.last_accessed_recency = self.recency_counter;
+            let previous_stamp =
+                (pool_entry.last_accessed_recency != 0).then_some(pool_entry.last_accessed_recency);
+            let stamp = self.recency_order.note(*tile_key, previous_stamp);
+            pool_entry.last_accessed_recency = stamp;
         }
     }
 }

@@ -33,6 +33,7 @@ pub mod location_indicator;
 pub mod overlay;
 pub mod prefetch;
 pub mod projection;
+mod recency_order;
 pub mod renderer;
 pub mod source_binding;
 pub mod sprite;
