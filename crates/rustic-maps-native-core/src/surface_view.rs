@@ -2356,11 +2356,15 @@ impl MapView {
         // unchanged overlay list is never deep-cloned per frame and every
         // route line, marker, pin and traffic width keeps its declared point
         // size on a 2× or 3× surface.
-        let base_overlays: &[RenderingMapOverlay] =
-            vector_base_frame.as_ref().map_or(&[], |vector_base_frame| {
-                vector_base_frame.overlays.as_slice()
+        // The base's shared runs become borrowed slices once per frame, then
+        // the caller's own overlay list paints last. Building the slice list
+        // copies run pointers, never the styled geometry.
+        let mut overlay_layers: Vec<&[RenderingMapOverlay]> = vector_base_frame
+            .as_ref()
+            .map_or_else(Vec::new, |vector_base_frame| {
+                vector_base_frame.overlays.as_layer_slices()
             });
-        let overlay_layers = [base_overlays, overlays];
+        overlay_layers.push(overlays);
         // The vector base's place names draw over its geometry through the
         // label-aware entry point, using the style-derived candidates the
         // frame resolved and the glyph font the style's own endpoint served.

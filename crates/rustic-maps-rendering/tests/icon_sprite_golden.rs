@@ -251,13 +251,14 @@ async fn the_icon_sprite_style_renders_icons_and_text_over_recorded_tiles() {
         renderer.set_clear_color_rgba(background);
     }
     let (mut pool, prepared_tiles) = fill_raster_pool_and_prepare(&camera);
+    let base_overlays = vector_base_frame.overlays.materialize_flat_overlays();
     let captured_frame = renderer
         .render_captured_frame_layers_and_labels(
             &camera,
             &viewport,
             &prepared_tiles,
             &mut pool,
-            &vector_base_frame.overlays,
+            &base_overlays,
             None,
             Some(&label_layer),
         )

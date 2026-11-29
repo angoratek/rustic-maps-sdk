@@ -63,7 +63,7 @@ use crate::labels::{
     LabelFont, LabelLayer, MapLabelCandidate, PlacedLabel, default_label_font,
     label_candidates_for_compiled_layer_at_zoom_with_transition,
 };
-use crate::overlay::{MapOverlay, simplify_overlay_layers_for_style_zoom};
+use crate::overlay::{MapOverlay, SharedStyledLayers, simplify_overlay_layers_for_style_zoom};
 use crate::source_binding::{BoundVectorSource, VectorSourceBinding, vector_binding_policy};
 use crate::sprite::{SpriteAtlas, SpriteSource};
 use crate::tile_key::TileKey;
@@ -214,16 +214,21 @@ pub struct VectorBaseFrameDiagnostics {
 /// caller's overlays plus the honest counts of what the frame drew.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VectorBaseFrame {
-    /// The base overlay primitives in global style order: every tile's layer 0
-    /// first, then every tile's layer 1, and so on (later entries paint over
-    /// earlier ones). Within one style layer the tiles keep their address
-    /// order, with coarse ancestor stand-ins before the tiles they cover.
+    /// The base overlay primitives in global style order, as a
+    /// [`SharedStyledLayers`]: every tile's layer 0 first, then every tile's
+    /// layer 1, and so on (later entries paint over earlier ones). Within one
+    /// style layer the tiles keep their address order, with coarse ancestor
+    /// stand-ins before the tiles they cover.
     ///
-    /// Shared behind an [`Arc`]: cloning a frame clones this list's reference
-    /// count, so a surface that clones the frame never copies tens of
-    /// thousands of overlays. Compare [`Self::content_revision`] to decide
-    /// whether the list changed, not the list itself.
-    pub overlays: Arc<Vec<MapOverlay>>,
+    /// Each run is shared behind an [`Arc`] with the scheduler's per-tile
+    /// styled cache, so a pan onto a changed tile set assembles the new frame
+    /// from the unchanged tiles' existing allocations instead of cloning
+    /// their geometry. The field itself is shared too: cloning a frame bumps
+    /// one reference count and copies no overlay. Compare
+    /// [`Self::content_revision`] to decide whether the content changed; use
+    /// [`SharedStyledLayers::materialize_flat_overlays`] only when a caller
+    /// truly needs one contiguous owned list.
+    pub overlays: SharedStyledLayers,
     /// The frame's label candidates, read from the drawn tiles' symbol layers
     /// under the active style, in tile-address order and then style-layer
     /// order. Empty when the style declares no symbol layer or no drawn tile
@@ -464,8 +469,10 @@ struct StyledTileCacheKey {
 /// makes an unchanged settle frame free of the per-tile symbol walk.
 #[derive(Debug, Clone)]
 struct StyledTileContents {
-    /// The styled overlay geometry, bucketed by compiled layer index.
-    overlays: Vec<Vec<MapOverlay>>,
+    /// The styled overlay geometry, bucketed by compiled layer index and
+    /// shared per layer: a frame that paints this tile clones each layer's
+    /// [`Arc`] pointer, never the overlays.
+    overlays: Vec<Arc<Vec<MapOverlay>>>,
     /// The tile's label candidates, or `None` until a frame that assembles
     /// labels has extracted them. A motion-graded frame styles geometry but
     /// skips labels, so the settle that follows still extracts them once.
@@ -2385,7 +2392,7 @@ impl VectorBaseScheduler {
             }
         }
         let mut frame = VectorBaseFrame {
-            overlays: Arc::new(Vec::new()),
+            overlays: SharedStyledLayers::default(),
             label_candidates: Vec::new(),
             sprite_atlas,
             requested_tile_count: requested_tile_keys.len(),
@@ -2422,10 +2429,12 @@ impl VectorBaseScheduler {
         // for the frame's per-source drawn counts.
         let mut contributed_layers = vec![false; self.style.layer_count()];
         // Style layers paint in global document order across the whole visible
-        // tile set: bucket every tile's primitives by compiled layer index and
+        // tile set: bucket every tile's shared runs by compiled layer index and
         // flatten the buckets at the end, so a later tile's layer-0 fill can
-        // never paint over an earlier tile's layer-1 line.
-        let mut layer_batches: Vec<Vec<MapOverlay>> = vec![Vec::new(); self.style.layer_count()];
+        // never paint over an earlier tile's layer-1 line. A run is the styled
+        // cache's own allocation, so bucketing clones pointers, not overlays.
+        let mut layer_runs: Vec<Vec<Arc<Vec<MapOverlay>>>> =
+            vec![Vec::new(); self.style.layer_count()];
         // The tiles this frame actually paints, own and stand-in, so a
         // retired level that repeats one of them is not drawn twice.
         let mut painted_tile_keys: Vec<TileKey> = Vec::new();
@@ -2440,7 +2449,7 @@ impl VectorBaseScheduler {
             painted_tile_keys.push(ancestor_tile_key);
             self.append_styled_tile_contents(
                 &mut frame,
-                &mut layer_batches,
+                &mut layer_runs,
                 &mut contributed_layers,
                 ancestor_tile_key,
                 &ancestor_tile,
@@ -2459,7 +2468,7 @@ impl VectorBaseScheduler {
             painted_tile_keys.push(tile_key);
             self.append_styled_tile_contents(
                 &mut frame,
-                &mut layer_batches,
+                &mut layer_runs,
                 &mut contributed_layers,
                 tile_key,
                 &decoded_tile,
@@ -2476,7 +2485,8 @@ impl VectorBaseScheduler {
         }
         frame.source_layer_counts =
             source_layer_counts_for_frame(&self.style, &served_source_layers, &contributed_layers);
-        let mut overlays: Vec<MapOverlay> = layer_batches.into_iter().flatten().collect();
+        let mut overlay_runs: Vec<Arc<Vec<MapOverlay>>> =
+            layer_runs.into_iter().flatten().collect();
         // Keep this frame's painted tiles ready for the next level change.
         // The geometry itself stays in the styled cache, so retaining a level
         // costs no per-frame copy and no fetch. The snapshot is taken before
@@ -2498,8 +2508,8 @@ impl VectorBaseScheduler {
             && let Some(retained_level) = self.retained_level.as_ref()
             && retained_level.tile_zoom_level == retained_tile_zoom_level
         {
-            let retained_tile_count = append_retained_level_overlays(
-                &mut overlays,
+            let retained_tile_count = append_retained_level_overlay_runs(
+                &mut overlay_runs,
                 &self.styled_tiles,
                 retained_level,
                 retained_opacity,
@@ -2514,7 +2524,7 @@ impl VectorBaseScheduler {
         if !frame.zoom_transition_running {
             self.retained_level = None;
         }
-        frame.overlays = Arc::new(overlays);
+        frame.overlays = SharedStyledLayers::from_runs(overlay_runs);
         // The settle frame's bucket is what a following gesture freezes on;
         // a graded frame never moves it.
         if !motion_graded {
@@ -2570,7 +2580,7 @@ impl VectorBaseScheduler {
     fn append_styled_tile_contents(
         &mut self,
         frame: &mut VectorBaseFrame,
-        layer_batches: &mut [Vec<MapOverlay>],
+        layer_runs: &mut [Vec<Arc<Vec<MapOverlay>>>],
         contributed_layers: &mut [bool],
         tile_key: TileKey,
         decoded_tile: &VectorTile,
@@ -2604,8 +2614,8 @@ impl VectorBaseScheduler {
             for (layer_index, styled_overlays) in styled_layers.into_iter().enumerate() {
                 if !styled_overlays.is_empty() {
                     contributed_layers[layer_index] = true;
+                    layer_runs[layer_index].push(Arc::new(styled_overlays));
                 }
-                layer_batches[layer_index].extend(styled_overlays);
             }
             if styling.assemble_labels {
                 *label_candidate_extraction_count += 1;
@@ -2649,10 +2659,14 @@ impl VectorBaseScheduler {
                 styling.evaluated_style_zoom,
             );
             *tessellated_tile_count += 1;
+            // Each compiled layer's geometry becomes its own shared run, so a
+            // later frame paints this tile by cloning pointers, not overlays.
+            let styled_overlay_runs: Vec<Arc<Vec<MapOverlay>>> =
+                styled_layers.into_iter().map(Arc::new).collect();
             self.store_styled_tile(
                 styled_key,
                 StyledTileContents {
-                    overlays: styled_layers,
+                    overlays: styled_overlay_runs,
                     label_candidates: None,
                     label_contributed_layers: None,
                 },
@@ -2688,11 +2702,11 @@ impl VectorBaseScheduler {
             }
         }
         if let Some(styled_contents) = self.styled_tiles.get(&styled_key) {
-            for (layer_index, styled_overlays) in styled_contents.overlays.iter().enumerate() {
-                if !styled_overlays.is_empty() {
+            for (layer_index, styled_run) in styled_contents.overlays.iter().enumerate() {
+                if !styled_run.is_empty() {
                     contributed_layers[layer_index] = true;
+                    layer_runs[layer_index].push(Arc::clone(styled_run));
                 }
-                layer_batches[layer_index].extend(styled_overlays.iter().cloned());
             }
             if let Some(label_contributed_layers) = &styled_contents.label_contributed_layers {
                 for (layer_index, contributed) in label_contributed_layers.iter().enumerate() {
@@ -2904,8 +2918,14 @@ fn frame_content_revision(
 /// address or as an ancestor stand-in — is skipped, so a zoom-in never lays
 /// the same translucent geometry over itself. Returns how many retired tiles
 /// were appended.
-fn append_retained_level_overlays(
-    overlays: &mut Vec<MapOverlay>,
+///
+/// The retired level is the one path that still allocates per frame: its
+/// paint differs at every fade step, so every overlay is rebuilt through
+/// [`MapOverlay::with_opacity_multiplier`] rather than sharing the cached
+/// allocation. A shader-side opacity would remove that cost; until then a
+/// zoom transition alone pays it, and a settled or panning frame never does.
+fn append_retained_level_overlay_runs(
+    overlay_runs: &mut Vec<Arc<Vec<MapOverlay>>>,
     styled_tiles: &HashMap<StyledTileCacheKey, StyledTileContents>,
     retained_level: &LevelFrameSnapshot,
     opacity: f32,
@@ -2938,7 +2958,14 @@ fn append_retained_level_overlays(
             );
         }
     }
-    overlays.extend(retained_layer_batches.into_iter().flatten());
+    // The retained level paints after the requested level, layer by layer,
+    // exactly as its flattened batch list did before the geometry was shared.
+    overlay_runs.extend(
+        retained_layer_batches
+            .into_iter()
+            .filter(|layer_batch| !layer_batch.is_empty())
+            .map(Arc::new),
+    );
     retained_tile_count
 }
 
@@ -3959,23 +3986,20 @@ mod tests {
             .await;
         assert_eq!(frame.drawn_tile_count, 2);
 
-        let fill_count = frame
-            .overlays
+        let frame_overlays = frame.overlays.materialize_flat_overlays();
+        let fill_count = frame_overlays
             .iter()
             .filter(|overlay| matches!(overlay, MapOverlay::FilledPolygon(_)))
             .count();
-        let line_count = frame
-            .overlays
+        let line_count = frame_overlays
             .iter()
             .filter(|overlay| matches!(overlay, MapOverlay::RoutePolyline(_)))
             .count();
-        let last_fill_index = frame
-            .overlays
+        let last_fill_index = frame_overlays
             .iter()
             .rposition(|overlay| matches!(overlay, MapOverlay::FilledPolygon(_)))
             .expect("the fixture paints water fills");
-        let first_line_index = frame
-            .overlays
+        let first_line_index = frame_overlays
             .iter()
             .position(|overlay| matches!(overlay, MapOverlay::RoutePolyline(_)))
             .expect("the fixture paints highway lines");
@@ -4206,6 +4230,65 @@ mod tests {
         let same_bucket_frame = scheduler.resolve_frame(&[SOURDOUGH_TILE_KEY], 6.1).await;
         assert_eq!(first_frame.overlays, same_bucket_frame.overlays);
         assert_eq!(provider.fetch_count(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_pan_onto_new_tiles_shares_the_unchanged_cached_geometry() {
+        // Two addresses on one level. The repeating provider serves the same
+        // bytes for both, so the tile set is the only difference between the
+        // two frames: a pan that keeps the first tile and adds a second.
+        let provider = RepeatingVectorTileProvider::serving_bytes(SOURDOUGH_TILE_BYTES.to_vec());
+        let mut scheduler = VectorBaseScheduler::new(
+            Arc::clone(&provider) as Arc<dyn VectorTileProvider>,
+            "test-highways",
+            highways_style_with_width_stops(),
+        );
+        let first_frame = scheduler.resolve_frame(&[SOURDOUGH_TILE_KEY], 9.0).await;
+        assert!(!first_frame.overlays.is_empty());
+        let first_runs: Vec<Arc<Vec<MapOverlay>>> = first_frame.overlays.runs().to_vec();
+        assert!(
+            !first_runs.is_empty(),
+            "the styled tile contributes at least one layer run"
+        );
+
+        let neighbouring_tile_key = TileKey::new(
+            SOURDOUGH_TILE_KEY.tile_x + 1,
+            SOURDOUGH_TILE_KEY.tile_y,
+            SOURDOUGH_TILE_KEY.zoom_level,
+        )
+        .expect("the neighbouring address is valid");
+        let panned_frame = scheduler
+            .resolve_frame(&[SOURDOUGH_TILE_KEY, neighbouring_tile_key], 9.0)
+            .await;
+
+        assert_eq!(panned_frame.drawn_tile_count, 2);
+        assert_ne!(
+            panned_frame.content_revision, first_frame.content_revision,
+            "the panned frame is a content-changing frame"
+        );
+        // Every run the first frame painted is the very allocation the panned
+        // frame reused: the unchanged tile's styled geometry was never cloned.
+        for first_run in &first_runs {
+            assert!(
+                panned_frame
+                    .overlays
+                    .runs()
+                    .iter()
+                    .any(|panned_run| Arc::ptr_eq(panned_run, first_run)),
+                "the panned frame must reuse the unchanged tile's shared geometry"
+            );
+        }
+        // A frame clone shares the runs too: the geometry is behind `Arc` all
+        // the way down, so cloning the frame copies no overlay.
+        let cloned_frame = panned_frame.clone();
+        assert!(
+            cloned_frame
+                .overlays
+                .runs()
+                .iter()
+                .zip(panned_frame.overlays.runs())
+                .all(|(cloned_run, panned_run)| Arc::ptr_eq(cloned_run, panned_run))
+        );
     }
 
     #[tokio::test]

@@ -45,7 +45,7 @@
 
 use crate::geojson_source::{GeoJsonTilingOptions, tile_geojson_for_tile};
 use crate::labels::{MapLabelCandidate, label_candidates_for_compiled_layer_at_zoom};
-use crate::overlay::MapOverlay;
+use crate::overlay::{MapOverlay, SharedStyledLayers};
 use crate::projection::normalized_world_to_coordinate;
 use crate::tile_key::TileKey;
 use crate::vector_base::decode_wire_vector_tile;
@@ -763,8 +763,12 @@ impl BoundStyleSources {
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct MultiSourceVectorFrame {
     /// The overlays in global style order: every source's layer 0 before any
-    /// source's layer 1.
-    pub overlays: Vec<MapOverlay>,
+    /// source's layer 1, as shared per-layer runs. Each run is one compiled
+    /// layer's geometry for one source tile, so a consumer can paint the
+    /// layers without copying them; flatten with
+    /// [`SharedStyledLayers::materialize_flat_overlays`] when a contiguous
+    /// owned list is needed.
+    pub overlays: SharedStyledLayers,
     /// The frame's label candidates, in layer order.
     pub label_candidates: Vec<MapLabelCandidate>,
     /// How many source tiles contributed geometry.
@@ -839,7 +843,8 @@ pub async fn resolve_multi_source_vector_frame(
         }
     }
 
-    let mut layer_batches: Vec<Vec<MapOverlay>> = vec![Vec::new(); bound.style.layer_count()];
+    let mut layer_runs: Vec<Vec<Arc<Vec<MapOverlay>>>> =
+        vec![Vec::new(); bound.style.layer_count()];
     for layer in &bound.style.layers {
         if matches!(
             layer.kind,
@@ -855,13 +860,12 @@ pub async fn resolve_multi_source_vector_frame(
                 continue;
             };
             let address = vector_tile_address(*tile_key);
-            if let Some(batch) = layer_batches.get_mut(layer.order_index) {
-                batch.extend(overlays_for_compiled_layer_at_zoom(
-                    tile,
-                    address,
-                    layer,
-                    style_zoom_level,
-                ));
+            if let Some(runs) = layer_runs.get_mut(layer.order_index) {
+                let layer_overlays =
+                    overlays_for_compiled_layer_at_zoom(tile, address, layer, style_zoom_level);
+                if !layer_overlays.is_empty() {
+                    runs.push(Arc::new(layer_overlays));
+                }
             }
             if layer.kind == CompiledLayerKind::Symbol {
                 frame
@@ -875,7 +879,7 @@ pub async fn resolve_multi_source_vector_frame(
             }
         }
     }
-    frame.overlays = layer_batches.into_iter().flatten().collect();
+    frame.overlays = SharedStyledLayers::from_runs(layer_runs.into_iter().flatten().collect());
     frame
 }
 
@@ -1158,13 +1162,12 @@ mod tests {
             "the road source contributes a line"
         );
         // Global layer order: every water fill paints before every road line.
-        let last_fill_index = frame
-            .overlays
+        let frame_overlays = frame.overlays.materialize_flat_overlays();
+        let last_fill_index = frame_overlays
             .iter()
             .rposition(|overlay| matches!(overlay, MapOverlay::FilledPolygon(_)))
             .expect("a fill exists");
-        let first_line_index = frame
-            .overlays
+        let first_line_index = frame_overlays
             .iter()
             .position(|overlay| matches!(overlay, MapOverlay::RoutePolyline(_)))
             .expect("a line exists");

@@ -241,13 +241,14 @@ async fn the_maplibre_demotiles_style_renders_end_to_end() {
         renderer.set_clear_color_rgba(background);
     }
     let mut pool = TileTexturePool::new(0);
+    let base_overlays = vector_base_frame.overlays.materialize_flat_overlays();
     let captured_frame = renderer
         .render_captured_frame_layers_and_labels(
             &camera,
             &viewport,
             &[],
             &mut pool,
-            &vector_base_frame.overlays,
+            &base_overlays,
             None,
             label_layer.as_ref(),
         )

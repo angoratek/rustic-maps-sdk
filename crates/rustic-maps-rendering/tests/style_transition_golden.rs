@@ -129,13 +129,14 @@ fn render_frame(
 ) -> CapturedFrame {
     renderer.set_clear_color_rgba(GOLDEN_BACKGROUND_RGBA);
     let mut pool = TileTexturePool::new(0);
+    let base_overlays = vector_base_frame.overlays.materialize_flat_overlays();
     renderer
         .render_captured_frame_layers_and_labels(
             camera,
             viewport,
             &[],
             &mut pool,
-            &vector_base_frame.overlays,
+            &base_overlays,
             None,
             None,
         )
