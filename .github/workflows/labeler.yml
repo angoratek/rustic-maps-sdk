@@ -15,6 +15,7 @@ jobs:
   label:
     name: Apply path labels
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       # Pinned to v6.2.0. The action reads only the changed-file list and never
       # checks out the pull request head, so pull_request_target is safe here.
