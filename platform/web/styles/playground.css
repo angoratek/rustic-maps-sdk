@@ -928,9 +928,13 @@
       /* The route fields' "My location" chips: a small pill under each
          field's leading edge. */
       .trip-my-location-chip {
+        /* The chip keeps its compact pill size in the route card and reaches
+           the 44 px touch frame through an invisible overlay, so the card's
+           height does not grow and its primary actions stay visible. */
+        position: relative;
         display: block;
-        height: var(--touch-target-size);
-        min-height: var(--touch-target-size);
+        height: 22px;
+        min-height: 22px;
         margin: 0 0 2px 36px;
         padding: 0 10px;
         font-size: var(--type-caption-size);
@@ -941,6 +945,17 @@
       .trip-my-location-chip[data-filled='true'] {
         color: var(--accent-text-color);
         border-color: var(--accent-color);
+      }
+
+      .trip-my-location-chip::after,
+      .trip-swap-control::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: var(--touch-target-size);
+        height: var(--touch-target-size);
+        transform: translate(-50%, -50%);
       }
 
       /* Settings (M13/M15): the runtime credential surface moved off the map
@@ -1794,10 +1809,36 @@
         #trip-planner { gap: 6px; }
         .trip-field-label-row { margin-top: 0; }
         .trip-field-label { line-height: 1.1; }
-        .trip-swap-control { min-height: var(--touch-target-size); padding: 0 6px; }
-        .trip-my-location-chip {
+        .trip-swap-control {
+          position: relative;
+          min-height: 20px;
+          min-width: 0;
+          padding: 0 6px;
+        }
+        /* The phone sheet's height budget carries the trip card's primary
+           actions without scrolling, so the direction choices and the actions
+           keep their compact heights and reach the 44 px frame through the
+           same invisible overlay as the chips. */
+        .trip-direction-choices button,
+        .trip-actions button,
+        .trip-suggestion-chip {
+          position: relative;
+          min-height: 0;
+        }
+        .trip-direction-choices button::after,
+        .trip-actions button::after,
+        .trip-suggestion-chip::after {
+          content: '';
+          position: absolute;
+          left: 50%;
+          top: 50%;
+          width: var(--touch-target-size);
           height: var(--touch-target-size);
-          min-height: var(--touch-target-size);
+          transform: translate(-50%, -50%);
+        }
+        .trip-my-location-chip {
+          height: 20px;
+          min-height: 20px;
           margin-bottom: 0;
         }
         .trip-search input { height: 38px; }
