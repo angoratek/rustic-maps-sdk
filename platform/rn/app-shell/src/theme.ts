@@ -159,6 +159,13 @@ export const themeSpacing = {
   mapControlDiameter: 40,
 } as const;
 
+/**
+ * The extra reach a `Pressable` adds around a small text action or chip so
+ * the touch frame reaches 44 pt / 48 dp without changing the control's
+ * visible size. A 28-unit chip plus this on each side is 44.
+ */
+export const minimumTouchTargetHitSlop = 8;
+
 // --- Shape tokens (§2.4) ---
 export const themeRadii = {
   surface: 12,
@@ -248,6 +255,10 @@ export const appStrings = {
   diagnosticsHideDebugEventsText: 'Hide debug events',
   /** The pane's Clear action (§2.5 `diagnostics.clear_action`). */
   diagnosticsClearActionText: 'Clear',
+  /** The diagnostics backdrop's accessible name (dismisses the sheet). */
+  diagnosticsBackdropAccessibilityText: 'Close diagnostics',
+  /** The settings backdrop's accessible name (dismisses the sheet). */
+  settingsBackdropAccessibilityText: 'Close settings',
   /** The pane's honest empty line (§2.5 `diagnostics.no_events`). */
   diagnosticsNoEventsText: 'No SDK events recorded yet.',
   /** The per-session scope note (§2.5 `diagnostics.stream_scope_note`). */
@@ -309,6 +320,10 @@ export const appStrings = {
   planMissingBothText: 'Enter an origin and a destination to plan the route.',
   /** The my-location chip's honest unavailable line (§2.5 `plan.my_location_unavailable`). */
   planMyLocationUnavailableFormat: 'My location is unavailable: {reason}',
+  /** The Location group's device source toggle: start when off. */
+  deviceLocationShowText: 'Show my location',
+  /** The Location group's device source toggle: stop when running. */
+  deviceLocationHideText: 'Hide my location',
   /** The trip source the peek starts when it falls back to a demo plan (§2.5 `plan.trip_source_demo_plan`). */
   planTripSourceDemoPlanFormat: 'Selected demo plan: {plan}',
   searchResultsLabelText: 'Search results',

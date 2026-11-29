@@ -49,7 +49,7 @@ import {
   type TrafficLayerAvailability,
 } from './mapLayersPanelState';
 import type { buildScreenStyles } from './screenStyles';
-import { appStrings, themeSpacing } from './theme';
+import { appStrings, minimumTouchTargetHitSlop, themeSpacing } from './theme';
 
 /** The screen stylesheet the control and panel render with. */
 type ScreenStyles = ReturnType<typeof buildScreenStyles>;
@@ -87,6 +87,7 @@ export const MapLayersControl = forwardRef<
             ? mapLayersActiveDotAccessibilityValue
             : '',
         }}
+        hitSlop={minimumTouchTargetHitSlop}
         testID={mapLayersControlIdentifier}>
         <Text style={props.styles.mapLayersControlGlyph}>
           {mapLayersControlGlyph}
@@ -181,6 +182,8 @@ export function MapLayersPanel(
               style={props.styles.mapLayersCloseButton}
               onPress={handleClose}
               accessibilityRole="button"
+              accessibilityLabel={appStrings.settingsDoneText}
+              hitSlop={minimumTouchTargetHitSlop}
               testID={mapLayersCloseIdentifier}>
               <Text style={props.styles.mapLayersCloseText}>
                 {appStrings.settingsDoneText}
@@ -265,6 +268,8 @@ export function MapLayersPanel(
                   style={props.styles.mapLayersClearAction}
                   onPress={props.onClearScenes}
                   accessibilityRole="button"
+                  accessibilityLabel={appStrings.demoScenesClearText}
+                  hitSlop={minimumTouchTargetHitSlop}
                   testID={mapLayerClearOverlaysIdentifier}>
                   <Text style={props.styles.mapLayersClearActionText}>
                     {appStrings.demoScenesClearText}
@@ -287,6 +292,7 @@ export function MapLayersPanel(
                       style={props.styles.mapLayersCloseButton}
                       onPress={props.onStopDeviceLocation}
                       accessibilityRole="button"
+                      hitSlop={minimumTouchTargetHitSlop}
                       testID={deviceLocationStopIdentifier}>
                       <Text style={props.styles.mapLayersCloseText}>Stop</Text>
                     </Pressable>
@@ -356,6 +362,7 @@ function BaseMapRow(
       accessibilityRole="button"
       accessibilityLabel={baseRowAccessibilityLabel(row)}
       accessibilityState={{ disabled: isDisabled, selected: row.isServing }}
+      hitSlop={minimumTouchTargetHitSlop}
       testID={row.identifier}>
       <Text style={props.styles.mapLayersRowName}>{row.displayName}</Text>
       <Text

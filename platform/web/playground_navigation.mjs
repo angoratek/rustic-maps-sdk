@@ -34,8 +34,10 @@ import {
   REFERENCE_SCENE_ARTIFACT,
 } from './overlay_scenes.mjs';
 import {
+  DEVICE_LOCATION_START_ACTION_TEXT,
   DEVICE_LOCATION_STATUS_IDENTIFIER,
   DEVICE_LOCATION_STATUS_NAMES,
+  DEVICE_LOCATION_STOP_ACTION_TEXT,
   MY_LOCATION_CHIP_FILLED_MARK,
   ORIGIN_MY_LOCATION_CHIP_IDENTIFIER,
   DESTINATION_MY_LOCATION_CHIP_IDENTIFIER,
@@ -447,12 +449,15 @@ export function defineNavigation(runtime) {
     return null;
   }
 
-  /** Reflects the source state in the panel row, the Stop action and the
-   * two route-field chips. */
+  /** Reflects the source state in the panel row, its Start/Stop actions and
+   * the two route-field chips. */
   function refresh_device_location_status_row() {
     runtime.shared.device_location_status.textContent =
       device_location_status_text(runtime.state.device_location_status_name);
     const source_is_on = runtime.state.device_location_watch_identifier !== null;
+    runtime.shared.device_location_start_control.textContent = DEVICE_LOCATION_START_ACTION_TEXT;
+    runtime.shared.device_location_stop_control.textContent = DEVICE_LOCATION_STOP_ACTION_TEXT;
+    runtime.shared.device_location_start_control.hidden = source_is_on;
     runtime.shared.device_location_stop_control.hidden = !source_is_on;
     runtime.shared.my_location_control.setAttribute('aria-pressed', String(source_is_on));
     runtime.services.refresh_my_location_control();
@@ -3030,8 +3035,12 @@ export function installNavigationPhase14(runtime) {
     chip?.addEventListener('click', () => runtime.services.start_my_location_chip_fill(field_key));
   }
 
-  // The panel's Stop action is the only way to stop the source; the
-  // settings sheet's row is a pointer to the panel, wired below.
+  // The panel's Start and Stop actions are the location surface's own
+  // controls; the settings sheet's row is a pointer to the panel, wired below.
+  runtime.shared.device_location_start_control.addEventListener('click', () => {
+    runtime.services.start_device_location({ centerOnFirstFix: true });
+  });
+
   runtime.shared.device_location_stop_control.addEventListener('click', () => {
     runtime.services.stop_device_location();
   });

@@ -292,7 +292,9 @@ test('an unresolved keyless field names the field in the error strip', async () 
     await testRenderer.root.findByProps({ testID: 'plan-route' }).props.onPress();
   });
 
-  expect(testRenderer.root.findByProps({ testID: 'error-strip' })).toBeDefined();
+  const errorStrip = testRenderer.root.findByProps({ testID: 'error-strip' });
+  expect(errorStrip.props.accessibilityLiveRegion).toBe('assertive');
+  expect(errorStrip.props.accessibilityRole).toBe('alert');
   const renderedJson = JSON.stringify(testRenderer.toJSON());
   expect(renderedJson).toContain('PlanFieldUnresolved');
   expect(renderedJson).toContain('the origin');

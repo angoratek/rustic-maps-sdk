@@ -68,6 +68,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   appStrings,
   defaultThemeChoice,
+  minimumTouchTargetHitSlop,
   nextThemeChoice,
   resolvedThemeName,
   themeChoiceFromStoredValue,
@@ -3657,6 +3658,8 @@ export default function ReferenceAppScreen(): React.JSX.Element {
         <Pressable
           style={styles.readinessChip}
           onPress={openDiagnostics}
+          accessibilityRole="button"
+          accessibilityLabel={readinessChip.text}
           testID="readiness-chip">
           <Text
             style={[
@@ -3664,6 +3667,7 @@ export default function ReferenceAppScreen(): React.JSX.Element {
               { color: themeColors[readinessToneColorKeys[readinessChip.tone]] },
             ]}
             numberOfLines={1}
+            accessibilityLiveRegion="polite"
             testID="readiness-chip-text">
             {readinessChip.text}
           </Text>
@@ -3679,7 +3683,11 @@ export default function ReferenceAppScreen(): React.JSX.Element {
       </View>
 
       {errorReport ? (
-        <View style={[styles.errorStrip, { top: safeAreaInsets.top + errorStripGap }]} testID="error-strip">
+        <View
+          style={[styles.errorStrip, { top: safeAreaInsets.top + errorStripGap }]}
+          accessibilityLiveRegion="assertive"
+          accessibilityRole="alert"
+          testID="error-strip">
           <Text style={styles.errorStripVariant}>{errorReport.variantLabel}</Text>
           <Text style={styles.errorStripDetail}>{errorReport.detailText}</Text>
         </View>
@@ -3833,6 +3841,9 @@ export default function ReferenceAppScreen(): React.JSX.Element {
               <Pressable
                 style={styles.peekSearchField}
                 onPress={() => openSearchView('destination')}
+                accessibilityRole="button"
+                accessibilityLabel={appStrings.whereToText}
+                hitSlop={minimumTouchTargetHitSlop}
                 testID="peek-search-field">
                 <Text style={styles.peekSearchFieldText}>{appStrings.whereToText}</Text>
               </Pressable>
@@ -3845,6 +3856,10 @@ export default function ReferenceAppScreen(): React.JSX.Element {
                   ]}
                   onPress={startSimulatedNavigation}
                   disabled={!canStartGuidedWalk}
+                  accessibilityRole="button"
+                  accessibilityLabel={appStrings.peekPrimaryActionText}
+                  accessibilityState={{ disabled: !canStartGuidedWalk }}
+                  hitSlop={minimumTouchTargetHitSlop}
                   testID="start-simulated-navigation">
                   <Text style={[styles.actionControlText, styles.actionControlTextPrimary]}>
                     {appStrings.peekPrimaryActionText}
@@ -3853,6 +3868,9 @@ export default function ReferenceAppScreen(): React.JSX.Element {
                 <Pressable
                   style={styles.actionControl}
                   onPress={() => openSearchView('origin')}
+                  accessibilityRole="button"
+                  accessibilityLabel={appStrings.originFieldHintText}
+                  hitSlop={minimumTouchTargetHitSlop}
                   testID="set-origin-button">
                   <Text style={styles.actionControlText}>{appStrings.originFieldHintText}</Text>
                 </Pressable>
@@ -3919,9 +3937,19 @@ export default function ReferenceAppScreen(): React.JSX.Element {
                   <Pressable
                     style={[styles.actionControl, isDeviceLocationActive && styles.chipActive]}
                     onPress={toggleDeviceLocation}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isDeviceLocationActive
+                        ? appStrings.deviceLocationHideText
+                        : appStrings.deviceLocationShowText
+                    }
+                    accessibilityState={{ selected: isDeviceLocationActive }}
+                    hitSlop={minimumTouchTargetHitSlop}
                     testID="device-location-control">
                     <Text style={styles.actionControlText}>
-                      {isDeviceLocationActive ? 'Hide my location' : 'Show my location'}
+                      {isDeviceLocationActive
+                        ? appStrings.deviceLocationHideText
+                        : appStrings.deviceLocationShowText}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -3930,6 +3958,14 @@ export default function ReferenceAppScreen(): React.JSX.Element {
                       isDeviceNavigationActive && styles.chipActive,
                     ]}
                     onPress={toggleDeviceNavigation}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      isDeviceNavigationActive
+                        ? deviceNavigationStopText
+                        : deviceNavigationStartText
+                    }
+                    accessibilityState={{ selected: isDeviceNavigationActive }}
+                    hitSlop={minimumTouchTargetHitSlop}
                     testID="device-navigation-control">
                     <Text style={styles.actionControlText}>
                       {isDeviceNavigationActive
@@ -3967,6 +4003,8 @@ export default function ReferenceAppScreen(): React.JSX.Element {
                       style={styles.chip}
                       onPress={cycleThemeChoice}
                       accessibilityRole="button"
+                      accessibilityLabel={themeChoiceSwitchLabel(themeChoice)}
+                      hitSlop={minimumTouchTargetHitSlop}
                       testID="theme-toggle">
                       <Text style={styles.chipText}>
                         {themeChoiceSwitchLabel(themeChoice)}
@@ -3980,6 +4018,10 @@ export default function ReferenceAppScreen(): React.JSX.Element {
                         key={preset.id}
                         style={[styles.chip, activePresetId === preset.id && styles.chipActive]}
                         onPress={() => applyPreset(preset)}
+                        accessibilityRole="button"
+                        accessibilityLabel={preset.label}
+                        accessibilityState={{ selected: activePresetId === preset.id }}
+                        hitSlop={minimumTouchTargetHitSlop}
                         testID={'preset-' + preset.id}>
                         <Text
                           style={[styles.chipText, activePresetId === preset.id && styles.chipTextActive]}>
@@ -3997,13 +4039,21 @@ export default function ReferenceAppScreen(): React.JSX.Element {
 
       {diagnosticsVisible ? (
         <View style={styles.diagnosticsScrim} testID="diagnostics-sheet">
-          <Pressable style={styles.diagnosticsBackdrop} onPress={closeDiagnostics} />
+          <Pressable
+            style={styles.diagnosticsBackdrop}
+            onPress={closeDiagnostics}
+            accessibilityRole="button"
+            accessibilityLabel={appStrings.diagnosticsBackdropAccessibilityText}
+          />
           <View style={styles.diagnosticsSheet}>
             <View style={styles.diagnosticsHeaderRow}>
               <Text style={styles.diagnosticsTitle}>{appStrings.diagnosticsTitle}</Text>
               <Pressable
                 style={styles.retryControl}
                 onPress={closeDiagnostics}
+                accessibilityRole="button"
+                accessibilityLabel={appStrings.settingsDoneText}
+                hitSlop={minimumTouchTargetHitSlop}
                 testID="diagnostics-close">
                 <Text style={styles.retryControlText}>
                   {appStrings.settingsDoneText}
@@ -4044,6 +4094,14 @@ export default function ReferenceAppScreen(): React.JSX.Element {
                 style={styles.retryControl}
                 onPress={toggleDiagnosticDebugEvents}
                 disabled={diagnosticDebugEvents}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  diagnosticDebugEvents
+                    ? appStrings.diagnosticsHideDebugEventsText
+                    : appStrings.diagnosticsShowDebugEventsText
+                }
+                accessibilityState={{ disabled: diagnosticDebugEvents }}
+                hitSlop={minimumTouchTargetHitSlop}
                 testID="diagnostics-debug-toggle">
                 <Text style={styles.retryControlText}>
                   {diagnosticDebugEvents
@@ -4054,6 +4112,9 @@ export default function ReferenceAppScreen(): React.JSX.Element {
               <Pressable
                 style={styles.retryControl}
                 onPress={clearDiagnosticEvents}
+                accessibilityRole="button"
+                accessibilityLabel={appStrings.diagnosticsClearActionText}
+                hitSlop={minimumTouchTargetHitSlop}
                 testID="diagnostics-clear">
                 <Text style={styles.retryControlText}>
                   {appStrings.diagnosticsClearActionText}
@@ -4068,6 +4129,9 @@ export default function ReferenceAppScreen(): React.JSX.Element {
             <Pressable
               style={styles.retryControl}
               onPress={() => refappMapModule?.retrySurfaceAttach()}
+              accessibilityRole="button"
+              accessibilityLabel={appStrings.retrySurfaceText}
+              hitSlop={minimumTouchTargetHitSlop}
               testID="retry-surface">
               <Text style={styles.retryControlText}>{appStrings.retrySurfaceText}</Text>
             </Pressable>
@@ -4080,6 +4144,8 @@ export default function ReferenceAppScreen(): React.JSX.Element {
           <Pressable
             style={styles.settingsBackdrop}
             onPress={() => setSettingsVisible(false)}
+            accessibilityRole="button"
+            accessibilityLabel={appStrings.settingsBackdropAccessibilityText}
           />
           <View
             style={[
@@ -4102,6 +4168,8 @@ export default function ReferenceAppScreen(): React.JSX.Element {
                 style={styles.retryControl}
                 onPress={() => setSettingsVisible(false)}
                 accessibilityRole="button"
+                accessibilityLabel={appStrings.settingsDoneText}
+                hitSlop={minimumTouchTargetHitSlop}
                 testID="settings-done">
                 <Text style={styles.retryControlText}>
                   {appStrings.settingsDoneText}
@@ -4170,6 +4238,8 @@ export default function ReferenceAppScreen(): React.JSX.Element {
               style={styles.actionControl}
               onPress={resetRememberedChoices}
               accessibilityRole="button"
+              accessibilityLabel={appStrings.settingsResetPreferencesText}
+              hitSlop={minimumTouchTargetHitSlop}
               testID="settings-reset-preferences">
               <Text style={styles.actionControlText}>
                 {appStrings.settingsResetPreferencesText}

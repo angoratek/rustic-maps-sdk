@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — web and React Native accessibility parity)
+
+- The browser's Device location row now offers a Start action alongside Stop, so the location surface can turn the device source on as well as off. The React Native plan, location, provider-credential, offline and navigation controls carry roles and labels, the turn banner and error strip announce changes as polite and assertive live regions, and the small text actions and chips reach the 44 pt / 48 dp touch frame through `hitSlop`; the browser's text actions and chips reach the same frame through the shared touch-target size.
+
 ### Fixed (2026-11-29 — the iOS reference application speaks its status and meets the touch floor)
 
 - The iOS reference application now announces a turn or arrival change, the readiness state and an appearing or changing error strip to VoiceOver, and the error strip is one labelled element instead of two loose texts. The token-styled switch exposes its row title, its "1"/"0" value and the toggle trait. Device location starts and stops from both the half sheet's Location group and the Map layers panel with the shared "Show my location"/"Hide my location" labels, the compass control carries the shared "Ease the camera north up" name, and text actions, chips and map controls grow a 44-point touch frame without changing their visible size.

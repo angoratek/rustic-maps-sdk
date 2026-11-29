@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { mapControlZoomRepeatIntervalMilliseconds } from '../mapControls';
 import type { buildScreenStyles } from '../screenStyles';
-import { appStrings } from '../theme';
+import { appStrings, minimumTouchTargetHitSlop } from '../theme';
 
 /**
  * The map control cluster (§4.2): zoom −/+, my-location and the 2D/3D plane
@@ -51,6 +51,7 @@ export function MapControlCluster(props: {
             ? appStrings.mapControlRecenterAccessibilityText
             : appStrings.mapControlMyLocationAccessibilityText
         }
+        hitSlop={minimumTouchTargetHitSlop}
         testID="map-control-my-location">
         <View
           style={[
@@ -70,6 +71,7 @@ export function MapControlCluster(props: {
         onPress={props.onTogglePlane}
         accessibilityRole="button"
         accessibilityLabel={appStrings.mapControlPlaneAccessibilityText}
+        hitSlop={minimumTouchTargetHitSlop}
         testID="map-control-plane">
         <Text
           style={[
@@ -120,6 +122,7 @@ function HoldRepeatControl(props: {
       onPressOut={stopRepeating}
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel}
+      hitSlop={minimumTouchTargetHitSlop}
       testID={props.testID}>
       <Text style={props.styles.mapControlButtonText}>{props.label}</Text>
     </Pressable>

@@ -24,6 +24,7 @@
 // the concern graph stays acyclic.
 
 import {
+  DEVICE_LOCATION_START_IDENTIFIER,
   DEVICE_LOCATION_STATUS_IDENTIFIER,
   DEVICE_LOCATION_STOP_IDENTIFIER,
   RASTER_RETRY_BACKGROUND_COLOR,
@@ -1174,6 +1175,9 @@ export function installMapSurfacePhase4(runtime) {
   // The device-location state row lives in the layers panel; the settings
   // sheet's detail line keeps the navigation and fix prose.
   runtime.shared.device_location_status = document.getElementById(DEVICE_LOCATION_STATUS_IDENTIFIER);
+
+  runtime.shared.device_location_start_control =
+    document.getElementById(DEVICE_LOCATION_START_IDENTIFIER);
 
   runtime.shared.device_location_stop_control =
     document.getElementById(DEVICE_LOCATION_STOP_IDENTIFIER);

@@ -10,7 +10,7 @@ import { deviceNavigationStopText } from '../helpers/deviceNavigation';
 import { simulatedTripSpeedMultiplierChoices } from '../preferences';
 import type { buildScreenStyles } from '../screenStyles';
 import type { SpeechConsumerState } from '../speechConsumer';
-import { appStrings } from '../theme';
+import { appStrings, minimumTouchTargetHitSlop } from '../theme';
 
 /**
  * The drawer's seek control: one scrubber over the route's own length.
@@ -147,6 +147,13 @@ export function NavigationDrawer(props: {
                 key={speedMultiplier}
                 style={[props.styles.chip, isSelected && props.styles.chipActive]}
                 onPress={() => props.onSelectSpeed(speedMultiplier)}
+                accessibilityRole="button"
+                accessibilityLabel={appStrings.navigationSpeedMultiplierFormat.replace(
+                  '{multiplier}',
+                  String(speedMultiplier),
+                )}
+                accessibilityState={{ selected: isSelected }}
+                hitSlop={minimumTouchTargetHitSlop}
                 testID={'navigation-speed-chip-' + speedMultiplier}>
                 <Text
                   style={[
@@ -168,6 +175,9 @@ export function NavigationDrawer(props: {
           <Pressable
             style={[props.styles.drawerExitControl, props.styles.chipActive]}
             onPress={props.onStopDeviceNavigation}
+            accessibilityRole="button"
+            accessibilityLabel={deviceNavigationStopText}
+            hitSlop={minimumTouchTargetHitSlop}
             testID="device-navigation-control">
             <Text style={props.styles.drawerExitControlText}>
               {deviceNavigationStopText}
@@ -193,6 +203,12 @@ export function NavigationDrawer(props: {
                 props.speechConsumerState.isSpeechEnabled && props.styles.chipActive,
               ]}
               onPress={() => props.onToggleSpeech(!props.speechConsumerState.isSpeechEnabled)}
+              accessibilityRole="switch"
+              accessibilityLabel={appStrings.speechToggleLabelText}
+              accessibilityState={{
+                checked: props.speechConsumerState.isSpeechEnabled,
+              }}
+              hitSlop={minimumTouchTargetHitSlop}
               testID="speech-toggle">
               <Text
                 style={[
@@ -206,6 +222,9 @@ export function NavigationDrawer(props: {
               <Pressable
                 style={props.styles.drawerExitControl}
                 onPress={props.onTogglePause}
+                accessibilityRole="button"
+                accessibilityLabel={playbackControlText}
+                hitSlop={minimumTouchTargetHitSlop}
                 testID="drawer-playback-pause">
                 <Text style={props.styles.drawerExitControlText}>
                   {playbackControlText}
@@ -215,6 +234,9 @@ export function NavigationDrawer(props: {
             <Pressable
               style={props.styles.drawerExitControl}
               onPress={props.onExit}
+              accessibilityRole="button"
+              accessibilityLabel={appStrings.navigationDrawerExitButtonText}
+              hitSlop={minimumTouchTargetHitSlop}
               testID="drawer-exit">
               <Text style={props.styles.drawerExitControlText}>
                 {appStrings.navigationDrawerExitButtonText}
@@ -235,6 +257,9 @@ export function NavigationDrawer(props: {
             <Pressable
               style={props.styles.drawerExitControl}
               onPress={props.onTogglePause}
+              accessibilityRole="button"
+              accessibilityLabel={playbackControlText}
+              hitSlop={minimumTouchTargetHitSlop}
               testID="drawer-playback-pause">
               <Text style={props.styles.drawerExitControlText}>
                 {playbackControlText}
@@ -244,6 +269,9 @@ export function NavigationDrawer(props: {
           <Pressable
             style={props.styles.drawerExitControl}
             onPress={props.onExit}
+            accessibilityRole="button"
+            accessibilityLabel={appStrings.navigationDrawerExitButtonText}
+            hitSlop={minimumTouchTargetHitSlop}
             testID="drawer-exit">
             <Text style={props.styles.drawerExitControlText}>
               {appStrings.navigationDrawerExitButtonText}

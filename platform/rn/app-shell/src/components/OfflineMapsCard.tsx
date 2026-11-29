@@ -7,7 +7,7 @@ import type {
   RegionRecord,
 } from '@angoratek/rustic-maps-sdk/MapsSdk';
 import type { buildScreenStyles } from '../screenStyles';
-import { appStrings } from '../theme';
+import { appStrings, minimumTouchTargetHitSlop } from '../theme';
 
 /** The in-flight region download's honest count line. */
 function offlineRegionProgressText(progress: RegionDownloadProgress): string {
@@ -96,6 +96,9 @@ export function OfflineMapsCard(props: {
             <Pressable
               style={props.styles.actionControl}
               onPress={props.onCancelRegionDownload}
+              accessibilityRole="button"
+              accessibilityLabel={appStrings.offlineCancelActionText}
+              hitSlop={minimumTouchTargetHitSlop}
               testID="offline-region-cancel">
               <Text style={props.styles.actionControlText}>
                 {appStrings.offlineCancelActionText}
@@ -111,6 +114,10 @@ export function OfflineMapsCard(props: {
               ]}
               disabled={!props.isOfflineCacheRegistered}
               onPress={props.onDownloadRegion}
+              accessibilityRole="button"
+              accessibilityLabel={appStrings.offlineDownloadActionText}
+              accessibilityState={{ disabled: !props.isOfflineCacheRegistered }}
+              hitSlop={minimumTouchTargetHitSlop}
               testID="offline-region-download">
               <Text style={props.styles.actionControlText}>
                 {appStrings.offlineDownloadActionText}
@@ -138,6 +145,9 @@ export function OfflineMapsCard(props: {
           <Pressable
             style={props.styles.actionControl}
             onPress={() => props.onDeleteRegion(storedRegion.regionId)}
+            accessibilityRole="button"
+            accessibilityLabel={appStrings.offlineDeleteActionText}
+            hitSlop={minimumTouchTargetHitSlop}
             testID={`offline-delete-${storedRegion.regionId}`}>
             <Text style={props.styles.actionControlText}>
               {appStrings.offlineDeleteActionText}
@@ -157,6 +167,10 @@ export function OfflineMapsCard(props: {
         ]}
         disabled={props.isOfflineRouteInFlight}
         onPress={props.onPlanOfflineRoute}
+        accessibilityRole="button"
+        accessibilityLabel={appStrings.offlineRouteActionText}
+        accessibilityState={{ disabled: props.isOfflineRouteInFlight }}
+        hitSlop={minimumTouchTargetHitSlop}
         testID="offline-route-button">
         <Text style={props.styles.actionControlText}>
           {appStrings.offlineRouteActionText}

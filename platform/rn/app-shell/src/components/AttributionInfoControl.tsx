@@ -8,7 +8,7 @@ import React from 'react';
 import { Modal, Pressable, Text } from 'react-native';
 
 import type { buildScreenStyles } from '../screenStyles';
-import { appStrings } from '../theme';
+import { appStrings, minimumTouchTargetHitSlop } from '../theme';
 
 export function AttributionInfoControl(props: {
   isPanelOpen: boolean;
@@ -31,6 +31,7 @@ export function AttributionInfoControl(props: {
         accessibilityRole="button"
         accessibilityLabel={appStrings.attributionInfoAccessibilityText}
         accessibilityState={{ expanded: props.isPanelOpen }}
+        hitSlop={minimumTouchTargetHitSlop}
         testID="attribution-info-control">
         <Text style={props.styles.attributionInfoGlyph}>
           {appStrings.attributionInfoSymbol}
