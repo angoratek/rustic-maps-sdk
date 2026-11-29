@@ -364,8 +364,8 @@ The records carry `structuredAddressText`, a nested `coordinate` and
 strategy, unit system and the features to avoid.
 
 ```js
-/** @type {any} */
-const plannedRoute = route;
+import { MapCamera } from './web/rustic_maps_bg.js';
+
 const viewportWidthPixels = window.innerWidth;
 const viewportHeightPixels = window.innerHeight;
 const topInsetPixels = 48.0;
@@ -374,17 +374,18 @@ const bottomInsetPixels = 96.0;
 const leftInsetPixels = 224.0;
 const maximumZoomLevel = 22.0;
 
-const fittedCamera = MapCamera.fittingBounds(
-  plannedRoute.boundingBox.southWest.latitude,
-  plannedRoute.boundingBox.southWest.longitude,
-  plannedRoute.boundingBox.northEast.latitude,
-  plannedRoute.boundingBox.northEast.longitude,
-  viewportWidthPixels,
-  viewportHeightPixels,
-  topInsetPixels,
-  rightInsetPixels,
-  bottomInsetPixels,
-  leftInsetPixels,
+const fittedCamera = MapCamera.fitBounds(
+  plannedRoute.boundingBox,
+  {
+    widthPixels: viewportWidthPixels,
+    heightPixels: viewportHeightPixels,
+  },
+  {
+    top: topInsetPixels,
+    right: rightInsetPixels,
+    bottom: bottomInsetPixels,
+    left: leftInsetPixels,
+  },
   maximumZoomLevel,
 );
 ```
@@ -394,7 +395,6 @@ route-polyline overlay from the planned geometry; the browser descriptor
 spells the color field `color`.
 
 ```js
-const plannedRoute = route;
 const routeOverlay = {
   kind: 'routePolyline',
   coordinates: plannedRoute.legs.flatMap(

@@ -274,7 +274,12 @@ come from the same-origin `/tiles/{zoom}_{tileX}_{tileY}.png` path. If
 ### Open the map
 
 ```js
-const mapCamera = new MapCamera(38.5766, -121.4944, 12.0, 0.0, 0.0);
+const mapCamera = new MapCamera(
+  { latitude: 38.5766, longitude: -121.4944 },
+  12.0,
+  0.0,
+  0.0,
+);
 const fieldOfViewDegrees = 60.0;
 const frameStatistics = await mapView.renderFrame(mapCamera, fieldOfViewDegrees);
 ```
