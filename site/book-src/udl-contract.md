@@ -23,6 +23,15 @@ renaming them. An upgrade therefore does not rewrite your calls. The
 [versions and support](versions-and-support.md) page explains how releases are
 numbered.
 
+Two shapes are closed sets rather than open ones: the error's variants and
+`ProviderContract`. A release may add a variant to either — that is an
+addition, not a removal — but code that matches every variant today must be
+ready for one it does not know. Swift's generated `SdkError` is an enum, so an
+exhaustive `switch` written against today's cases needs a `default` arm that
+reports the case it does not know; the exception-based targets throw and need
+no change. The changelog names every added variant.
+
+
 Every target answers `getSdkCompiledVersion`, which reports the version of the
 loaded core. Compare it with the artifact you shipped; a mismatch means your
 dependency declaration and the loaded library disagree.
