@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import type { PlanStateEvent } from '../RefappNative';
 import type { buildScreenStyles } from '../screenStyles';
-import { appStrings } from '../theme';
+import { appStrings, minimumTouchTargetHitSlop } from '../theme';
 
 /** The route summary card (§4.2's distance·duration, Start and Edit). */
 export function RouteSummaryCard(props: {
@@ -41,12 +41,21 @@ export function RouteSummaryCard(props: {
         <Pressable
           style={[props.styles.actionControl, props.styles.actionControlPrimary]}
           onPress={props.onStart}
+          accessibilityRole="button"
+          accessibilityLabel={appStrings.routeSummaryStartButtonText}
+          hitSlop={minimumTouchTargetHitSlop}
           testID="route-summary-start">
           <Text style={[props.styles.actionControlText, props.styles.actionControlTextPrimary]}>
             {appStrings.routeSummaryStartButtonText}
           </Text>
         </Pressable>
-        <Pressable style={props.styles.actionControl} onPress={props.onEdit} testID="route-summary-edit">
+        <Pressable
+          style={props.styles.actionControl}
+          onPress={props.onEdit}
+          accessibilityRole="button"
+          accessibilityLabel={appStrings.routeSummaryEditButtonText}
+          hitSlop={minimumTouchTargetHitSlop}
+          testID="route-summary-edit">
           <Text style={props.styles.actionControlText}>{appStrings.routeSummaryEditButtonText}</Text>
         </Pressable>
       </View>

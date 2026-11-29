@@ -12,7 +12,7 @@ import {
   mapControlLayout,
 } from '../mapControls';
 import type { buildScreenStyles } from '../screenStyles';
-import { appStrings, themeSpacing } from '../theme';
+import { appStrings, minimumTouchTargetHitSlop, themeSpacing } from '../theme';
 
 /**
  * The compass control (§4.2): top-end. During a trip it is a mode toggle
@@ -44,6 +44,7 @@ export function CompassControl(props: {
       onPress={props.onPress}
       accessibilityRole="button"
       accessibilityLabel={appStrings.mapControlCompassAccessibilityText}
+      hitSlop={minimumTouchTargetHitSlop}
       testID="compass-control">
       <Text
         style={[

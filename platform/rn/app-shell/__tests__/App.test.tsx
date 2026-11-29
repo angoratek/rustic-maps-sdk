@@ -221,9 +221,24 @@ test('the location control starts the device source and offers to stop it', asyn
   const locationControl = testRenderer.root.findByProps({
     testID: 'device-location-control',
   });
+  // The Location group names its role and its next act for a screen reader.
+  expect(locationControl.props.accessibilityRole).toBe('button');
+  expect(locationControl.props.accessibilityLabel).toBe(
+    appStrings.deviceLocationShowText,
+  );
+  expect(locationControl.props.hitSlop).toBeGreaterThan(0);
+  const navigationControl = testRenderer.root.findByProps({
+    testID: 'device-navigation-control',
+  });
+  expect(navigationControl.props.accessibilityRole).toBe('button');
+  expect(navigationControl.props.accessibilityLabel).toBeTruthy();
   await ReactTestRenderer.act(async () => {
     await locationControl.props.onPress();
   });
+  expect(
+    testRenderer.root.findByProps({ testID: 'device-location-control' }).props
+      .accessibilityLabel,
+  ).toBe(appStrings.deviceLocationHideText);
   const json = JSON.stringify(testRenderer.toJSON());
   expect(json).toContain('Hide my location');
   const sdk = await MapsSdk.create();
@@ -323,7 +338,16 @@ test('the plan flow gates its route action until both fields hold text', async (
     testRenderer.root.findByProps({ testID: 'set-origin-button' }).props.onPress();
   });
   expect(testRenderer.root.findByProps({ testID: 'search-heading' })).toBeTruthy();
+  // The plan view's text actions carry their role and their visible copy.
+  const doneButton = testRenderer.root.findByProps({ testID: 'search-done' });
+  expect(doneButton.props.accessibilityRole).toBe('button');
+  expect(doneButton.props.accessibilityLabel).toBe(appStrings.searchDoneText);
+  expect(doneButton.props.hitSlop).toBeGreaterThan(0);
   const planRouteButton = () => testRenderer.root.findByProps({ testID: 'plan-route' });
+  expect(planRouteButton().props.accessibilityRole).toBe('button');
+  expect(planRouteButton().props.accessibilityLabel).toBe(
+    appStrings.planRouteButtonText,
+  );
   expect(planRouteButton().props.disabled).toBe(true);
   expect(
     testRenderer.root.findByProps({ testID: 'plan-route-reason' }).props.children,
@@ -603,6 +627,30 @@ test('a new simulated trip drops the previous trip\'s arrival state', async () =
       .findByProps({ testID: 'drawer-eta-line' })
       .props.children.join(''),
   ).toBe(appStrings.navigationDrawerEtaLabelText + ': ');
+});
+
+test('the turn banner announces a guidance change politely', async () => {
+  const testRenderer = await renderApp();
+  await ReactTestRenderer.act(async () => {
+    DeviceEventEmitter.emit('RefappTraceState', { isActive: true, traceName: 'a11y' });
+    DeviceEventEmitter.emit('RefappTraceUpdate', {
+      phase: 'Navigating',
+      isArrival: false,
+      isReroutingRequired: false,
+      bannerHeadlineText: 'Turn right',
+      bannerDisplayText: 'Turn right onto Main Street',
+      upcomingDisplayText: null,
+      progressLineText: null,
+      travelledMeters: 10,
+    });
+  });
+  const bannerCard = testRenderer.root.findByProps({
+    testID: 'turn-banner-card',
+  });
+  expect(bannerCard.props.accessibilityLiveRegion).toBe('polite');
+  await ReactTestRenderer.act(async () => {
+    testRenderer.unmount();
+  });
 });
 
 test('the layers panel scene switches are disabled-with-reason until the map is ready (D7)', async () => {
@@ -986,6 +1034,21 @@ test('the settings sheet renders one capability row per SDK readback entry', asy
       testID: 'capability-provider-serving-routing',
     }).props.children,
   ).toBe('Test Router · Ready');
+  // The credential row's mask and its remember switch carry labels.
+  const firstCredentialDescriptor = providerDescriptors[0];
+  expect(
+    testRenderer.root.findByProps({
+      testID: 'provider-credential-input-' + firstCredentialDescriptor.provider_key,
+    }).props.accessibilityLabel,
+  ).toBe(firstCredentialDescriptor.credential_label);
+  const rememberSwitch = testRenderer.root.findByProps({
+    testID:
+      'provider-credential-remember-' + firstCredentialDescriptor.provider_key,
+  });
+  expect(rememberSwitch.props.accessibilityRole).toBe('switch');
+  expect(rememberSwitch.props.accessibilityLabel).toBe(
+    appStrings.providerCredentialRememberLabelText,
+  );
   // The two tile rows are read-only and name the layer control.
   expect(
     testRenderer.root.findByProps({

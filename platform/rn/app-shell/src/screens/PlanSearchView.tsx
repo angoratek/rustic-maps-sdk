@@ -28,7 +28,7 @@ import type {
 } from '../planSearchAutocomplete';
 import { usePlanAutocomplete } from '../planSearchAutocomplete';
 import type { buildScreenStyles } from '../screenStyles';
-import { appStrings } from '../theme';
+import { appStrings, minimumTouchTargetHitSlop } from '../theme';
 
 /**
  * The plan sheet's Directions control (PRD.md §6 item 36):
@@ -75,7 +75,10 @@ function DirectionsControls(props: {
             !props.control.car.isEnabled ? props.styles.actionControlDisabled : null,
           ]}
           disabled={!props.control.car.isEnabled}
+          accessibilityRole="button"
+          accessibilityLabel={appStrings.directionsModeCarText}
           accessibilityState={{ selected: isCarSelected }}
+          hitSlop={minimumTouchTargetHitSlop}
           onPress={() => props.onSelectTransportationMode('automobile')}
           testID="directions-mode-car">
           <Text
@@ -93,7 +96,10 @@ function DirectionsControls(props: {
             !props.control.walk.isEnabled ? props.styles.actionControlDisabled : null,
           ]}
           disabled={!props.control.walk.isEnabled}
+          accessibilityRole="button"
+          accessibilityLabel={appStrings.directionsModeWalkText}
           accessibilityState={{ selected: isWalkSelected }}
+          hitSlop={minimumTouchTargetHitSlop}
           onPress={() => props.onSelectTransportationMode('pedestrian')}
           testID="directions-mode-walk">
           <Text
@@ -124,6 +130,9 @@ function DirectionsControls(props: {
                 isFastestSelected ? props.styles.chipActive : null,
               ]}
               accessibilityState={{ selected: isFastestSelected }}
+              accessibilityRole="button"
+              accessibilityLabel={appStrings.directionsStrategyFastestText}
+              hitSlop={minimumTouchTargetHitSlop}
               onPress={() => props.onSelectRouteStrategy('fastest')}
               testID="directions-strategy-fastest">
               <Text
@@ -144,6 +153,9 @@ function DirectionsControls(props: {
               ]}
               disabled={!props.control.shortest.isEnabled}
               accessibilityState={{ selected: isShortestSelected }}
+              accessibilityRole="button"
+              accessibilityLabel={appStrings.directionsStrategyShortestText}
+              hitSlop={minimumTouchTargetHitSlop}
               onPress={() => props.onSelectRouteStrategy('shortest')}
               testID="directions-strategy-shortest">
               <Text
@@ -243,6 +255,9 @@ function PlanFieldSearchControl(props: {
         <Pressable
           style={props.styles.searchFieldAction}
           onPress={() => props.onSearch(props.planSearchField, props.fieldText)}
+          accessibilityRole="button"
+          accessibilityLabel={`${appStrings.planSearchActionText} ${props.labelText}`}
+          hitSlop={minimumTouchTargetHitSlop}
           testID={props.searchActionTestID}>
           <Text style={props.styles.searchFieldActionText}>
             {appStrings.planSearchActionText}
@@ -277,7 +292,9 @@ function PlanFieldSearchControl(props: {
             <Pressable
               key={suggestion.structuredAddressText}
               style={props.styles.resultRow}
+              accessibilityRole="button"
               accessibilityLabel={suggestion.structuredAddressText}
+              hitSlop={minimumTouchTargetHitSlop}
               onPress={() => autocomplete.selectSuggestion(suggestion)}
               testID={`${props.planSearchField}-autocomplete-row-${suggestionIndex}`}>
               <Text style={props.styles.resultRowName}>
@@ -296,10 +313,12 @@ function PlanFieldSearchControl(props: {
             : null,
         ]}
         disabled={props.myLocationDisabledReason !== null}
+        accessibilityRole="button"
         accessibilityState={{
           disabled: props.myLocationDisabledReason !== null,
           selected: props.isMyLocationFilled,
         }}
+        hitSlop={minimumTouchTargetHitSlop}
         onPress={() => props.onFillMyLocation(props.planSearchField)}
         accessibilityLabel={`Use my location as the ${props.planSearchField}`}
         testID={props.myLocationTestID}>
@@ -419,12 +438,21 @@ export function PlanSearchView(props: {
         <Pressable
           style={props.styles.actionControl}
           onPress={props.onSwapFields}
+          accessibilityRole="button"
+          accessibilityLabel={appStrings.planSwapActionText}
+          hitSlop={minimumTouchTargetHitSlop}
           testID="swap-plan-fields">
           <Text style={props.styles.actionControlText}>
             {appStrings.planSwapActionText}
           </Text>
         </Pressable>
-        <Pressable style={props.styles.actionControl} onPress={props.onDone} testID="search-done">
+        <Pressable
+          style={props.styles.actionControl}
+          onPress={props.onDone}
+          accessibilityRole="button"
+          accessibilityLabel={appStrings.searchDoneText}
+          hitSlop={minimumTouchTargetHitSlop}
+          testID="search-done">
           <Text style={props.styles.actionControlText}>{appStrings.searchDoneText}</Text>
         </Pressable>
       </View>
@@ -447,6 +475,10 @@ export function PlanSearchView(props: {
         ]}
         disabled={!props.canPlanRoute}
         onPress={props.onPlanRoute}
+        accessibilityRole="button"
+        accessibilityLabel={appStrings.planRouteButtonText}
+        accessibilityState={{ disabled: !props.canPlanRoute }}
+        hitSlop={minimumTouchTargetHitSlop}
         testID="plan-route">
         <Text style={[props.styles.actionControlText, props.styles.actionControlTextPrimary]}>
           {appStrings.planRouteButtonText}
@@ -478,6 +510,12 @@ export function PlanSearchView(props: {
                 assignedToOrigin || assignedToDestination ? props.styles.resultRowAssigned : null,
               ]}
               onPress={() => props.onAssign(placeRow)}
+              accessibilityRole="button"
+              accessibilityLabel={placeRow.structuredAddressText}
+              accessibilityState={{
+                selected: assignedToOrigin || assignedToDestination,
+              }}
+              hitSlop={minimumTouchTargetHitSlop}
               testID={'search-result-' + placeRow.structuredAddressText}>
               <Text style={props.styles.resultRowName}>{placeRow.structuredAddressText}</Text>
               <Text style={props.styles.resultRowSecondary}>

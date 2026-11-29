@@ -7,7 +7,7 @@ import {
   type CapabilityProviderRow,
 } from '../capabilityProviderState';
 import type { buildScreenStyles } from '../screenStyles';
-import { appStrings } from '../theme';
+import { appStrings, minimumTouchTargetHitSlop } from '../theme';
 
 /**
  * One per-capability provider row (docs/Providers.md (Per-capability selection)):
@@ -70,6 +70,10 @@ export function CapabilityProviderRowView(props: {
                 key={choice.providerKey}
                 style={[props.styles.chip, isServing ? props.styles.chipActive : null]}
                 onPress={() => props.onSelect(choice.providerKey)}
+                accessibilityRole="button"
+                accessibilityLabel={choice.rowLabel}
+                accessibilityState={{ selected: isServing }}
+                hitSlop={minimumTouchTargetHitSlop}
                 testID={
                   'capability-provider-choice-' +
                   capabilityName +

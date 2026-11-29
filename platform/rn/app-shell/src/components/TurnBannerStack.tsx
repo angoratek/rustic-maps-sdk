@@ -28,17 +28,27 @@ export function TurnBannerStack(props: {
       pointerEvents="none"
       testID="turn-banner">
       {props.deviationText ? (
-        <View style={[props.styles.bannerCard, props.styles.deviationCard]}>
+        <View
+          style={[props.styles.bannerCard, props.styles.deviationCard]}
+          accessibilityLiveRegion="assertive"
+          accessibilityRole="alert"
+          testID="turn-banner-deviation">
           <Text style={props.styles.deviationText}>{props.deviationText}</Text>
         </View>
       ) : null}
       {props.traceUpdate?.isArrival ? (
-        <View style={props.styles.bannerCard}>
+        <View
+          style={props.styles.bannerCard}
+          accessibilityLiveRegion="polite"
+          testID="turn-banner-arrival">
           <Text style={props.styles.arrivedText}>{appStrings.arrivedText}</Text>
         </View>
       ) : (
         <>
-          <View style={props.styles.bannerCard}>
+          <View
+            style={props.styles.bannerCard}
+            accessibilityLiveRegion="polite"
+            testID="turn-banner-card">
             <Text style={props.styles.bannerHeadline}>
               {props.traceUpdate?.bannerHeadlineText ?? ''}
             </Text>
@@ -47,7 +57,9 @@ export function TurnBannerStack(props: {
             </Text>
           </View>
           {props.traceUpdate?.upcomingDisplayText ? (
-            <View style={props.styles.bannerCard}>
+            <View
+              style={props.styles.bannerCard}
+              accessibilityLiveRegion="polite">
               <Text style={props.styles.bannerUpcoming}>{props.traceUpdate.upcomingDisplayText}</Text>
             </View>
           ) : null}

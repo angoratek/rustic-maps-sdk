@@ -9,7 +9,7 @@ import {
 } from '../providerCredentials';
 import type { ProviderCredentialDescriptor } from '../providerRegistry';
 import type { buildScreenStyles } from '../screenStyles';
-import { appStrings } from '../theme';
+import { appStrings, minimumTouchTargetHitSlop } from '../theme';
 
 /**
  * One provider-credential row (§3): the descriptor's labels, the masked
@@ -53,6 +53,7 @@ export function ProviderCredentialRow(props: {
         autoCorrect={false}
         placeholder={props.descriptor.credential_label}
         editable={isRegistrationAvailable}
+        accessibilityLabel={props.descriptor.credential_label}
         testID={'provider-credential-input-' + props.descriptor.provider_key}
       />
       <Text
@@ -68,6 +69,12 @@ export function ProviderCredentialRow(props: {
           value={props.rowState.isRememberEnabled}
           onValueChange={props.onToggleRemember}
           disabled={!isRegistrationAvailable}
+          accessibilityRole="switch"
+          accessibilityLabel={appStrings.providerCredentialRememberLabelText}
+          accessibilityState={{
+            checked: props.rowState.isRememberEnabled,
+            disabled: !isRegistrationAvailable,
+          }}
           testID={'provider-credential-remember-' + props.descriptor.provider_key}
         />
       </View>
@@ -80,6 +87,10 @@ export function ProviderCredentialRow(props: {
           ]}
           onPress={props.onApply}
           disabled={!isApplyEnabled}
+          accessibilityRole="button"
+          accessibilityLabel={appStrings.providerCredentialApplyButtonText}
+          accessibilityState={{ disabled: !isApplyEnabled }}
+          hitSlop={minimumTouchTargetHitSlop}
           testID={'provider-credential-apply-' + props.descriptor.provider_key}>
           <Text style={props.styles.actionControlText}>
             {appStrings.providerCredentialApplyButtonText}
@@ -89,6 +100,10 @@ export function ProviderCredentialRow(props: {
           style={props.styles.actionControl}
           onPress={props.onClear}
           disabled={!isRegistrationAvailable}
+          accessibilityRole="button"
+          accessibilityLabel={appStrings.providerCredentialClearButtonText}
+          accessibilityState={{ disabled: !isRegistrationAvailable }}
+          hitSlop={minimumTouchTargetHitSlop}
           testID={'provider-credential-clear-' + props.descriptor.provider_key}>
           <Text style={props.styles.actionControlText}>
             {appStrings.providerCredentialClearButtonText}
