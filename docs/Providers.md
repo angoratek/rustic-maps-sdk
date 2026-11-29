@@ -267,43 +267,348 @@ a crate does not make it selectable.
 
 ## Provider-backed tile sources
 
-### Raster
+A provider-backed tile source joins the map through one tile path. The provider crate
+implements the SDK's existing tile contract; the shared provider table, the native
+catalog and the registry descriptor describe the provider as data; the renderer's
+existing scheduler consumes the registered slot. A new provider adds no second fetch,
+decode, cache or draw path, and no second set of contracts.
 
-`MapView` draws the registered `RasterTileProvider` slot. MapQuest and TomTom register
-into it; a URL-template source registers over any `{z}/{x}/{y}` template. HERE raster is
-a provider-crate addition, not an SDK concept, and that upstream is not yet carried. A
-registered raster provider wins over a page's live URL-template fallback.
+### The one tile path
 
-OpenStreetMap Standard is a live-only base map: its tiles are served by
-`tile.openstreetmap.org` under the OpenStreetMap tile usage policy, and the registry
-commits no tile for it. Its descriptor records `raster_tiles` in `fixtureless_contracts`
-with that reason. No test serves another provider's recorded tile under its key: the
-browser fallback case answers the intercepted live host with a generated placeholder
-image.
+Six layers carry one tile source, each with one responsibility:
 
-### Vector
+| Layer | Owns | Lives in |
+|---|---|---|
+| Provider contract | the request and the response, and the vector tileset's metadata | the provider crate |
+| Bridge | record and error conversion only; no vendor knowledge | `rustic_maps_core::everymap_bridge` |
+| Shared table | key, display name, credential requirement, served contracts | `rustic_maps_providers::PROVIDER_ENTRIES` |
+| Native catalog | construction dispatch and raster cache terms | `rustic_maps_native_core::provider_catalog::PROVIDER_CATALOG` |
+| Registry descriptor | settings and layers facts, fixture routes, style families | `platform/providers.json` |
+| Scheduler | fetch, decode and draw | `rustic_maps_rendering` |
 
-`MapView.set_provider_vector_tile_source(source)` installs a named tileset;
-`ProviderVectorTileSource` names the `provider_key` and built-in `style_id`, and the
-registry refuses an unregistered provider.
-`MapView.set_provider_vector_tile_source_from_document(source, style_document_url)`
-installs the provider's own style document; the committed-style member is the fallback
-where a vendor's terms refuse hosted resources, and for host-registered providers.
+Both tile contracts register into one `ProviderRegistry` slot per capability:
+`MapSdk::register_raster_tile_provider` fills the raster slot and
+`MapSdk::register_vector_tile_provider` fills the vector slot. The renderer reads the
+registered handle; the provider key names the cache namespace and the selection record,
+never a draw path. On WebAssembly the same handle is mirrored into the canvas'
+`SHARED_RASTER_TILE_PROVIDER` and `SHARED_VECTOR_TILE_PROVIDER` slots, so the generated
+`MapSdk` and the hand-written canvas draw through one provider.
 
-Application code can serve vector tiles without a provider crate by implementing the
-`VectorTileProvider` callback contract (a synchronous `source_descriptor()` and an
+### The vector descriptor
+
+`VectorTileProvider` has two members: a synchronous
+`source_descriptor() -> VectorTileSourceDescriptor` and an asynchronous
+`fetch_vector_tile(tile_x, tile_y, zoom_level) -> VectorTileData`.
+
+The provider layer's descriptor,
+`everymap_core::domains::tiling::VectorTileSourceDescriptor`, carries:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `source_name` | `String` | the tileset's cache namespace and status label |
+| `attribution_text` | `String` | the line the tileset's terms require |
+| `minimum_zoom_level` | `u8` | lowest served zoom |
+| `maximum_zoom_level` | `u8` | highest served zoom |
+| `tile_encoding` | `VectorTileEncoding` | the wire encoding before transport decompression |
+| `style_hints` | `Vec<String>` | the schema or style family the tileset is designed for |
+
+The SDK's contract, `geospatial_traits::VectorTileSourceDescriptor`, carries the same
+fields except `tile_encoding`: every fetched `VectorTileData` reports the encoding its
+own payload arrived in, so the decoder unwraps per tile. The UDL mirror used by a
+foreign provider carries all six fields, and the bridge drops `tile_encoding` when it
+adapts the provider to the SDK contract.
+
+HERE's `HereTileProvider` is the reference shape: `source_name: "here/vector"`,
+`attribution_text: HERE_VECTOR_ATTRIBUTION`, `minimum_zoom_level: 0`,
+`maximum_zoom_level: HERE_VECTOR_MAXIMUM_ZOOM_LEVEL` (17),
+`tile_encoding: MapboxVectorTile`, `style_hints: ["omv", "base"]`. Its fetch is
+`GET {base}/vectortiles/{layer}/mc/{z}/{x}/{y}/omv` with layer `base`.
+
+### The raster path
+
+`RasterTileProvider` has one member:
+`fetch_raster_tile(request: &RasterTileRequest) -> RasterTileData`. The request carries
+`tile_x`, `tile_y`, `zoom_level`, `image_format` and `tile_resolution`; the response
+echoes the format and resolution and carries the encoded bytes.
+
+There is no `RasterTileSourceDescriptor` in `geospatial-traits` or `everymap-core`
+today, and the raster contract has no metadata member. A catalog raster provider
+therefore takes its attribution and cache terms from data: the registry descriptor's
+`attribution_text` and `raster_tile_cache_ceiling_days`, and the catalog row's
+`raster_tile_cache_ceiling_seconds` and `raster_tile_maximum_zoom_level`. The
+registry's single `maximum_zoom_level` is a vector-first field (see the zoom gap
+below). This is the one asymmetry between the two tile contracts. The design keeps it: adding a
+`source_descriptor()` to `RasterTileProvider` would change an interface every foreign
+implementor compiles against, so it is not an addition-only change.
+
+### A provider-backed vector source, end to end
+
+The HERE vector source shows every seam a second provider repeats.
+
+1. **Provider crate.** `HereTileProvider` implements
+   `everymap_core::domains::tiling::VectorTileProvider` and returns the descriptor
+   above. The vendor URL, credential parameter, status mapping and attribution stay in
+   `everymap-providers-here`; no SDK crate imports it.
+2. **Shared table.** The `PROVIDER_ENTRIES` row for `here` declares
+   `provider_key: "here"`, `display_name: "HERE"`, `credential_required: true` and
+   `served_contracts` including `Contract::VectorTiles`.
+3. **Registry descriptor.** The `platform/providers.json` descriptor declares the same
+   key and display name, `credential_label: "API key"`, `registration_available` for
+   each target, `attribution_text`, `terms_note`, `settings_hint`,
+   `wasm_registration: "here"`, `served_contracts` including `vector_tiles`,
+   `maximum_zoom_level: 17`, `vector_styles` (style id `omv-light` and the published
+   document address), `style_resource_hosts` and the vector-tile, style-document,
+   glyph and sprite `fixture_routes`.
+4. **Dispatch arm.** The `PROVIDER_CATALOG` row names `install: install_here_contract`.
+   That calls `install_shared_vendor(map_sdk, contract, "here", credential)`, which
+   calls `rustic_maps_providers::build_vendor("here", …)`. `build_vendor` selects
+   `here_implementations`, which returns `VendorImplementations` with
+   `vector_tiles: Some(Arc::new(HereTileProvider…))`, the authenticated
+   `style_resources` fetch and `style_resource_hosts: HERE_STYLE_RESOURCE_HOSTS`.
+   `install_vendor_contract`'s `ProviderContract::VectorTiles` arm wraps the provider in
+   `EveryMapVectorTileProvider`, calls `MapSdk::register_vector_tile_provider`, and
+   registers the style-resource fetch through `register_vector_tile_style_resources`.
+   A key the build does not carry, or a contract the provider does not serve, returns
+   `ProviderNotConfigured` before any slot changes.
+5. **SDK consumption.** An application calls
+   `MapSdk::configure_provider(ProviderContract::VectorTiles, "here", credential)` or
+   `configure_provider_set("here", credential)`. It paints the base with
+   `MapView::set_provider_vector_tile_source_from_document(ProviderVectorTileSource {
+   provider_key: "here", style_id: "omv-light" }, document_url)`, because the committed
+   styles target OpenMapTiles and Carto and HERE serves OMV. The view checks the
+   selected provider key, takes `required_vector_tile_provider()`, reads
+   `source_descriptor()`, fetches the document through
+   `style_resource_client(provider_key)` (the provider client applies the credential
+   and the host scope), builds
+   `VectorBaseScheduler::from_style_document_json(provider, style_id, document)`,
+   prefetches the document's glyphs and sprites, and installs the scheduler. The
+   committed-style member, `set_provider_vector_tile_source`, is the same path with
+   `VectorBaseScheduler::from_style_id`. Neither member fetches a tile; the scheduler
+   does.
+
+Application code can also serve vector tiles with no provider crate by implementing the
+foreign `VectorTileProvider` callback (the synchronous `source_descriptor()` and the
 asynchronous `fetch_vector_tile`) and registering through
-`MapSdk::register_vector_tile_provider_from_foreign`; the selection is recorded under
+`MapSdk::register_vector_tile_provider_from_foreign`. The selection is recorded under
 the application key `application`, and `vector_tile_provider_is_registered()` reports
-the slot. Declared encoding and style hints are advisory: each `VectorTileData` reports
-its own encoding and the decoder unwraps per tile, while the installed style id selects
-the document. The browser has no foreign-callback seam; a page uses `configureProvider`
-or the URL-template source.
+the slot. The browser has no foreign-callback seam; a page configures a provider or
+registers a URL-template source.
 
 The URL-template record carries terms text, `{s}` subdomains, per-request headers and
 style hints; null or empty fields declare none and every value is handed to the provider
 layer. The browser consults no named declaration, so extras are caller-declared; native
 inherits a matching keyless tileset's recorded extras.
+
+### A provider-backed raster source, end to end
+
+HERE's Raster Tile API addresses one tile as `{z}/{x}/{y}/{size}/{format}` under its
+raster base. The provider crate owns the base URL, as it owns every vendor address. A
+`HereRasterTileProvider` maps the contract request:
+
+| `RasterTileRequest` field | HERE path segment |
+|---|---|
+| `zoom_level` | `{z}` |
+| `tile_x` | `{x}` |
+| `tile_y` | `{y}` |
+| `RasterTileResolution::Standard` | `256` |
+| `RasterTileResolution::Retina` | `512` |
+| `RasterImageFormat::Png` | `png` |
+| `RasterImageFormat::Jpeg` | `jpeg` |
+
+The credential is the parameter HERE already uses: `HERE_CREDENTIAL_PARAMETER` is
+`"apiKey"`, and `HereClient::build_request` applies it to every request. The provider
+echoes the request through `RasterTileData::for_request`, so the format and resolution
+the renderer asked for are the format and resolution it receives.
+
+The addition has four data seams and no renderer change:
+
+1. **Provider crate.** A `HereRasterTileProvider` implements
+   `everymap_core::domains::tiling::RasterTileProvider`, is exported from
+   `everymap-providers-here`, and adds `ServedContract::RasterTiles` to the crate's
+   `PROVIDER_DESCRIPTOR`.
+2. **Shared table.** `Contract::RasterTiles` joins HERE's `served_contracts`. The
+   `Contract` enum already has the variant; only the row changes.
+3. **Catalog row.** The existing HERE `ProviderCatalogEntry` becomes:
+
+   | Field | HERE value |
+   |---|---|
+   | `provider_key`, `display_name`, `credential_required` | read from `shared_provider_entry("here")` |
+   | `served_contracts` | `native_contracts::<…>(shared_provider_entry("here").served_contracts)`, now including `Contract::RasterTiles` |
+   | `install` | `install_here_contract` |
+   | `raster_tile_cache_ceiling_seconds` | `Some(HERE_RASTER_TILE_CACHE_CEILING_SECONDS)` |
+   | `raster_tile_maximum_zoom_level` | `Some(HERE_RASTER_TILE_MAXIMUM_ZOOM_LEVEL)` |
+
+   `here_implementations` also sets
+   `raster_tiles: Some(Arc::new(HereRasterTileProvider…))`. The existing
+   `install_vendor_contract` `ProviderContract::RasterTiles` arm wraps it in
+   `EveryMapRasterTileProvider` and calls `MapSdk::register_raster_tile_provider`.
+   The row's key, display name, credential requirement and served-contract list stay
+   derived from the shared table.
+4. **Registry descriptor.** The HERE descriptor adds `raster_tiles` to
+   `served_contracts`, `raster_tile_cache_ceiling_days`, a
+   `raster_maximum_zoom_level` field (see the zoom gap below) and a `raster_tiles`
+   `fixture_routes` entry with a committed PNG.
+
+The renderer needs nothing new. `MapView` attaches with
+`required_raster_tile_provider()` and builds its scheduler through
+`new_raster_tile_scheduler` →
+`TileScheduler::new(tile_provider, texture_pool, requested_image_format,
+requested_tile_resolution, maximum_fetches_per_frame)`; a registration change replaces
+that scheduler. On WebAssembly the canvas reads the mirrored slot through
+`registered_raster_tile_provider()`. A registered provider wins over a page's live
+URL-template fallback, and `set_provider_credential_with_tile_cache` accepts HERE once
+the catalog row serves `RasterTiles` and declares a ceiling: it wraps the uncached
+provider in `CachedRasterTileProvider` under the HERE key's namespace.
+
+MapQuest and TomTom already register into the same raster slot. OpenStreetMap Standard
+is a live-only base map: its tiles are served by `tile.openstreetmap.org` under the
+OpenStreetMap tile usage policy, and the registry commits no tile for it. Its descriptor
+records `raster_tiles` in `fixtureless_contracts` with that reason. No test serves
+another provider's recorded tile under its key: the browser fallback case answers the
+intercepted live host with a generated placeholder image.
+
+### Code gaps this design records
+
+- **No HERE raster provider in the pinned provider layer.**
+  `everymap-providers-here` 0.5.0 exports `HereTileProvider` (vector) and no raster
+  tile provider, and its `PROVIDER_DESCRIPTOR.contracts` lists `VectorTiles` and
+  `Imaging` but not `RasterTiles`. The addition named above is a
+  `HereRasterTileProvider`. Until it ships, the registry must not declare
+  `raster_tiles` for HERE: a declared contract with no construction arm would advertise
+  a capability the build refuses.
+- **No raster source descriptor.** The raster contract supplies bytes only, so a
+  provider-owned raster attribution and zoom span do not exist as a type. They stay in
+  the registry descriptor and the catalog row. A new `RasterTileSourceDescriptor` is the
+  additive shape if that changes; a new required method on `RasterTileProvider` is not
+  addition-only for existing foreign implementors.
+- **One zoom field for two tilesets.** A registry descriptor carries one
+  `maximum_zoom_level`, while HERE vector is 17 and HERE raster may declare another.
+  The catalog already separates `raster_tile_maximum_zoom_level`, but the registry does
+  not. The additive fix is a `raster_maximum_zoom_level` descriptor field read into the
+  existing catalog `raster_tile_maximum_zoom_level`.
+- **No HERE raster fixture.** The vector fixtures are neutral authored tiles. A raster
+  addition needs one committed PNG under the provider's key and a `fixture_routes`
+  entry; a neutral authored PNG proves the URL, the credential placement and the
+  decode without redistributing vendor imagery. One tile is not a demo tile set, so the
+  base row stays credential-gated (see the rows below).
+- **No vector-tile display name in the capability map.** The settings surface's
+  capability-title map carries `raster_tiles` but not `vector_tiles`; a descriptor that
+  declares `vector_tiles` and reaches the capability list would title its row with the
+  raw contract key. The reference surface treats vector tiles as a base-map family, so
+  an addition that exposes it as a capability row adds the display name.
+
+### Contract and binding additions
+
+A catalog provider addition needs no new contract member. The frozen UDL already
+carries the complete surface both tile paths use:
+
+| Surface | Members the addition uses | Change |
+|---|---|---|
+| Frozen UDL (`rustic_maps.udl`) | `RasterTileProvider`, `register_raster_tile_provider_from_foreign`, `VectorTileProvider`, `VectorTileSourceDescriptor`, `ProviderVectorTileSource`, `configure_provider`, `configure_provider_set`, `set_provider_credential_with_tile_cache`, `set_provider_vector_tile_source`, `set_provider_vector_tile_source_from_document` | none |
+| WebAssembly contract (`rustic_maps_wasm.udl`) | the same members minus the native `MapView` interface; `MapSdk.configure_provider` is exported | none; the split test keeps the two files in step |
+| Kotlin | generated from the UDL | none |
+| Swift | generated from the UDL | none |
+| React Native | generated by ubrn from the UDL | none |
+| WebAssembly TypeScript | `wasm2` generates `MapSdk`; the hand-written canvas declarations cover the canvas only | none; the canvas reads the same shared provider slots |
+
+The additions are addition-only because the capability is data, not a method. A provider
+joins by adding `Contract::RasterTiles` or `Contract::VectorTiles` to a row, and every
+target reads the same `MapSdk` member that already exists. No signature changes, so no
+existing binding or reference application is forced to recompile against a changed
+surface.
+
+If a future addition needs a new record, it takes an additive shape: a new dictionary, a
+new optional field with a default, or a new `MapSdk` member. A new dictionary outside
+`MapView` is copied into `rustic_maps_wasm.udl` in the same change, and the
+`contract_sync` test fails if the split drifts. Kotlin, Swift, React Native and the
+`wasm2` package are generated build artifacts, so they pick the addition up on the next
+build; the browser canvas declarations change only when the canvas itself gains a
+member.
+
+Two additions would be wrong for this path. A `MapView.set_provider_raster_tile_source`
+member would be native-only, because the wasm contract strips `MapView`, and it would
+need a hand-written canvas counterpart for a registration `configure_provider` already
+performs. A `ProviderRasterTileSource` record would be unused for the same reason. The
+raster slot is contract-keyed, so registering the provider is the selection.
+
+Why the vector member is a dictionary and not a method per provider: the page chooses a
+provider key and a style id, both strings, and the provider supplies the rest through
+its descriptor. A new vendor adds a row, not a member.
+
+### The invariant
+
+Vendor knowledge stops at the provider crate and the registry descriptor:
+
+- **The provider crate owns** the vendor base URL, the credential parameter
+  (`HERE_CREDENTIAL_PARAMETER`), the request path and query, status and error mapping,
+  the vector descriptor, transport, pacing, retry and the tileset's attribution and
+  terms.
+- **The shared table owns** the key, display name, credential requirement and served
+  contracts.
+- **The native catalog owns** construction dispatch and raster cache terms.
+- **The registry descriptor owns** the settings and layers facts: display name,
+  credential label, per-platform availability, attribution, terms, hint,
+  `wasm_registration`, served contracts, fixture routes, style families, zoom ceiling
+  and cache ceiling.
+- **The SDK core and renderer may not** name a vendor, build a vendor URL, read a
+  credential parameter, map a vendor status or choose a vendor attribution.
+  `everymap_bridge` converts records and errors only; the renderer fetches through
+  `RasterTileProvider` or `VectorTileProvider`. The SDK does not read
+  `platform/providers.json`: that descriptor is a build-time artifact for the reference
+  applications, the dev server and the test suites, while the SDK's compiled catalog
+  carries the construction row.
+
+The standing question is the one every layer answers the same way: would this work
+unchanged for a second provider? If the answer needs a vendor name or URL, the piece
+belongs in the provider crate or the descriptor. The provider-name guard enforces the
+boundary over the web sources, the wasm sources, the shipped Android wrapper and the
+three native reference application shells.
+
+### What a provider addition proves
+
+Every addition carries the same proof set:
+
+1. **Provider crate tests.** The vendor's URL shape, credential parameter, response
+   parsing and descriptor fields, with the vendor's own recorded payloads.
+2. **Registry parity.** The `registry_parity` test compares every shared-table row
+   against its registry descriptor: key, display name, served contracts, credential
+   label and `wasm_registration`. A provider in one and not the other fails.
+3. **Committed fixtures under the provider key.** Each route in `fixture_routes` maps a
+   method and path pattern to a committed payload. The dev server serves it under
+   `/providers/{provider_key}/…`, and a native integration test points the vendor
+   client at a loopback server carrying the same bytes through `with_base_url`. A
+   served contract with no committed payload is declared in `fixtureless_contracts`
+   with the reason, as the live-only OpenStreetMap Standard raster base is.
+4. **Native bridge tests.** The vendor-provider integration suite drives an exported
+   payload through the vendor provider and the bridge, so conversion and error mapping
+   are covered where this repository owns them.
+5. **Browser cases.** The live-provider, provider-vector-source and live-raster-fallback
+   cases register the descriptor against same-origin fixtures and assert the parse and
+   the slot; the network guard aborts any request leaving the suite's origin.
+6. **Always-on gates.** The contract-sync, platform-parity and UX-parity checks and the
+   provider-name guard run under Playwright's global setup and under `node --test`.
+
+The reference application shows the result as rows, never as a vendor name alone:
+
+- A catalog raster descriptor shows a **Raster tiles** capability row and a **Base map**
+  row. The picker entries compose `{display_name} · {state}`: `HERE · Needs API key`
+  before a credential, `HERE · Ready` after one. With no provider registered the row
+  reads "Not configured". A descriptor whose `fixture_routes` carry
+  `fixture_kind: "tile_directory"` serves keylessly from committed imagery; a single
+  recorded tile does not, so the HERE raster row stays credential-gated.
+- A catalog vector descriptor appears in the layers control as a **base-map family**.
+  HERE's `omv-light` family appears with its document address, and selecting it calls
+  the document member. Its `served_contracts` also makes it visible to the capability
+  list, where the missing `vector_tiles` title recorded above falls back to the raw
+  contract key. The three keyless URL-template sources are base-map rows and are absent
+  from the capability list because they publish no registration alias.
+- A capability no descriptor declares on the platform gets no row, so the surface never
+  promises a source before a provider carries it. The honest gap is stated in the rows
+  that exist: "Not configured" while no provider serves the capability, and
+  `{display_name} · Needs {credential_label}` once the descriptor declares it but the
+  session holds no credential. Before the provider crate ships, the registry declares no
+  `raster_tiles` for HERE, so no HERE entry appears in the Raster tiles row and the HERE
+  base row does not appear.
 
 ### Layers control and style families
 
