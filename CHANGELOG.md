@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the Android reference application announces status changes and meets the touch minimum)
+
+- The turn banner, arrival card, deviation alert, readiness chip, credential status line and error strip are polite live regions, so TalkBack speaks a maneuver, an arrival, a readiness change and an error as they appear. The compass control carries the existing "Ease the camera north up" label. Text actions (`Done`, `Close`, `Clear`, the field `Search` action) and the plan-field My location chips reserve the platform's minimum interactive size around their unchanged visible text.
+
 ### Changed (2026-11-29 — route searches reuse their working buffers)
 
 - Every `calculate_offline_route` call allocated and zeroed three node-length arrays — the distance from the start node, the predecessor half-edge and the settled flags — about 33 bytes per graph node, then discarded them as soon as the route was returned. The provider now keeps a small pool of these buffers and reuses them across requests: a search grows a buffer only when it reaches a graph with more nodes, and a per-slot generation stamp marks the slots a search has claimed, so starting a search no longer clears the arrays. Route results are unchanged.

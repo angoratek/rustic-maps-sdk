@@ -44,6 +44,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,7 +61,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -726,7 +729,9 @@ private fun PlanSearchView(
                 text = ReferenceApplicationConstants.PLAN_SEARCH_DONE_ACTION_TEXT,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable { applicationState.dismissPlanSearch() },
+                modifier = Modifier
+                    .clickable { applicationState.dismissPlanSearch() }
+                    .minimumInteractiveComponentSize(),
             )
         }
         LabeledSearchField(
@@ -1676,7 +1681,12 @@ private fun TurnBannerCard(
     )
     val upcoming = instruction.upcomingManeuver
     if (upcoming != null) {
-        PanelSurface(contentPadding = ReferenceAppUXDimensions.StackTight, modifier = modifier) {
+        PanelSurface(
+            contentPadding = ReferenceAppUXDimensions.StackTight,
+            modifier = modifier.semantics(mergeDescendants = true) {
+                this.liveRegion = LiveRegionMode.Polite
+            },
+        ) {
             Text(
                 text = "Then: " + instructionBannerText(
                     composedDisplayText = upcoming.instruction.composedDisplayText,
@@ -1714,7 +1724,9 @@ private fun DeviationAlert(
     }
     val deviationDistanceMeters = deviationStatusChange.deviationInfo?.deviationFromRouteMeters ?: 0.0
     PanelSurface(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            this.liveRegion = LiveRegionMode.Polite
+        },
         borderColor = LocalReferenceAppUXExtendedColors.current.warning,
         contentPadding = ReferenceAppUXDimensions.StackTight,
     ) {
@@ -1783,10 +1795,12 @@ private fun ReadinessChip(
             color = chipColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(
-                horizontal = ReferenceAppUXDimensions.StackGroup,
-                vertical = ReferenceAppUXDimensions.StackTight / 2,
-            ),
+            modifier = Modifier
+                .semantics { this.liveRegion = LiveRegionMode.Polite }
+                .padding(
+                    horizontal = ReferenceAppUXDimensions.StackGroup,
+                    vertical = ReferenceAppUXDimensions.StackTight / 2,
+                ),
         )
         if (applicationState.readinessState == ReadinessState.FAILED) {
             Text(
@@ -1850,6 +1864,7 @@ private fun CredentialStatusLine(
         modifier = modifier
             .clip(shape = RoundedCornerShape(ReferenceAppUXDimensions.RadiusInline))
             .background(color = MaterialTheme.colorScheme.surface)
+            .semantics { this.liveRegion = LiveRegionMode.Polite }
             .padding(
                 horizontal = ReferenceAppUXDimensions.StackTight,
                 vertical = ReferenceAppUXDimensions.StackTight / 2,
@@ -1932,6 +1947,7 @@ private fun ProviderSettingsSheet(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clickable { applicationState.closeSettings() }
+                    .minimumInteractiveComponentSize()
                     .testTag(ReferenceApplicationConstants.SETTINGS_CLOSE_TEST_TAG),
             )
         }
@@ -2056,6 +2072,7 @@ private fun ProviderCredentialRow(
                     .clickable(enabled = isAvailableOnThisPlatform) {
                         applicationState.clearCredential(descriptor.providerKey)
                     }
+                    .minimumInteractiveComponentSize()
                     .inlineShape()
                     .padding(horizontal = ReferenceAppUXDimensions.StackGroup),
             )
@@ -2322,6 +2339,7 @@ private fun DiagnosticsSheet(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clickable { applicationState.dismissDiagnostics() }
+                    .minimumInteractiveComponentSize()
                     .testTag(ReferenceApplicationConstants.DIAGNOSTICS_CLOSE_TEST_TAG),
             )
         }
@@ -2459,6 +2477,7 @@ private fun DiagnosticsEventsSection(applicationState: ReferenceApplicationState
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .clickable { applicationState.clearDiagnosticsEvents() }
+                .minimumInteractiveComponentSize()
                 .testTag(ReferenceApplicationConstants.DIAGNOSTICS_CLEAR_TEST_TAG),
         )
     }
@@ -2500,7 +2519,11 @@ private fun ErrorStrip(
     val report = applicationState.errorReport ?: return
     val extendedColors = LocalReferenceAppUXExtendedColors.current
     PanelSurface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {
+                this.liveRegion = LiveRegionMode.Polite
+            },
         borderColor = extendedColors.danger,
         contentPadding = ReferenceAppUXDimensions.StackTight,
     ) {
@@ -2815,6 +2838,7 @@ private fun LabeledSearchField(
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
                     .clickable(onClick = onSearch)
+                    .minimumInteractiveComponentSize()
                     .padding(horizontal = ReferenceAppUXDimensions.StackTight),
             )
         }
@@ -2885,6 +2909,7 @@ private fun LabeledSearchField(
                 .align(Alignment.End)
                 .clip(shape = RoundedCornerShape(ReferenceAppUXDimensions.RadiusInline))
                 .clickable(onClick = onMyLocation)
+                .minimumInteractiveComponentSize()
                 .semantics {
                     contentDescription =
                         ReferenceApplicationConstants.PLAN_MY_LOCATION_ACCESSIBILITY_TEMPLATE
@@ -2933,7 +2958,9 @@ private fun BannerCard(
     },
 ) {
     PanelSurface(
-        modifier = modifier,
+        modifier = modifier.semantics(mergeDescendants = true) {
+            this.liveRegion = LiveRegionMode.Polite
+        },
         borderColor = if (warnState) LocalReferenceAppUXExtendedColors.current.danger else LocalReferenceAppUXExtendedColors.current.surfaceBorder,
         contentPadding = ReferenceAppUXDimensions.PanelPadding,
     ) {
