@@ -4,6 +4,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the addition-only promise names its closed sets)
+
+- The contract page promised that an upgrade never rewrites consumer calls, but two shapes are closed sets: the error's variants and `ProviderContract`. Adding a variant to either is an addition under the rule, yet an exhaustive Swift `switch` over the generated `SdkError` enum stops compiling until it gains a `default` arm. The page now says which shapes are closed, what an addition means for an exhaustive match, and that the changelog names every new variant.
+
+
 ### Fixed (2026-11-29 — public rustdoc carries no internal round vocabulary)
 
 - Two public documentation comments named internal rounds: `ProviderFailureClassification`'s "round-11 conversion" and `draw`'s "round-9 contract ask". The public-comment scrub gate scanned only the wrapper sources, so it could not see them. It now also scans every crate's `src` documentation comments for the identifiers that have no technical reading (milestone ids, round numbers and owner-question ids), and the two asides are gone.
