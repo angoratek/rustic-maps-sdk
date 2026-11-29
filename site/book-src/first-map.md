@@ -282,9 +282,9 @@ const frameStatistics = await mapView.renderFrame(mapCamera, fieldOfViewDegrees)
 `renderFrame` takes the camera by value, so build a fresh `MapCamera` for each
 changed pose; native views pump their own frames. The camera also projects and
 unprojects without rendering: `projectToScreen`, `screenToGroundCoordinate` and
-`visibleTileKeys` return plain objects with lower-camel-case fields. The free
-functions `panCameraByScreenPixels`, `zoomCameraByLevelsAroundScreenPoint` and
-`rotateCameraByDegreesAroundScreenPoint` are the gesture equivalents.
+`visibleTileKeys` return plain objects with lower-camel-case fields. The
+gesture equivalents are camera methods: `panByScreenPixels`,
+`zoomByLevelsAroundScreenPoint` and `rotateByDegreesAroundScreenPoint`.
 
 </div>
 

@@ -41,7 +41,7 @@ release adds per-file checksums and Sigstore signatures.
 | Android | One AAR with the Kotlin bindings, the Rust libraries for arm64-v8a, armeabi-v7a and x86_64, and the `MapView` with its Compose wrapper | `MapSdk`, `MapView` |
 | iOS | An XCFramework packaged for Swift Package Manager, with the `RusticMapsSDK` bindings and the `MapNativeCoreUI` view | `MapSdk`, `MapView` |
 | React Native | An npm TurboModule package with the typed `<MapView>` component and the compiled native payload | `MapsSdk`, `MapView` |
-| WebAssembly | An npm ES module built with `wasm-bindgen`, including the canvas-owning `MapView` | `MapsSdk`, `MapView` |
+| WebAssembly | An npm ES module built with `wasm-bindgen`, including the canvas-owning `BrowserMapView` | `MapSdk`, `BrowserMapView` |
 
 ## Features
 
