@@ -1283,10 +1283,10 @@ const LABEL_PLATFORM_OMISSIONS = {
     'plan.demo_no_match_hint',
     'plan.recorded_route_note',
     'plan.no_recorded_route_hint',
-    // The web type-ahead hides its list on an empty or failed answer; it
-    // renders no no-match row and no inline failure sentence.
-    'plan.no_matches',
-    'plan.autocomplete_unavailable',
+    // The type-ahead renders the shared no-match and unavailable sentences
+    // once a query answers, so the pre-search hint ("No results yet; search a
+    // place above.") has no surface: the list stays hidden until a query runs.
+    'plan.empty_results_hint',
     // The layers panel titles its scene section "Overlays" (the section also
     // carries the traffic switch), and the plan drawer no longer lists demo
     // plans; the canonical headings have no surface on the page.

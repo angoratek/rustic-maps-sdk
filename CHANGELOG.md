@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the web type-ahead says what happened)
+
+- The browser's type-ahead rendered the pre-search hint ("No results yet; search a place above.") for any zero-row answer and put a provider failure only in the status line, so a query that matched nothing read as if it had never been typed and a failed one looked unanswered. It renders the shared `plan.no_matches` and `plan.autocomplete_unavailable` sentences from `reference-tokens.json` in both cases, and the parity gate no longer allow-lists their absence.
+
 ### Security (2026-11-29 — the provider layer bounds response bodies)
 
 - The `everymap-*` dependencies move from 0.4 to 0.5.0. That release bounds every response body at 32 MiB in both transports, so a misconfigured endpoint or a hostile server can no longer exhaust the process memory through an unbounded body. The provider layer was the last unbounded input: image dimensions and allocations were already capped. The fixture provenance manifest is reviewed at 0.5.0 and its recorded versions updated: the 0.5 changes the SDK consumes are additive (descriptors, new provider crates, the transport cap), so the recorded provider payloads still come from the same crate tests.

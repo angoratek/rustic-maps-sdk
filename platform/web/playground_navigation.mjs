@@ -1783,17 +1783,28 @@ export function installNavigationPhase10(runtime) {
         'Plan the route, then start the trip.');
     }
 
+    /** One message row in the result list, unhiding the list. */
+    function render_trip_results_message(message_text) {
+      const message_item = document.createElement('li');
+      message_item.className = 'trip-result-empty';
+      message_item.textContent = message_text;
+      runtime.shared.trip_search_results_element.appendChild(message_item);
+      runtime.shared.trip_search_results_element.hidden = false;
+    }
+
     /** The result list of one field's search; a row fills that field. An
-     * empty answer shows the shared empty-state hint instead of a silently
-     * hidden list. */
+     * answer with no rows shows the shared no-match sentence and a failed
+     * answer the shared unavailable sentence, so neither leaves the field
+     * looking like an unanswered search. */
     function render_trip_results(field_key, result_rows) {
       runtime.shared.trip_search_results_element.textContent = '';
+      if (result_rows === null) {
+        render_trip_results_message(
+          ui_label_text('plan.autocomplete_unavailable'));
+        return;
+      }
       if (result_rows.length === 0) {
-        const empty_item = document.createElement('li');
-        empty_item.className = 'trip-result-empty';
-        empty_item.textContent = ui_label_text('plan.empty_results_hint');
-        runtime.shared.trip_search_results_element.appendChild(empty_item);
-        runtime.shared.trip_search_results_element.hidden = false;
+        render_trip_results_message(ui_label_text('plan.no_matches'));
         return;
       }
       for (const result_row of result_rows) {
@@ -1869,6 +1880,7 @@ export function installNavigationPhase10(runtime) {
         }
       } catch (error) {
         runtime.services.set_provider_status(`Refused: ${String(error)}`, 'warning');
+        render_trip_results(field_key, null);
       }
     }
 
@@ -1927,7 +1939,7 @@ export function installNavigationPhase10(runtime) {
         })).slice(0, runtime.shared.AUTOCOMPLETE_MAXIMUM_RESULTS);
       } catch (error) {
         runtime.services.set_provider_status(`Refused: ${String(error)}`, 'warning');
-        return [];
+        return null;
       }
     }
 
