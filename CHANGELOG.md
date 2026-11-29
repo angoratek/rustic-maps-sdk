@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Security (2026-11-29 — the provider layer bounds response bodies)
+
+- The `everymap-*` dependencies move from 0.4 to 0.5.0. That release bounds every response body at 32 MiB in both transports, so a misconfigured endpoint or a hostile server can no longer exhaust the process memory through an unbounded body. The provider layer was the last unbounded input: image dimensions and allocations were already capped. The fixture provenance manifest is reviewed at 0.5.0 and its recorded versions updated: the 0.5 changes the SDK consumes are additive (descriptors, new provider crates, the transport cap), so the recorded provider payloads still come from the same crate tests.
+
 ### Fixed (2026-11-29 — the browser e2e workflow watches its whole closure)
 
 - `.github/workflows/wasm-e2e.yml` triggered only for part of its browser closure: a change to the style, glyph, positioning, providers or refapp crates, or to either contract file, merged without the browser suite or the contract-drift check, because `platform/web/tests/contract_sync.mjs` runs only from that suite. The missing paths now trigger the workflow on push and on pull request.
