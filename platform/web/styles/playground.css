@@ -65,6 +65,10 @@
           0 2px 10px rgba(0, 0, 0, 0.28);
         --control-height: 36px;
         --control-height-large: 42px;
+        /* The minimum touch frame every text action and chip reaches (the
+           44 px guidance). The circular map controls keep their design
+           diameter and extend the hit area with a transparent overlay. */
+        --touch-target-size: 44px;
         --panel-width: 320px;
         --panel-maximum-height: min(84vh, 780px);
         --scrollbar-width: 8px;
@@ -340,7 +344,11 @@
         background: transparent;
         border: 1px solid var(--surface-border-color);
         border-radius: var(--radius-control);
-        min-height: 32px;
+        /* Every text action reaches the minimum touch frame, so a short
+           label or a one-word chip is still a full-size target. The circular
+           map controls restate their design diameter below. */
+        min-height: var(--touch-target-size);
+        min-width: var(--touch-target-size);
         padding: 4px 12px;
         cursor: pointer;
         transition: background-color 120ms ease, border-color 120ms ease,
@@ -912,14 +920,17 @@
         gap: var(--stack-tight);
       }
       #map-layers-panel #device-location-status { margin: 0; }
-      #map-layers-panel #device-location-stop { min-height: 28px; }
+      #map-layers-panel #device-location-start,
+      #map-layers-panel #device-location-stop {
+        min-height: var(--touch-target-size);
+      }
 
       /* The route fields' "My location" chips: a small pill under each
          field's leading edge. */
       .trip-my-location-chip {
         display: block;
-        height: 22px;
-        min-height: 22px;
+        height: var(--touch-target-size);
+        min-height: var(--touch-target-size);
         margin: 0 0 2px 36px;
         padding: 0 10px;
         font-size: var(--type-caption-size);
@@ -987,7 +998,8 @@
         justify-content: center;
         width: 32px;
         height: 32px;
-        min-height: 32px;
+        min-height: var(--touch-target-size);
+        min-width: var(--touch-target-size);
         padding: 0;
         font-size: 20px;
         line-height: 1;
@@ -1096,7 +1108,7 @@
         box-shadow: 0 0 0 3px var(--accent-soft-color);
       }
       .provider-credential-actions { display: flex; gap: var(--stack-tight); }
-      .provider-credential-actions button { min-height: var(--control-height); }
+      .provider-credential-actions button { min-height: var(--touch-target-size); }
       .provider-hint,
       .provider-credential-row .provider-terms-note {
         margin: 0;
@@ -1220,7 +1232,8 @@
         color: var(--accent-text-color);
       }
       .trip-swap-control {
-        min-height: 24px;
+        min-height: var(--touch-target-size);
+        min-width: var(--touch-target-size);
         padding: 0 8px;
         font-size: var(--type-caption-size);
         color: var(--text-secondary-color);
@@ -1377,7 +1390,7 @@
         justify-content: center;
         gap: var(--stack-tight);
         width: 100%;
-        min-height: var(--control-height);
+        min-height: var(--touch-target-size);
         padding: 0 12px;
         font-size: var(--type-caption-size);
         font-weight: var(--type-body-strong-weight);
@@ -1458,7 +1471,7 @@
         gap: var(--stack-tight);
       }
       .trip-direction-choices button {
-        min-height: var(--control-height);
+        min-height: var(--touch-target-size);
         padding: 4px 12px;
       }
       .trip-direction-choices button[aria-pressed='true'] {
@@ -1495,7 +1508,7 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        min-height: 40px;
+        min-height: var(--touch-target-size);
         padding: 10px var(--panel-padding);
         cursor: pointer;
         font-weight: var(--type-body-strong-weight);
@@ -1622,6 +1635,8 @@
         width: var(--map-control-diameter);
         height: var(--map-control-diameter);
         min-height: var(--map-control-diameter);
+        min-width: var(--map-control-diameter);
+        position: relative;
         padding: 0;
         font-size: 20px;
         font-weight: var(--type-body-strong-weight);
@@ -1655,6 +1670,18 @@
         color: var(--text-primary-color);
       }
       .map-control-button { user-select: none; }
+      /* The circular controls keep their 40-unit design diameter; a
+         transparent overlay reaches the touch-frame size so the visible
+         circle does not grow. Clicks on it dispatch to the button. */
+      .map-control-button::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: var(--touch-target-size);
+        height: var(--touch-target-size);
+        transform: translate(-50%, -50%);
+      }
       /* The compass hides via the `hidden` attribute (its refresh sets it
          every frame); the class's own `display` would win over the UA's
          attribute style, so restate the hidden behavior explicitly. */
@@ -1695,7 +1722,7 @@
         margin-top: var(--stack-tight);
       }
       .diagnostics-actions .toggle-row { margin: 0; }
-      .diagnostics-actions button { min-height: 30px; }
+      .diagnostics-actions button { min-height: var(--touch-target-size); }
 
       /* The diagnostics readout (§4.1's diagnostics sheet, round-10 shape on
          the web surface): bounded monospace lines, SDK jargon verbatim. */
@@ -1767,8 +1794,12 @@
         #trip-planner { gap: 6px; }
         .trip-field-label-row { margin-top: 0; }
         .trip-field-label { line-height: 1.1; }
-        .trip-swap-control { min-height: 20px; padding: 0 6px; }
-        .trip-my-location-chip { height: 20px; min-height: 20px; margin-bottom: 0; }
+        .trip-swap-control { min-height: var(--touch-target-size); padding: 0 6px; }
+        .trip-my-location-chip {
+          height: var(--touch-target-size);
+          min-height: var(--touch-target-size);
+          margin-bottom: 0;
+        }
         .trip-search input { height: 38px; }
         .trip-suggestions { margin-top: 0; }
         /* The demo-place chips below carry the same heading's meaning; on the
