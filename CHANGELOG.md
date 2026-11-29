@@ -4,9 +4,9 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
-### Changed (2026-11-26 — the Android reference application compiles against API 37)
+### Changed (2026-11-26 — the Android reference application compiles against API 37.1)
 
-- `:reference-application` moves from `compileSdk = 36` to 37. The Compose BOM the Android dependency group updates to resolves material3 1.5 and foundation 1.13, whose AAR metadata refuses consumers compiled against an older API. `targetSdk` and `minSdk` are unchanged: a higher compile SDK widens the API surface the build compiles against without changing runtime behaviour.
+- `:reference-application` moves from `compileSdk = 36` to 37.1. The Compose BOM the Android dependency group updates to resolves material3 1.5 and foundation 1.13, whose AAR metadata refuses consumers compiled against anything older than API 37.1. `targetSdk` and `minSdk` are unchanged: a higher compile SDK widens the API surface the build compiles against without changing runtime behaviour.
 
 ### Changed (2026-11-25 — the Android JNI shim uses the FFI types its NDK prototypes use)
 
