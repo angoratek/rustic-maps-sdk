@@ -202,7 +202,7 @@ pub struct LogEvent {
 /// shapes follow the two ways a foreign implementation of a
 /// `[Trait, WithForeign]` provider contract can fail: typed (it threw one of
 /// the contract's `SdkError` variants) or unclassified (it failed without a
-/// mapped error, the round-11 conversion's subject).
+/// mapped error).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProviderFailureClassification {
     /// The foreign implementation failed without a mapped error (an

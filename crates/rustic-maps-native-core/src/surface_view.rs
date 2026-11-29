@@ -2043,8 +2043,8 @@ impl MapView {
     /// presents. A never-awaited frame, with pending detail arriving on
     /// later frames' resolves (which `is_frame_settled`'s pump resumes on).
     /// Returns the frame's tile and overlay statistics so the platform
-    /// render loop can report exactly what a frame drew (the round-9
-    /// contract ask), and `is_frame_settled` can compare the pending counts.
+    /// render loop can report exactly what a frame drew, and
+    /// `is_frame_settled` can compare the pending counts.
     ///
     /// The frame's work hands to the crate-owned runtime through [`drive`],
     /// together with the taken-out session, the shared slot handles and the
