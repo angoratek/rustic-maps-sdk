@@ -147,7 +147,10 @@ scene), and the raster goldens that compose with the vector base.
 
 The harness tolerates GPU sampler differences (mean absolute error 2.0, outlier channel
 error 24.0 over at most 2 percent of pixels). Missing goldens are written only with
-`UPDATE_GOLDENS=1`. The vector fixtures are committed MVT tiles under
+`UPDATE_GOLDENS=1`. `UPDATE_GOLDENS=check` regenerates into a temporary directory and
+fails on any byte difference from the committed fixture; run it on the reference machine,
+not in CI, because another GPU renders different antialiased pixels. The vector fixtures
+are committed MVT tiles under
 `fixtures/openfreemap` and `fixtures/openstreetmap-us`; tests never touch the network.
 
 ## 3. Upstream reference material
