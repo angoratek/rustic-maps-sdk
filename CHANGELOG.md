@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the iOS reference application speaks its status and meets the touch floor)
+
+- The iOS reference application now announces a turn or arrival change, the readiness state and an appearing or changing error strip to VoiceOver, and the error strip is one labelled element instead of two loose texts. The token-styled switch exposes its row title, its "1"/"0" value and the toggle trait. Device location starts and stops from both the half sheet's Location group and the Map layers panel with the shared "Show my location"/"Hide my location" labels, the compass control carries the shared "Ease the camera north up" name, and text actions, chips and map controls grow a 44-point touch frame without changing their visible size.
+
 ### Changed (2026-11-29 — a static camera reuses the overlay tessellation)
 
 - The native surface assembly re-tessellated every overlay frame: filled polygons re-ran ear-clip triangulation and styled lines rebuilt their thickened, dashed geometry even when nothing moved, and the browser canvas did the same whenever a styled stroke or translated fill took the camera-space path. Both now cache the composed overlay triangle list per content revision and reuse it, with its uploaded vertex buffer, while the camera pose, viewport, field of view and device pixel ratio stay unchanged. The native surface receives the composed revision through `SurfaceTileRenderer::set_overlay_content_revision`; the revision advances when either the page overlay store or the vector base frame changes, and a camera move invalidates the cache because the geometry is screen-space.

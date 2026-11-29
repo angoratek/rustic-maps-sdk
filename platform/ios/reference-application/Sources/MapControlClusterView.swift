@@ -30,6 +30,9 @@ enum MapControlClusterMetrics {
     static let myLocationGlyph = "location.fill"
     /// The compass control's north letter, the same mark every platform uses.
     static let compassNorthLetter = "N"
+    /// The compass control's accessible name: the shared wording every
+    /// platform uses for the tap that eases the camera north up.
+    static let compassAccessibilityLabel = "Ease the camera north up"
 }
 
 /// The map control cluster's floating vertical stack (§4.2, floating on
@@ -128,6 +131,7 @@ struct MapControlClusterView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .minimumTouchTarget()
     }
 }
 
@@ -185,6 +189,7 @@ struct MapControlHoldButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(PressReportingButtonStyle(isPressed: $isPressActive))
+        .minimumTouchTarget()
         .onChange(of: isPressActive) { pressedNow in
             if pressedNow {
                 beginHoldRepeat()
@@ -313,6 +318,8 @@ struct MapCompassControl: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(MapControlClusterMetrics.compassAccessibilityLabel)
+            .minimumTouchTarget()
             .accessibilityIdentifier("map-compass-control")
         }
     }

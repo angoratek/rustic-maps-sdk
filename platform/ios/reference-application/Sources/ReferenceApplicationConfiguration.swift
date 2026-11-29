@@ -1163,7 +1163,10 @@ enum ReferenceApplicationConfiguration {
     /// The search view's heading (the sheet's full state).
     static let searchViewHeadingText = "Plan a route"
 
-    // The device-location control and its honest states.
+    // The device-location control and its honest states. The start and stop
+    // labels are the shared wording every reference application uses.
+    static let deviceLocationActionLabel = "Show my location"
+    static let deviceLocationStopLabel = "Hide my location"
     static let deviceLocationOffText = "Location off."
     static let deviceLocationPermissionRequestedText =
         "Allow location access to show your position."

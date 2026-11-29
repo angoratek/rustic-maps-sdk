@@ -102,6 +102,13 @@ public enum AppLayout {
     /// height is content-driven, never a viewport fraction.
     public static let sheetPeekContentRows: Int = 2
 
+    // MARK: Platform accessibility floor
+
+    /// The platform's minimum touch-target edge in points. A control whose
+    /// visible size is smaller keeps that size and grows its touch frame to
+    /// this minimum through `minimumTouchTarget()`.
+    public static let minimumTouchTargetSize: CGFloat = 44
+
     // MARK: §1 responsive rule
 
     /// `PHONE_WIDTH_BREAKPOINT_PIXELS` (560): below this viewport width the

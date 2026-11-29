@@ -53,6 +53,12 @@ struct ReadinessChipView: View {
             )
         }
         .buttonStyle(.plain)
+        .minimumTouchTarget()
+        // The readiness ladder changes without a tap; a screen reader hears
+        // the new short state the moment the chip reads it.
+        .onChange(of: applicationModel.readinessChipText) { _, announcedText in
+            AccessibilityAnnouncement.post(announcedText)
+        }
         .accessibilityIdentifier("readiness-chip")
     }
 
@@ -90,6 +96,7 @@ struct DiagnosticsSheetView: View {
                 }
                 .font(ReferenceAppUXFont.bodyStrong())
                 .foregroundStyle(ReferenceAppUXColor.accent(theme))
+                .minimumTouchTarget()
                 .accessibilityIdentifier("diagnostics-close")
             }
             ScrollView {
@@ -332,6 +339,11 @@ struct DiagnosticsEventsBlockView: View {
                 .foregroundStyle(ReferenceAppUXColor.textPrimary(theme))
                 Spacer(minLength: AppLayout.stackTight)
                 ReferenceSwitchControl(
+                    title: applicationModel.diagnosticsShowsDebugEvents
+                        ? ReferenceApplicationConfiguration
+                            .diagnosticsHideDebugEventsText
+                        : ReferenceApplicationConfiguration
+                            .diagnosticsShowDebugEventsText,
                     isOn: Binding(
                         get: {
                             applicationModel.diagnosticsShowsDebugEvents

@@ -38,6 +38,10 @@ struct ErrorReportView: View {
             RoundedRectangle(cornerRadius: AppLayout.radiusInline)
                 .strokeBorder(ReferenceAppUXColor.danger(theme), lineWidth: 1)
         )
+        // The strip is one labelled element: the label line and the
+        // provider's detail are read together, never as two loose texts.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(errorReport.accessibilityText)
         .accessibilityIdentifier("error-report")
     }
 }
@@ -82,6 +86,7 @@ struct AttributionInfoControlView: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .minimumTouchTarget()
             .accessibilityIdentifier("attribution-info-control")
             .accessibilityLabel("Map attribution and terms")
             .popover(

@@ -63,6 +63,7 @@ struct ProviderConsoleControl: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .minimumTouchTarget()
             .accessibilityIdentifier("provider-console-control")
             .accessibilityLabel(
                 ReferenceApplicationConfiguration
@@ -162,12 +163,14 @@ struct ProviderConsoleSheet: View {
             }
             .font(ReferenceAppUXFont.bodyStrong())
             .foregroundStyle(ReferenceAppUXColor.accent(theme))
+            .minimumTouchTarget()
             .accessibilityIdentifier("provider-console-export")
             Button(ReferenceApplicationConfiguration.diagnosticsCloseLabel) {
                 applicationModel.closeProviderConsole()
             }
             .font(ReferenceAppUXFont.bodyStrong())
             .foregroundStyle(ReferenceAppUXColor.accent(theme))
+            .minimumTouchTarget()
             .accessibilityIdentifier("provider-console-close")
         }
     }
@@ -203,6 +206,8 @@ struct ProviderConsoleSheet: View {
                 .foregroundStyle(ReferenceAppUXColor.textPrimary(theme))
                 Spacer(minLength: AppLayout.stackTight)
                 ReferenceSwitchControl(
+                    title: ReferenceApplicationConfiguration
+                        .providerConsoleCaptureLabelText,
                     isOn: Binding(
                         get: {
                             applicationModel
@@ -261,6 +266,7 @@ struct ProviderConsoleSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.plain)
+                    .minimumTouchTarget()
                     .accessibilityIdentifier("provider-console-row")
                 }
             }
