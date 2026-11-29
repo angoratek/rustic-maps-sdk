@@ -15,6 +15,13 @@ service, an unavailable source and a timeout read the same words on every platfo
 
 ## Android
 
+Declare the permission in `AndroidManifest.xml` first. Without the declaration the
+system refuses every runtime request, and `start()` reports the refusal.
+
+```xml
+<uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+```
+
 ```kotlin
 import com.rusticmaps.sdk.DeviceLocationSource
 import uniffi.rustic_maps.LocationIndicatorState
@@ -52,6 +59,9 @@ deviceLocationSource.stop()
 
 ## iOS
 
+Add `NSLocationWhenInUseUsageDescription` to the app's `Info.plist`; the source raises
+the when-in-use prompt from `requestWhenInUseAuthorization()`.
+
 <!-- docs-snippet: skip — the snippet uses the MapNativeCoreUI view's location layer and its DeviceLocationSource, which the contract-only Swift snippet check does not mirror. -->
 ```swift
 import MapNativeCoreUI
@@ -76,7 +86,6 @@ let deviceLocationSource = DeviceLocationSource(
         )
     }
 )
-// The Info.plist declares NSLocationWhenInUseUsageDescription.
 deviceLocationSource.requestWhenInUseAuthorization()
 deviceLocationSource.start()
 // Later:
@@ -101,8 +110,10 @@ const sourceStatus = await sdk.deviceLocationSourceStatus();
 await sdk.stopDeviceLocation();
 ```
 
-Ask for the Android runtime permission with `PermissionsAndroid` before
-`startDeviceLocation`; iOS raises the authorization prompt from the source.
+The Android manifest declares `ACCESS_FINE_LOCATION` and the iOS `Info.plist` carries
+`NSLocationWhenInUseUsageDescription`. Ask for the Android runtime permission with
+`PermissionsAndroid` before `startDeviceLocation`; iOS raises the authorization prompt
+from the source.
 
 ## WebAssembly
 

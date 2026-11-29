@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the positioning chapter states the permission declarations)
+
+- The Android section asked for `ACCESS_FINE_LOCATION` at runtime without the manifest declaration the grant requires, and the iOS section stated the `Info.plist` key as a fact rather than a step. Both are now explicit steps, and the React Native section names the declarations its host app needs.
+
 ### Fixed (2026-11-29 — the web entry point and the first-map calls name what ships)
 
 - The README's platform table named the React Native classes for the WebAssembly package, which exports `MapSdk` and `BrowserMapView`. The quickstart told every reader to apply a credential with `setProviderCredential`, a React Native convenience method; the cross-target call is `configureProviderSet`. The first-map page named three free gesture functions that do not exist; the camera exposes them as `panByScreenPixels`, `zoomByLevelsAroundScreenPoint` and `rotateByDegreesAroundScreenPoint`.
