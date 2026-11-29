@@ -4,6 +4,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — the Android build starts Gradle twice instead of five times)
+
+- `scripts/build-android.sh` ran `:maps-sdk:assembleRelease`, `:smoke-jvm:smokeRun` and `:maps-sdk:testDebugUnitTest` as three `--no-daemon` invocations, and the Android workflow ran the reference application's unit suite and debug assembly as two more. Every start pays a JVM launch and project configuration, and the tasks do not depend on each other's ordering, so each group now runs in one invocation. A normal run makes two Gradle starts.
+
+
 ### Changed (2026-11-29 — the local gate lints the wasm closure)
 
 - `scripts/run-gate.sh` linted the workspace natively only, so code behind `cfg(target_arch = "wasm32")` could pass a stamp and fail the `wasm-e2e` job; the overlay cache's browser half did exactly that. The gate now runs the same closure clippy CI runs, over the exact crate set from the browser workflow; when the target is absent it fails with the command that installs it.

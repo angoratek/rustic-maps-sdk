@@ -448,22 +448,22 @@ main() {
         (cd "${GRADLE_ROOT}" && gradle --no-daemon -q wrapper --gradle-version "${GRADLE_VERSION}")
     fi
 
-    echo "==> assembling the one AAR"
     # `:maps-sdk` compiles the generated bindings, the ABI libraries and the
     # wrapper into a single artifact; `:maps-sdk-native` is a source holder.
-    (cd "${GRADLE_ROOT}" && ./gradlew --no-daemon :maps-sdk:assembleRelease)
+    # The JVM smoke and the wrapper unit suite run in the same invocation:
+    # with `--no-daemon` each separate call pays another JVM start and
+    # project configuration, and the tasks do not depend on each other's
+    # ordering. The unit suite resolves the contract-owned provider
+    # registry-name mapping through the generated bindings, whose JNA calls
+    # load the host cdylib staged above for the smoke runner.
+    echo "==> assembling the AAR, running the JVM smoke and the wrapper unit suite"
+    (cd "${GRADLE_ROOT}" && ./gradlew --no-daemon \
+        :maps-sdk:assembleRelease \
+        :smoke-jvm:smokeRun \
+        :maps-sdk:testDebugUnitTest)
 
     echo "==> asserting the AAR carries the bindings, wrapper classes and ABIs"
     assert_release_aar_carries_the_expected_artifacts
-
-    echo "==> running the JVM smoke against the Apple-host cdylib"
-    (cd "${GRADLE_ROOT}" && ./gradlew --no-daemon :smoke-jvm:smokeRun)
-
-    # The published wrapper's unit suite resolves the contract-owned provider
-    # registry-name mapping through the generated bindings, whose JNA calls
-    # load the host cdylib staged above for the smoke runner.
-    echo "==> running the Android wrapper unit suite"
-    (cd "${GRADLE_ROOT}" && ./gradlew --no-daemon :maps-sdk:testDebugUnitTest)
 
     echo "==> asserting refapp-only content is absent from the AAR"
     require_tool unzip

@@ -84,16 +84,16 @@ jobs:
       - name: Generate the refapp-only bindings for the reference application
         run: ./scripts/build-refapp-core.sh android
 
-      - name: Run the Compose reference application unit suite
-        run: ./gradlew --no-daemon :reference-application:testDebugUnitTest
-        working-directory: platform/android
-
-      - name: Assemble the Compose reference application (debug APK)
-        # `--stacktrace` because the packaging task reports only its executor
-        # class when it fails, which names no cause.
+      - name: Run the Compose reference application unit suite and assemble the debug APK
+        # One invocation for both tasks: with `--no-daemon` a second call pays
+        # another JVM start and project configuration. `--stacktrace` because
+        # the packaging task reports only its executor class when it fails,
+        # which names no cause.
         run: |
           df -h . || true
-          ./gradlew --no-daemon --stacktrace :reference-application:assembleDebug
+          ./gradlew --no-daemon --stacktrace \
+            :reference-application:testDebugUnitTest \
+            :reference-application:assembleDebug
         working-directory: platform/android
 
       - name: Upload the reference application APK
