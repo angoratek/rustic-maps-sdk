@@ -37,6 +37,34 @@ export const SCANNED_SOURCE_DIRECTORIES = [
 ];
 
 /**
+ * The Rust source tree whose documentation comments are published as
+ * rustdoc. Only the unambiguous internal identifiers are banned there:
+ * "audit" and "slice" are ordinary technical words in Rust prose, and two
+ * crate names carry "refapp", so the wrapper vocabulary would report
+ * legitimate documentation.
+ */
+export const SCANNED_RUST_DOCUMENTATION_DIRECTORIES = ['crates'];
+
+/** Internal identifiers with no technical reading, banned in rustdoc comments. */
+const BANNED_RUST_DOCUMENTATION_VOCABULARY = [
+  {
+    description: 'milestone identifier',
+    pattern: /\bM[0-9]{2,3}\b/,
+    replacement: 'describe the feature instead',
+  },
+  {
+    description: 'round number',
+    pattern: /\brounds?[\s-]+[0-9]+\b/i,
+    replacement: 'describe the feature instead',
+  },
+  {
+    description: 'owner-question identifier',
+    pattern: /\bOQ\s?-?[0-9]+\b/,
+    replacement: 'describe the feature instead',
+  },
+];
+
+/**
  * Returns the comment text on one line, or `null` when the line carries no
  * comment. A line-initial `//`, `/*` or `*` comment counts whole; otherwise the
  * text from the first `//` onward counts. A `//` that is part of a URL scheme
@@ -144,6 +172,30 @@ export function scrubPublicCommentSources(repositoryRoot) {
       });
     }
   }
+  for (const relativeDirectory of SCANNED_RUST_DOCUMENTATION_DIRECTORIES) {
+    const cratesDirectory = path.join(repositoryRoot, relativeDirectory);
+    for (const filePath of rustDocumentationFilesUnder(cratesDirectory)) {
+      const relativeFilePath = path.relative(repositoryRoot, filePath);
+      const lines = readFileSync(filePath, 'utf8').split('\n');
+      lines.forEach((line, index) => {
+        const trimmed = line.trimStart();
+        if (!(trimmed.startsWith('///') || trimmed.startsWith('//!'))) {
+          return;
+        }
+        for (const banned of BANNED_RUST_DOCUMENTATION_VOCABULARY) {
+          if (banned.pattern.test(line)) {
+            findings.push({
+              filePath: relativeFilePath,
+              lineNumber: index + 1,
+              description: banned.description,
+              text: line.trim(),
+            });
+            return;
+          }
+        }
+      });
+    }
+  }
   return findings;
 }
 
@@ -158,6 +210,41 @@ function sourceFilesUnder(directory) {
     if (entry.isDirectory()) {
       files.push(...sourceFilesUnder(entryPath));
     } else if (/\.(swift|kt|ts|tsx)$/.test(entry.name)) {
+      files.push(entryPath);
+    }
+  }
+  return files;
+}
+
+/**
+ * Every `.rs` file under a crate's `src` directory. Test sources are not
+ * published as rustdoc, so they stay out of the scan.
+ */
+function rustDocumentationFilesUnder(cratesDirectory) {
+  const files = [];
+  if (!existsSync(cratesDirectory)) {
+    return files;
+  }
+  for (const entry of readdirSync(cratesDirectory, { withFileTypes: true })) {
+    if (!entry.isDirectory()) {
+      continue;
+    }
+    files.push(...rustFilesUnder(path.join(cratesDirectory, entry.name, 'src')));
+  }
+  return files;
+}
+
+/** Every `.rs` file under one directory, recursively. */
+function rustFilesUnder(directory) {
+  const files = [];
+  if (!existsSync(directory)) {
+    return files;
+  }
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const entryPath = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...rustFilesUnder(entryPath));
+    } else if (entry.name.endsWith('.rs')) {
       files.push(entryPath);
     }
   }
@@ -256,7 +343,8 @@ if (isMainModule && process.argv.includes('--self-test')) {
   const findings = scrubPublicCommentSources(repositoryRoot);
   if (findings.length === 0) {
     console.log(
-      `Public-comment scrub: PASS (${SCANNED_SOURCE_DIRECTORIES.length} source trees).`,
+      `Public-comment scrub: PASS (${SCANNED_SOURCE_DIRECTORIES.length} wrapper trees, `
+        + `${SCANNED_RUST_DOCUMENTATION_DIRECTORIES.length} Rust documentation tree).`,
     );
   } else {
     for (const finding of findings) {
