@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Added (2026-11-29 — golden regeneration can be checked byte for byte)
+
+- `UPDATE_GOLDENS=check` writes every regenerated golden scene into a temporary directory (overridable with `GOLDEN_REGENERATION_DIRECTORY`) and never over a committed fixture. A byte difference fails naming the fixture, the first differing byte, the per-channel error spread and the differing region, so a stale baseline cannot hide behind the tolerance. It is a reference-machine check, not a CI step. Two consecutive runs here wrote byte-identical PNGs for all 25 fixtures; the four that differ from the committed bytes on this machine (demotiles, place labels, road names, route line) remain within the unchanged tolerance, with road names closest to the outlier-fraction limit at 0.01978, and the committed goldens were left unchanged because the evidence does not show them stale.
+
 ### Fixed (2026-11-29 — the style artifact converter matches the committed documents)
 
 - `scripts/convert-vector-style-artifacts.mjs` reproduces the two committed carto style documents again: a single text fallback is emitted as the plain `get` form, and a symbol layer's `shield` block passes through with the artifact's own number spelling. The converter's `--check` now runs in the `format-and-lint` script job and in `scripts/run-gate.sh`, so the documents and the converter cannot drift apart unnoticed.
