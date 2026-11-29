@@ -165,9 +165,40 @@ jobs:
         run: npm ci && npx playwright install chromium --with-deps
         working-directory: platform/web
 
+      - name: Install the software WebGPU stack
+        # The runner has no GPU, so Chromium renders WebGPU on SwiftShader's
+        # Vulkan implementation; the loader and a Mesa ICD are what keep
+        # `requestAdapter()` from resolving to null. Same install and retry as
+        # the browser workflow's e2e job, because this is the same runner.
+        run: |
+          for _ in 1 2 3; do
+            if sudo apt-get update && sudo apt-get install -y libvulkan1 mesa-vulkan-drivers; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::warning::the Vulkan loader and Mesa ICD could not be installed; the browser suite runs its degradation path"
+
       - name: Browser e2e against the served harness
-        run: npx playwright test
+        # The five pixel-reading specs stay out of this run for the same reason
+        # they stay out of the browser workflow's e2e job: the hosted runner
+        # reports no WebGPU adapter and frames draw nothing, so those
+        # assertions fail on a blank canvas rather than degrading. The
+        # environment variables below select the software launch flags and let
+        # the preflight pass without an adapter.
+        run: |
+          spec_files=()
+          for spec_file in tests/*.spec.mjs; do
+            case "$spec_file" in
+              *golden_compare*|*map_cluster_and_indicator*|*sdk_core*|*text_coverage_pixels*|*tile_source_reload*) ;;
+              *) spec_files+=("$spec_file") ;;
+            esac
+          done
+          npx playwright test "${spec_files[@]}"
         working-directory: platform/web
+        env:
+          RUSTIC_MAPS_WEBGPU_SOFTWARE: "1"
+          ALLOW_MISSING_GPU: "1"
 
       - name: Install the React Native app-shell dependencies
         run: npm ci --no-audit --no-fund
