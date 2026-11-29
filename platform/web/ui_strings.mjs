@@ -26,7 +26,9 @@ export const uiStrings = {
   'plan.plan_route_action': 'Plan route',
   'plan.planning_in_flight': 'Planning the route…',
   'plan.searching_in_flight': 'Searching…',
-  'plan.empty_results_hint': 'No results yet; search a place above.',
+  'plan.no_matches': 'No matching places.',
+  'plan.autocomplete_unavailable':
+    'Suggestions are unavailable; keep typing to try again.',
   // The unified reference-application behavior model's field and flow copy
   // (docs/ReferenceAppUX.md §2.5). Every value mirrors
   // one `ui_labels` row in platform/reference-tokens.json.

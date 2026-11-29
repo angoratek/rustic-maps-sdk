@@ -117,3 +117,48 @@ test('choosing a row fills the field and closes the list', async ({ page }) => {
   await expect(origin_input).toHaveValue('Capitol Mall');
   await expect(page.locator('#trip-search-results')).toBeHidden();
 });
+
+/** Answers the type-ahead's provider request with the test's own response,
+ * so an empty or failed answer is deterministic and never reads a fixture. */
+async function stub_suggestion_route(page, handler) {
+  await page.route(
+    `**${PROVIDERS_REGISTRY.fixture_base_path}/${KEYLESS_PLACE_DESCRIPTOR.provider_key}/**`,
+    handler,
+  );
+}
+
+test('a query with no matches renders the shared no-match sentence', async ({
+  page,
+}) => {
+  await stub_suggestion_route(page, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ type: 'FeatureCollection', features: [] }),
+    }));
+  const origin_input = page.locator('#trip-origin-input');
+  await origin_input.click();
+  await origin_input.type('Zzz', { delay: KEYSTROKE_INTERVAL_MILLISECONDS });
+  await page.waitForTimeout(DEBOUNCE_MILLISECONDS + 250);
+  const results = page.locator('#trip-search-results');
+  await expect(results).toBeVisible();
+  await expect(results).toContainText('No matching places.');
+  await expect(results.locator('button')).toHaveCount(0);
+});
+
+test('a failed suggestion request renders the inline unavailable sentence', async ({
+  page,
+}) => {
+  await stub_suggestion_route(page, (route) =>
+    route.fulfill({ status: 500, body: '' }));
+  const origin_input = page.locator('#trip-origin-input');
+  await origin_input.click();
+  await origin_input.type('Capitol', { delay: KEYSTROKE_INTERVAL_MILLISECONDS });
+  await page.waitForTimeout(DEBOUNCE_MILLISECONDS + 250);
+  const results = page.locator('#trip-search-results');
+  await expect(results).toBeVisible();
+  await expect(results).toContainText(
+    'Suggestions are unavailable; keep typing to try again.',
+  );
+  await expect(results.locator('button')).toHaveCount(0);
+});
