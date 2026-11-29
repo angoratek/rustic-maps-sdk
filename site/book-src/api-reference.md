@@ -2,8 +2,10 @@
 
 The SDK exposes one provider-neutral map platform to five surfaces: Rust
 libraries, Android/Kotlin, iOS/Swift, React Native and WebAssembly. Every
-surface carries the same object model, the same records and the same error
-variants; only the spelling changes with the language.
+surface carries the same object model and the same records, and every binding
+carries the same error variants; only the spelling changes with the language.
+The Rust crates underneath expose a smaller error enum of their own, described
+under [Failures](#failures).
 
 Use this page to find the right reference page and to learn the rules every
 surface shares. Each platform page covers every public type that surface
@@ -52,7 +54,8 @@ to the language's own case: Kotlin and Swift use `camelCase` members and
 `UPPER_SNAKE_CASE` or lowerCamel enum cases, TypeScript uses `camelCase` and
 `PascalCase`, and Rust uses `snake_case` and `PascalCase`. Types are
 `PascalCase` everywhere; the error type is `SdkException` on Kotlin and
-`SdkError` on Swift, React Native, WebAssembly and Rust.
+`SdkError` on Swift, React Native and WebAssembly. The Rust crates spell their
+own error `SDKError`.
 
 ## Async and threading
 
@@ -80,6 +83,15 @@ developer. The [FFI contract](udl-contract.md) lists every variant.
 An SDK call never swallows a failure. The shipped Android and iOS map views
 deliver every failure to their listener or delegate with the wrapper phase it
 occurred in, keeping the original error as the cause.
+
+The contract's `SdkError` adds three variants to the eight the Rust crates
+raise: `InvalidNavigationInput`, `InvalidRenderInput` and
+`RenderingSurfaceUnavailable`. They exist only above the crates, where a
+navigation policy, an overlay descriptor or a platform surface is in play. The
+Rust crates raise `SDKError`, whose cache and offline variants carry a typed
+reason instead of a detail string; the bindings spell that reason into the
+detail. A Rust consumer therefore never matches the three surface variants, and
+a binding consumer never matches a reason enum.
 
 ## Provider registration
 

@@ -4,6 +4,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the API reference describes the two error types accurately)
+
+- The reference said every surface carries the same error variants and named `SdkError` as the Rust error. The Rust crates raise `SDKError`, an eight-variant enum whose cache and offline failures carry typed reasons; the contract's `SdkError` adds the navigation-input, render-input and rendering-surface variants and spells those reasons into the detail. The page now states the split and what each consumer can match.
+
+
 ### Added (2026-11-29 — benchmarks for overlay assembly and endpoint snapping)
 
 - `rustic-maps-rendering` gains an `overlay_assembly` benchmark that measures `overlay_triangle_vertices_for_layers` for filled polygons and route polylines at 4,600 and 46,000 overlays, and the routing suite gains an `offline_endpoint_snapping` group over the 16×16, 32×32 and 64×64 benchmark graphs. Both paths changed recently — the recency index and the snapping grid — without a baseline to compare against. The routing bench reaches snapping through two `bench`-feature accessors on `LoadedRoutingGraph`.
