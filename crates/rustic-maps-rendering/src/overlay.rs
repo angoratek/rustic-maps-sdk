@@ -1063,6 +1063,90 @@ pub fn overlays_require_camera_space_strokes(overlays: &[MapOverlay]) -> bool {
     })
 }
 
+/// Identifies one camera-space overlay tessellation: the caller's overlay
+/// content revision plus the pose and viewport it was assembled at.
+///
+/// The content revision is the key the frame tracks — two frames that
+/// declare the same revision carry the same overlay content. The camera
+/// pose, viewport, field of view and device pixel ratio join the key because
+/// a styled stroke's clip-space geometry is screen-space: a camera move
+/// changes the tessellation even when the content does not, so reuse is
+/// limited to a static camera over unchanged content.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OverlayTessellationKey {
+    /// The caller's overlay content revision.
+    pub content_revision: u64,
+    /// The camera pose the clip-space geometry was assembled at.
+    pub camera: MapCamera,
+    /// The viewport the frame targets, in physical pixels.
+    pub viewport: ViewportPixels,
+    /// The vertical field of view the projection uses.
+    pub field_of_view_degrees: f64,
+    /// The device pixels per point/CSS pixel the screen sizes scale by.
+    pub device_pixel_ratio: f64,
+}
+
+/// The cached tessellation of one camera-space overlay layer list, reused
+/// across frames whose [`OverlayTessellationKey`] is unchanged.
+///
+/// A frame that assembles a large overlay list — filled polygons ear-clip
+/// triangulated, styled lines thickened and dashed — pays that cost once per
+/// content revision at a given camera pose, then re-draws the cached flat
+/// triangle list while the pose and content stay unchanged. The cache holds
+/// the most recent entry only; an unkeyed assembly (a caller that declares no
+/// revision) always re-tessellates.
+#[derive(Debug, Default)]
+pub struct OverlayTessellationCache {
+    entry: Option<OverlayTessellationCacheEntry>,
+}
+
+/// One cached tessellation: the key it was assembled under (`None` for an
+/// unkeyed assembly that never matches) and its flat triangle list.
+#[derive(Debug)]
+struct OverlayTessellationCacheEntry {
+    key: Option<OverlayTessellationKey>,
+    vertices: Vec<ClipSpaceOverlayVertex>,
+}
+
+impl OverlayTessellationCache {
+    /// Builds an empty cache; the first assembly fills it.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns the flat triangle list for `key`, assembling through
+    /// `assemble` only when the key differs from the cached one. A `None` key
+    /// always re-tessellates, so a caller that declares no content revision
+    /// keeps the uncached behavior.
+    ///
+    /// The boolean reports whether the list was rebuilt, so a caller that
+    /// uploaded a GPU buffer knows when it must upload again. `assemble` runs
+    /// only on a miss, so a static-camera frame pays neither the ear-clip nor
+    /// the thickening cost on a hit.
+    pub fn tessellation(
+        &mut self,
+        key: Option<OverlayTessellationKey>,
+        assemble: impl FnOnce() -> Vec<ClipSpaceOverlayVertex>,
+    ) -> (&[ClipSpaceOverlayVertex], bool) {
+        let cache_hit = key.is_some_and(|requested_key| {
+            self.entry
+                .as_ref()
+                .is_some_and(|entry| entry.key == Some(requested_key))
+        });
+        if !cache_hit {
+            let vertices = assemble();
+            self.entry = Some(OverlayTessellationCacheEntry { key, vertices });
+        }
+        let entry = self.entry.as_ref().expect("the cache holds an entry");
+        (&entry.vertices, !cache_hit)
+    }
+
+    /// Drops the cached entry, so the next keyed assembly re-tessellates.
+    pub fn clear(&mut self) {
+        self.entry = None;
+    }
+}
+
 /// Wraps a shape's coordinates into one continuous normalized-world chain:
 /// the first vertex is placed at `reference_x + shortest wrapped delta` from
 /// `reference_x`, and every following vertex unwraps from its predecessor by
@@ -4551,13 +4635,13 @@ mod tests {
         ClipSpaceOverlayVertex, DEFAULT_POINT_MARKER_RADIUS_PIXELS, DEFAULT_POINT_MARKER_RGBA,
         DEFAULT_POINT_PIN_RADIUS_PIXELS, DEFAULT_ROUTE_LINE_RGBA, DEFAULT_ROUTE_LINE_WIDTH_PIXELS,
         DEFAULT_TRAFFIC_LINE_WIDTH_PIXELS, FilledPolygonOverlay, MapOverlay,
-        OverlayFrameProjection, PointMarkersOverlay, PointPinsOverlay, PolylineStroke,
-        RoutePolylineOverlay, TrafficFlowOverlay, WORLD_SPACE_OVERLAY_WORLD_COPY_OFFSETS,
-        WorldSpaceOverlayFrameUniforms, WorldSpaceOverlayGeometry, WorldSpaceOverlayVertex,
-        clip_position_to_screen_pixels, ear_clip_triangulation, ear_clip_triangulation_with_holes,
-        overlay_triangle_vertices, overlay_triangle_vertices_for_layers,
-        overlays_require_camera_space_strokes, segment_window_fragments,
-        simplify_overlay_layers_for_style_zoom, traffic_congestion_rgba,
+        OverlayFrameProjection, OverlayTessellationCache, OverlayTessellationKey,
+        PointMarkersOverlay, PointPinsOverlay, PolylineStroke, RoutePolylineOverlay,
+        TrafficFlowOverlay, WORLD_SPACE_OVERLAY_WORLD_COPY_OFFSETS, WorldSpaceOverlayFrameUniforms,
+        WorldSpaceOverlayGeometry, WorldSpaceOverlayVertex, clip_position_to_screen_pixels,
+        ear_clip_triangulation, ear_clip_triangulation_with_holes, overlay_triangle_vertices,
+        overlay_triangle_vertices_for_layers, overlays_require_camera_space_strokes,
+        segment_window_fragments, simplify_overlay_layers_for_style_zoom, traffic_congestion_rgba,
         translate_pixels_for_anchor,
     };
     use crate::camera::{DEFAULT_FIELD_OF_VIEW_DEGREES, MapCamera, ViewportPixels};
@@ -6152,6 +6236,146 @@ mod tests {
             assert_eq!(emitted_vertex.clip_position, expected_vertex.clip_position);
             assert_eq!(emitted_vertex.rgba_color, expected_vertex.rgba_color);
         }
+    }
+
+    /// The tessellation key for a test pose at one content revision.
+    fn tessellation_key(content_revision: u64, camera: MapCamera) -> OverlayTessellationKey {
+        OverlayTessellationKey {
+            content_revision,
+            camera,
+            viewport: square_viewport(),
+            field_of_view_degrees: DEFAULT_FIELD_OF_VIEW_DEGREES,
+            device_pixel_ratio: 1.0,
+        }
+    }
+
+    /// The overlay scene the cache tests assemble: a styled route (camera-space
+    /// strokes) over a filled polygon, so a rebuild runs both the thickening
+    /// and the ear-clip paths.
+    fn camera_space_test_overlays() -> Vec<MapOverlay> {
+        let mut styled_route =
+            RoutePolylineOverlay::new(vec![coordinate(0.0, -0.01), coordinate(0.0, 0.01)]);
+        styled_route.stroke = Some(PolylineStroke {
+            cap: LineCap::Round,
+            join: LineJoin::Miter,
+            dash_array: vec![2.0, 1.0],
+            offset_pixels: 1.0,
+            gap_width_pixels: 0.0,
+            blur_pixels: 0.0,
+        });
+        vec![
+            MapOverlay::FilledPolygon(FilledPolygonOverlay::new(vec![
+                coordinate(0.01, 0.01),
+                coordinate(0.01, 0.02),
+                coordinate(0.02, 0.02),
+                coordinate(0.02, 0.01),
+            ])),
+            MapOverlay::RoutePolyline(styled_route),
+        ]
+    }
+
+    #[test]
+    fn a_static_camera_reuses_the_cached_overlay_tessellation() {
+        let camera = top_down_camera([0.5, 0.5], 12.0);
+        let viewport = square_viewport();
+        let overlays = camera_space_test_overlays();
+        let key = tessellation_key(7, camera);
+        let mut cache = OverlayTessellationCache::new();
+        let mut assembly_count = 0;
+        let assemble = |assembly_count: &mut usize| {
+            *assembly_count += 1;
+            overlay_triangle_vertices(&camera, &viewport, DEFAULT_FIELD_OF_VIEW_DEGREES, &overlays)
+        };
+
+        let first_length = {
+            let (vertices, rebuilt) =
+                cache.tessellation(Some(key), || assemble(&mut assembly_count));
+            assert!(rebuilt, "the first assembly fills the cache");
+            assert!(!vertices.is_empty(), "the scene tessellates triangles");
+            vertices.len()
+        };
+        // The second frame at the same revision and pose must not re-run the
+        // ear-clip triangulation or the styled-stroke thickening.
+        let second_length = {
+            let (vertices, rebuilt) =
+                cache.tessellation(Some(key), || assemble(&mut assembly_count));
+            assert!(!rebuilt, "an unchanged key reuses the cached tessellation");
+            vertices.len()
+        };
+        assert_eq!(assembly_count, 1, "a static camera assembles once");
+        assert_eq!(second_length, first_length);
+    }
+
+    #[test]
+    fn a_content_revision_change_invalidates_the_cached_tessellation() {
+        let camera = top_down_camera([0.5, 0.5], 12.0);
+        let viewport = square_viewport();
+        let overlays = camera_space_test_overlays();
+        let mut cache = OverlayTessellationCache::new();
+        let mut assembly_count = 0;
+        let assemble = |assembly_count: &mut usize| {
+            *assembly_count += 1;
+            overlay_triangle_vertices(&camera, &viewport, DEFAULT_FIELD_OF_VIEW_DEGREES, &overlays)
+        };
+
+        cache.tessellation(Some(tessellation_key(7, camera)), || {
+            assemble(&mut assembly_count)
+        });
+        let (_, rebuilt) = cache.tessellation(Some(tessellation_key(8, camera)), || {
+            assemble(&mut assembly_count)
+        });
+        assert!(rebuilt, "a new content revision re-tessellates");
+        assert_eq!(assembly_count, 2);
+    }
+
+    #[test]
+    fn a_camera_change_invalidates_the_cached_tessellation() {
+        // The emitted geometry is screen-space, so the same content at a
+        // different pose must not reuse the previous tessellation.
+        let viewport = square_viewport();
+        let overlays = camera_space_test_overlays();
+        let mut cache = OverlayTessellationCache::new();
+        let mut assembly_count = 0;
+        let assemble = |camera: MapCamera, assembly_count: &mut usize| {
+            *assembly_count += 1;
+            overlay_triangle_vertices(&camera, &viewport, DEFAULT_FIELD_OF_VIEW_DEGREES, &overlays)
+        };
+
+        let first_camera = top_down_camera([0.5, 0.5], 12.0);
+        let second_camera = top_down_camera([0.5, 0.5], 13.0);
+        cache.tessellation(Some(tessellation_key(7, first_camera)), || {
+            assemble(first_camera, &mut assembly_count)
+        });
+        let (_, rebuilt) = cache.tessellation(Some(tessellation_key(7, second_camera)), || {
+            assemble(second_camera, &mut assembly_count)
+        });
+        assert!(rebuilt, "a camera move re-tessellates the same content");
+        assert_eq!(assembly_count, 2);
+    }
+
+    #[test]
+    fn an_undeclared_revision_never_reuses_the_cached_tessellation() {
+        // A caller that declares no content revision keeps the uncached
+        // behavior even at an identical pose.
+        let camera = top_down_camera([0.5, 0.5], 12.0);
+        let viewport = square_viewport();
+        let overlays = camera_space_test_overlays();
+        let mut cache = OverlayTessellationCache::new();
+        let mut assembly_count = 0;
+
+        for _ in 0..2 {
+            let (_, rebuilt) = cache.tessellation(None, || {
+                assembly_count += 1;
+                overlay_triangle_vertices(
+                    &camera,
+                    &viewport,
+                    DEFAULT_FIELD_OF_VIEW_DEGREES,
+                    &overlays,
+                )
+            });
+            assert!(rebuilt, "an unkeyed assembly always re-tessellates");
+        }
+        assert_eq!(assembly_count, 2);
     }
 
     /// A dense circle ring around `center` in normalized-world units, closed

@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — a static camera reuses the overlay tessellation)
+
+- The native surface assembly re-tessellated every overlay frame: filled polygons re-ran ear-clip triangulation and styled lines rebuilt their thickened, dashed geometry even when nothing moved, and the browser canvas did the same whenever a styled stroke or translated fill took the camera-space path. Both now cache the composed overlay triangle list per content revision and reuse it, with its uploaded vertex buffer, while the camera pose, viewport, field of view and device pixel ratio stay unchanged. The native surface receives the composed revision through `SurfaceTileRenderer::set_overlay_content_revision`; the revision advances when either the page overlay store or the vector base frame changes, and a camera move invalidates the cache because the geometry is screen-space.
+
 ### Changed (2026-11-29 — the browser package has one `MapCamera` shape)
 
 - **Breaking for `@angoratek/rustic-maps-sdk-web` consumers.** The canvas `MapCamera` now takes the contract's `GeographicCoordinate` record as its center, so both classes named `MapCamera` share one constructor: `new MapCamera({latitude, longitude}, zoomLevel, bearingDegrees, pitchDegrees)`. The old five-positional-argument constructor is gone. The `fittingBounds(southWestLatitude, …, maximumZoomLevel)` factory is renamed `fitBounds` and takes the contract records: `MapCamera.fitBounds(boundingBox, viewport, edgeInsets, maximumZoomLevel)`, with `{southWest, northEast}`, `{widthPixels, heightPixels}` and `{top, right, bottom, left}`. `BrowserMapView.fitBounds` keeps its explicit viewport arguments because the browser view has no attached surface; the page and the canvas tests construct cameras and fit routes through the unified shape. The first-map and search-and-routing WebAssembly examples, including their import and duplicate-declaration defects, now compile against it.

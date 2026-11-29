@@ -374,6 +374,12 @@ trait SurfaceFrameRenderer: Send {
     /// Sets the frame pass's clear color.
     fn set_clear_color(&mut self, clear_color: [f32; 4]);
 
+    /// Declares the overlay content revision of the following frames' overlay
+    /// layers so the renderer may reuse its tessellation across a static
+    /// camera. The default ignores the revision, which keeps a GPU-free
+    /// test double's behavior unchanged.
+    fn set_overlay_content_revision(&mut self, _overlay_content_revision: u64) {}
+
     /// Renders the frame's four layers, scaling the composed overlay layers'
     /// screen sizes by `overlay_device_pixel_ratio` at emission.
     // One argument per frame layer keeps the draw order explicit at the call
@@ -435,6 +441,10 @@ impl SurfaceFrameRenderer for SurfaceTileRenderer {
 
     fn set_clear_color(&mut self, clear_color: [f32; 4]) {
         SurfaceTileRenderer::set_clear_color(self, clear_color);
+    }
+
+    fn set_overlay_content_revision(&mut self, overlay_content_revision: u64) {
+        SurfaceTileRenderer::set_overlay_content_revision(self, overlay_content_revision);
     }
 
     fn render_frame_layers_and_labels(
@@ -511,9 +521,43 @@ struct SurfaceSession {
     zoom_transition: ZoomTransition,
     /// Monotonic origin for the cross-fade's timestamps.
     zoom_transition_clock_origin: std::time::Instant,
+    /// The composed overlay content revision the last frame declared to the
+    /// renderer. It advances whenever either input changes, so the renderer
+    /// reuses its overlay tessellation exactly when the composed layers are
+    /// unchanged.
+    overlay_content_revision: u64,
+    /// The page overlay store revision the declared revision was composed
+    /// from, or `None` before the first frame.
+    last_declared_overlay_revision: Option<u64>,
+    /// The vector base frame's content revision the declared revision was
+    /// composed from, or `None` for a frame with no vector base.
+    last_declared_vector_base_content_revision: Option<u64>,
 }
 
 impl SurfaceSession {
+    /// Declares the composed overlay content revision for the frame about to
+    /// draw and answers it. The revision advances whenever the page overlay
+    /// store's revision or the vector base frame's content revision differs
+    /// from the pair the previous frame declared, so the surface renderer can
+    /// reuse its camera-space overlay tessellation exactly when the composed
+    /// layers are unchanged. Equal content — even across a vector base being
+    /// absent on both sides — keeps the revision, matching the renderer's
+    /// unchanged-content contract.
+    fn composed_overlay_content_revision(
+        &mut self,
+        page_overlay_revision: u64,
+        vector_base_content_revision: Option<u64>,
+    ) -> u64 {
+        if self.last_declared_overlay_revision != Some(page_overlay_revision)
+            || self.last_declared_vector_base_content_revision != vector_base_content_revision
+        {
+            self.overlay_content_revision = self.overlay_content_revision.wrapping_add(1);
+            self.last_declared_overlay_revision = Some(page_overlay_revision);
+            self.last_declared_vector_base_content_revision = vector_base_content_revision;
+        }
+        self.overlay_content_revision
+    }
+
     /// Replaces the raster scheduler with a fresh one over
     /// `raster_tile_provider` and drops the retained cross-fade level, so the
     /// frame after a source reload re-plans every fetch and never draws a
@@ -2090,6 +2134,7 @@ impl MapView {
                     &native_camera,
                     vector_base_scheduler,
                     &overlays,
+                    overlay_revision,
                     location_indicator.as_ref(),
                     device_pixel_ratio,
                     motion_graded,
@@ -2158,11 +2203,15 @@ impl MapView {
     /// corridor leg of the prefetch planner stays unwired here: the surface
     /// view has no navigation session to pull a corridor from; the
     /// ring-ahead and fallback layers still prefetch.)
+    // One argument per frame input keeps the draw order explicit at the call
+    // site; the overlay revision joins the camera and overlay snapshot.
+    #[allow(clippy::too_many_arguments)]
     async fn draw_frame(
         surface_session: &mut SurfaceSession,
         native_camera: &rustic_maps_rendering::MapCamera,
         vector_base_scheduler: Option<&mut VectorBaseScheduler>,
         overlays: &[RenderingMapOverlay],
+        overlay_revision: u64,
         location_indicator_layer: Option<&LocationIndicatorLayer>,
         device_pixel_ratio: f64,
         motion_graded: bool,
@@ -2373,6 +2422,18 @@ impl MapView {
         surface_session
             .surface_renderer
             .set_clear_color(surface_clear_color);
+        // Declare the composed overlay content revision so the renderer can
+        // reuse its camera-space tessellation: a static camera over unchanged
+        // page overlays and an unchanged vector base frame skips the
+        // ear-clip and styled-stroke work on every following frame.
+        let vector_base_content_revision = vector_base_frame
+            .as_ref()
+            .map(|frame| frame.content_revision);
+        let declared_overlay_content_revision = surface_session
+            .composed_overlay_content_revision(overlay_revision, vector_base_content_revision);
+        surface_session
+            .surface_renderer
+            .set_overlay_content_revision(declared_overlay_content_revision);
         surface_session
             .surface_renderer
             .render_frame_layers_and_labels_with_retained_level(
@@ -2441,6 +2502,9 @@ impl MapView {
             previous_label_placements: Vec::new(),
             zoom_transition: rustic_maps_rendering::ZoomTransition::new(),
             zoom_transition_clock_origin: std::time::Instant::now(),
+            overlay_content_revision: 0,
+            last_declared_overlay_revision: None,
+            last_declared_vector_base_content_revision: None,
         })
     }
 }

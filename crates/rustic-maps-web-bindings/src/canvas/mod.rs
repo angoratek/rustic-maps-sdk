@@ -97,9 +97,10 @@ use rustic_maps_rendering::{
     CLEAR_COLOR_RGBA, ClipSpaceGlyphVertex, ClipSpaceOverlayVertex,
     DEFAULT_LOCATION_DISC_RADIUS_PIXELS, EdgeInsetsPixels, FilledPolygonOverlay, HostedGlyphRanges,
     LabelFont, LocationIndicatorLayer, LocationIndicatorState, LocationIndicatorStyle,
-    LocationIndicatorVisualKind, MapOverlay, OVERLAY_TRIANGLE_VERTEX_COUNT, PlacedLabel,
-    PointMarkersOverlay, PointPinsOverlay, Renderer, RoutePolylineOverlay, SpriteAtlas, TileKey,
-    TileReadiness, TileScheduler, TileTexturePool, TrafficFlowOverlay,
+    LocationIndicatorVisualKind, MapOverlay, OVERLAY_TRIANGLE_VERTEX_COUNT,
+    OverlayTessellationCache, OverlayTessellationKey, PlacedLabel, PointMarkersOverlay,
+    PointPinsOverlay, Renderer, RoutePolylineOverlay, SpriteAtlas, TileKey, TileReadiness,
+    TileScheduler, TileTexturePool, TrafficFlowOverlay, UNSCALED_DEVICE_PIXEL_RATIO,
     WORLD_SPACE_OVERLAY_WORLD_COPY_INSTANCES, WorldSpaceOverlayFrameUniforms,
     WorldSpaceOverlayGeometry, WorldSpaceOverlayVertex, ZoomTransition, fetch_hosted_sprite_atlas,
     location_indicator_vertices, overlay_triangle_vertices, overlays_require_camera_space_strokes,
@@ -478,9 +479,14 @@ struct CanvasDrawState {
     /// The overlay revision the composed list below was built at.
     composed_overlay_revision: Option<u64>,
     /// The composed overlay list when it carries a styled stroke, which the
-    /// camera-space path re-assembles at every frame's camera pose. Empty
+    /// camera-space path re-assembles at each new content revision. Empty
     /// while the world-space cache serves the list.
     camera_space_composed_overlays: Vec<MapOverlay>,
+    /// The camera-space overlay tessellation, reused across frames whose
+    /// overlay revision and camera pose, viewport and field of view match, so
+    /// a static camera over unchanged content skips ear-clip triangulation and
+    /// styled-stroke thickening.
+    camera_space_overlay_tessellation: OverlayTessellationCache,
     /// The recorded-tile provider, also held directly (the scheduler keeps it
     /// behind a type-erased trait object) so the frame loop can preload
     /// fetched payloads into it for the scheduler to hand out.
@@ -1500,6 +1506,7 @@ impl BrowserMapView {
             camera_space_overlay_vertex_count: 0,
             composed_overlay_revision: None,
             camera_space_composed_overlays: Vec::new(),
+            camera_space_overlay_tessellation: OverlayTessellationCache::new(),
             glyph_pipeline,
             glyph_sampler,
             glyph_atlas_texture: None,
@@ -1979,29 +1986,61 @@ impl BrowserMapView {
             }
             draw_state.composed_overlay_revision = Some(overlay_revision);
         }
-        // The camera-space path re-assembles every frame: panning, rotation
-        // and zoom change the screen-space geometry a styled stroke declares.
+        // The camera-space path tessellates only when the composed overlay
+        // revision or the frame pose changes: a styled stroke's dash phase and
+        // caps are screen-space, so its geometry depends on the camera. A
+        // static camera over an unchanged list reuses the cached triangle list
+        // and its uploaded buffer instead of ear-clipping and thickening again.
         let camera_space_overlay_buffer = if draw_state.camera_space_composed_overlays.is_empty() {
             draw_state.camera_space_overlay_vertex_count = 0;
+            draw_state.camera_space_overlay_tessellation.clear();
             None
         } else {
-            let camera_space_overlay_vertices = overlay_triangle_vertices(
-                native_camera,
-                &viewport,
+            let overlay_tessellation_key = OverlayTessellationKey {
+                content_revision: draw_state
+                    .composed_overlay_revision
+                    .expect("the composed overlay list carries the revision it was built at"),
+                camera: *native_camera,
+                viewport,
                 field_of_view_degrees,
-                &draw_state.camera_space_composed_overlays,
-            );
-            let vertex_count = u32::try_from(camera_space_overlay_vertices.len())
-                .expect("the camera-space overlay triangle list stays inside the u32 draw range");
-            let buffer = (!camera_space_overlay_vertices.is_empty()).then(|| {
-                draw_state.camera_space_overlay_vertices.upload(
-                    &draw_state.device,
-                    &draw_state.queue,
-                    "rustic-maps-web-bindings-camera-space-overlay-vertices",
-                    wgpu::BufferUsages::VERTEX,
-                    &encoded_overlay_vertices(&camera_space_overlay_vertices),
-                )
-            });
+                device_pixel_ratio: UNSCALED_DEVICE_PIXEL_RATIO,
+            };
+            let (vertex_count, buffer) = {
+                let CanvasDrawState {
+                    camera_space_overlay_tessellation,
+                    camera_space_composed_overlays,
+                    camera_space_overlay_vertices,
+                    device,
+                    queue,
+                    ..
+                } = &mut *draw_state;
+                let (tessellated_vertices, rebuilt) = camera_space_overlay_tessellation
+                    .tessellation(Some(overlay_tessellation_key), || {
+                        overlay_triangle_vertices(
+                            native_camera,
+                            &viewport,
+                            field_of_view_degrees,
+                            camera_space_composed_overlays,
+                        )
+                    });
+                let vertex_count = u32::try_from(tessellated_vertices.len()).expect(
+                    "the camera-space overlay triangle list stays inside the u32 draw range",
+                );
+                let buffer = if tessellated_vertices.is_empty() {
+                    None
+                } else if rebuilt {
+                    Some(camera_space_overlay_vertices.upload(
+                        device,
+                        queue,
+                        "rustic-maps-web-bindings-camera-space-overlay-vertices",
+                        wgpu::BufferUsages::VERTEX,
+                        &encoded_overlay_vertices(tessellated_vertices),
+                    ))
+                } else {
+                    camera_space_overlay_vertices.buffer().cloned()
+                };
+                (vertex_count, buffer)
+            };
             draw_state.camera_space_overlay_vertex_count = vertex_count;
             buffer
         };
