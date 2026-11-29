@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Security (2026-11-29 — the React Native app shell overrides `minimatch` past its vulnerable releases)
+
+- `platform/rn/app-shell` resolved nested `minimatch` 9.0.9 and 10.2.6 through jest's toolchain. Both fall inside the denial-of-service advisory published on 2026-11-19 (patched in 11.0.1), and Dependabot cannot move a transitive dependency across a major on its own. Two overrides resolve every vulnerable copy to 11.0.1: `minimatch@>=7.0.0 <11.0.1` covers the direct dependencies, and a `test-exclude@7` entry covers the copies nested beneath that package, which npm 10 leaves untouched by the range key. The 3.1.5 copies below the advisory's range and the top-level 11.0.9 are untouched.
+
 ### Changed (2026-11-26 — the Android reference application compiles against API 37)
 
 - `:reference-application` moves from `compileSdk = 36` to 37. The Compose BOM the Android dependency group updates to resolves material3 1.5 and foundation 1.13, whose AAR metadata refuses consumers compiled against an older API. `targetSdk` and `minSdk` are unchanged: a higher compile SDK widens the API surface the build compiles against without changing runtime behaviour.
