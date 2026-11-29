@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — route searches reuse their working buffers)
+
+- Every `calculate_offline_route` call allocated and zeroed three node-length arrays — the distance from the start node, the predecessor half-edge and the settled flags — about 33 bytes per graph node, then discarded them as soon as the route was returned. The provider now keeps a small pool of these buffers and reuses them across requests: a search grows a buffer only when it reaches a graph with more nodes, and a per-slot generation stamp marks the slots a search has claimed, so starting a search no longer clears the arrays. Route results are unchanged.
+
 ### Fixed (2026-11-29 — the release gate's browser step uses the configuration CI proves)
 
 - The release gate ran the full Playwright suite on `ubuntu-latest` without the software WebGPU stack (the Vulkan loader and a Mesa ICD), without the `RUSTIC_MAPS_WEBGPU_SOFTWARE` and `ALLOW_MISSING_GPU` variables, and without the five pixel-reading exclusions the browser workflow documents as failing on an adapter-less runner. It now uses the same install, environment and exclusion list, so the release gate runs the configuration known to pass on the same runner class.

@@ -70,7 +70,7 @@
 //! from generated documentation and are not part of the supported API.
 
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
 use async_trait::async_trait;
 use geospatial_traits::{OfflineGraphSource, OfflineRoutingProvider};
@@ -467,6 +467,156 @@ fn no_node_within_snap_tolerance_error() -> SDKError {
     ))
 }
 
+/// The reusable node-indexed working arrays of one frontier search.
+///
+/// A search needs three arrays sized to the graph's node count: the distance
+/// from the start node, the predecessor half-edge and the settled flags. They
+/// are allocated once and reused across route requests instead of being
+/// allocated and zeroed per request. The vectors grow to the largest node
+/// count seen and never shrink, and a per-slot generation stamp marks the
+/// slots that belong to the current search, so starting a search advances one
+/// counter rather than re-initializing the arrays. A slot whose stamp does
+/// not match the current generation reads as its unvisited value — infinite
+/// distance, no predecessor, not settled — without touching the vector.
+#[derive(Default)]
+struct SearchScratch {
+    /// Distance from the start node; meaningful where the slot's stamp is
+    /// the current generation.
+    distance_from_start: Vec<f64>,
+    /// Predecessor half-edge as `(source node, outgoing-list position)`;
+    /// meaningful where the slot's stamp is the current generation.
+    previous_half_edge: Vec<Option<(usize, usize)>>,
+    /// Whether the node has been settled; meaningful where the slot's stamp
+    /// is the current generation.
+    settled: Vec<bool>,
+    /// The generation that last claimed each slot.
+    slot_generations: Vec<u64>,
+    /// The generation of the search currently using this scratch.
+    generation: u64,
+}
+
+impl SearchScratch {
+    /// Prepares the arrays for a search over `node_count` nodes.
+    ///
+    /// Growing resizes every array, which leaves the newly reached slots
+    /// stamped with an older generation. A generation that would wrap resets
+    /// every stamp and restarts from a value no slot can hold, so a stale
+    /// value can never be mistaken for a current one.
+    fn begin_search(&mut self, node_count: usize) {
+        if self.slot_generations.len() < node_count {
+            self.slot_generations.resize(node_count, 0);
+            self.distance_from_start.resize(node_count, f64::INFINITY);
+            self.previous_half_edge.resize(node_count, None);
+            self.settled.resize(node_count, false);
+        }
+        if self.generation == u64::MAX {
+            self.slot_generations.fill(0);
+            self.generation = 1;
+        } else {
+            self.generation += 1;
+        }
+    }
+
+    /// The distance recorded for `node_index` by the current search, or
+    /// infinity when the current search has not reached the node.
+    fn distance_from_start(&self, node_index: usize) -> f64 {
+        if self.slot_is_current(node_index) {
+            self.distance_from_start[node_index]
+        } else {
+            f64::INFINITY
+        }
+    }
+
+    /// Records `distance` for `node_index` and starts a fresh predecessor and
+    /// unsettled state for the node: the search sets the predecessor
+    /// immediately after, when the distance came from relaxing a half-edge.
+    fn set_distance_from_start(&mut self, node_index: usize, distance: f64) {
+        self.claim_slot(node_index);
+        self.distance_from_start[node_index] = distance;
+        self.previous_half_edge[node_index] = None;
+        self.settled[node_index] = false;
+    }
+
+    /// The predecessor half-edge recorded for `node_index` by the current
+    /// search, or `None` when the node has none.
+    fn previous_half_edge(&self, node_index: usize) -> Option<(usize, usize)> {
+        if self.slot_is_current(node_index) {
+            self.previous_half_edge[node_index]
+        } else {
+            None
+        }
+    }
+
+    /// Records the predecessor half-edge of a node whose distance the current
+    /// search has already set.
+    fn set_previous_half_edge(&mut self, node_index: usize, previous_half_edge: (usize, usize)) {
+        debug_assert!(
+            self.slot_is_current(node_index),
+            "a predecessor is only recorded after the node's distance"
+        );
+        self.previous_half_edge[node_index] = Some(previous_half_edge);
+    }
+
+    /// Whether `node_index` has been settled by the current search.
+    fn is_settled(&self, node_index: usize) -> bool {
+        self.slot_is_current(node_index) && self.settled[node_index]
+    }
+
+    /// Marks `node_index` settled for the current search.
+    fn mark_settled(&mut self, node_index: usize) {
+        debug_assert!(
+            self.slot_is_current(node_index),
+            "a node is only settled after the search reached it"
+        );
+        self.settled[node_index] = true;
+    }
+
+    /// Whether the slot at `node_index` belongs to the current search.
+    fn slot_is_current(&self, node_index: usize) -> bool {
+        self.slot_generations[node_index] == self.generation
+    }
+
+    /// Stamps the slot at `node_index` as belonging to the current search.
+    fn claim_slot(&mut self, node_index: usize) {
+        self.slot_generations[node_index] = self.generation;
+    }
+}
+
+/// A small pool of [`SearchScratch`] buffers.
+///
+/// A request takes a buffer from the pool and returns it when the search
+/// finishes. Concurrent requests each take their own, so the pool grows to the
+/// number of searches that ran at once and keeps those buffers for the
+/// requests that follow.
+#[derive(Default)]
+struct SearchScratchPool {
+    /// Buffers not currently used by a search.
+    available: Vec<SearchScratch>,
+    /// How many buffers the pool has allocated over its lifetime, so tests can
+    /// prove a request reuses a pooled buffer.
+    #[cfg(test)]
+    scratch_allocations: usize,
+}
+
+impl SearchScratchPool {
+    /// Takes a buffer for one search, allocating one when the pool is empty.
+    fn take(&mut self) -> SearchScratch {
+        if let Some(search_scratch) = self.available.pop() {
+            return search_scratch;
+        }
+        #[cfg(test)]
+        {
+            self.scratch_allocations += 1;
+        }
+        SearchScratch::default()
+    }
+
+    /// Returns a finished search's buffer to the pool.
+    fn give_back(&mut self, search_scratch: SearchScratch) {
+        self.available.push(search_scratch);
+    }
+}
+
 /// An offline routing provider over a compiled routing graph archive.
 ///
 /// Load an archive with [`OfflineRoutingProvider::load_offline_graph`], then
@@ -477,6 +627,7 @@ fn no_node_within_snap_tolerance_error() -> SDKError {
 pub struct ArchiveOfflineRoutingProvider {
     loaded_graph: RwLock<Option<Arc<LoadedRoutingGraph>>>,
     blocking_work_executor: Arc<dyn BlockingWorkExecutor>,
+    search_scratch_pool: Arc<Mutex<SearchScratchPool>>,
 }
 
 impl std::fmt::Debug for ArchiveOfflineRoutingProvider {
@@ -492,6 +643,7 @@ impl Default for ArchiveOfflineRoutingProvider {
         Self {
             loaded_graph: RwLock::new(None),
             blocking_work_executor: Arc::new(InlineBlockingWorkExecutor),
+            search_scratch_pool: Arc::new(Mutex::new(SearchScratchPool::default())),
         }
     }
 }
@@ -700,15 +852,26 @@ impl OfflineRoutingProvider for ArchiveOfflineRoutingProvider {
         };
         let start = *start;
         let end = *end;
+        let search_scratch_pool = Arc::clone(&self.search_scratch_pool);
         run_blocking(self.blocking_work_executor.as_ref(), move || {
             let start_node_index = loaded_graph.snap_node_index(&start)?;
             let end_node_index = loaded_graph.snap_node_index(&end)?;
-            compute_route(
+            let mut search_scratch = search_scratch_pool
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .take();
+            let computed_route = compute_route_with_scratch(
                 loaded_graph.as_ref(),
                 start_node_index,
                 end_node_index,
                 traversal_cost,
-            )
+                &mut search_scratch,
+            );
+            search_scratch_pool
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .give_back(search_scratch);
+            computed_route
         })
         .await
     }
@@ -739,22 +902,49 @@ pub struct ComputedRoute {
 }
 
 /// Runs A* between the snapped nodes and materializes the result as
-/// [`RouteData`].
+/// [`RouteData`], for the tests' direct search calls.
+///
+/// Allocates a fresh [`SearchScratch`]; route requests go through
+/// [`compute_route_with_scratch`] so their buffers are reused instead.
 ///
 /// # Errors
 /// Returns [`SDKError::ProviderRequestRejected`] when no drivable path exists
 /// between the two nodes.
+#[cfg(test)]
 fn compute_route(
     loaded_graph: &LoadedRoutingGraph,
     start_node_index: u32,
     end_node_index: u32,
     traversal_cost: TraversalCost,
 ) -> Result<RouteData, SDKError> {
-    let Some(route_chain) = a_star_search(
+    compute_route_with_scratch(
         loaded_graph,
         start_node_index,
         end_node_index,
         traversal_cost,
+        &mut SearchScratch::default(),
+    )
+}
+
+/// Runs A* between the snapped nodes over `search_scratch` and materializes
+/// the result as [`RouteData`].
+///
+/// # Errors
+/// Returns [`SDKError::ProviderRequestRejected`] when no drivable path exists
+/// between the two nodes.
+fn compute_route_with_scratch(
+    loaded_graph: &LoadedRoutingGraph,
+    start_node_index: u32,
+    end_node_index: u32,
+    traversal_cost: TraversalCost,
+    search_scratch: &mut SearchScratch,
+) -> Result<RouteData, SDKError> {
+    let Some(route_chain) = a_star_search_with_scratch(
+        loaded_graph,
+        start_node_index,
+        end_node_index,
+        traversal_cost,
+        search_scratch,
     ) else {
         return Err(SDKError::ProviderRequestRejected(
             "the offline routing graph cannot connect the request points; \
@@ -1000,12 +1190,30 @@ pub fn a_star_search(
     end_node_index: u32,
     traversal_cost: TraversalCost,
 ) -> Option<ComputedRoute> {
+    a_star_search_with_scratch(
+        loaded_graph,
+        start_node_index,
+        end_node_index,
+        traversal_cost,
+        &mut SearchScratch::default(),
+    )
+}
+
+/// [`a_star_search`] over caller-owned working arrays.
+fn a_star_search_with_scratch(
+    loaded_graph: &LoadedRoutingGraph,
+    start_node_index: u32,
+    end_node_index: u32,
+    traversal_cost: TraversalCost,
+    search_scratch: &mut SearchScratch,
+) -> Option<ComputedRoute> {
     let end_coordinate = loaded_graph.node_coordinates[end_node_index as usize];
     frontier_search(
         loaded_graph,
         start_node_index,
         end_node_index,
         traversal_cost,
+        search_scratch,
         |node_index| {
             let straight_line_meters = loaded_graph.node_coordinates[node_index as usize]
                 .haversine_distance_meters(&end_coordinate);
@@ -1044,6 +1252,7 @@ pub fn dijkstra_reference_search(
         start_node_index,
         end_node_index,
         traversal_cost,
+        &mut SearchScratch::default(),
         |_| ZERO_HEURISTIC,
     )
 }
@@ -1056,26 +1265,26 @@ const ZERO_HEURISTIC: f64 = 0.0;
 /// relaxation/settlement/restriction engine, with the heuristic
 /// monomorphized in (zero cost for the reference), so the two algorithms'
 /// comparison isolates exactly the heuristic's pruning.
+///
+/// `search_scratch` supplies the node-indexed working arrays; the caller owns
+/// them so successive searches can reuse them (see [`SearchScratch`]).
 fn frontier_search(
     loaded_graph: &LoadedRoutingGraph,
     start_node_index: u32,
     end_node_index: u32,
     traversal_cost: TraversalCost,
+    search_scratch: &mut SearchScratch,
     heuristic: impl Fn(u32) -> f64,
 ) -> Option<ComputedRoute> {
     let node_count = loaded_graph.node_coordinates.len();
-    let mut distance_from_start = vec![f64::INFINITY; node_count];
-    // Predecessor half-edge as `(source node, outgoing-list position)` —
-    // enough to reconstruct the traversed half-edges backwards.
-    let mut previous_half_edge: Vec<Option<(usize, usize)>> = vec![None; node_count];
-    let mut settled = vec![false; node_count];
+    search_scratch.begin_search(node_count);
     let mut frontier = std::collections::BinaryHeap::new();
     // Settled-set size before the terminal settle (the deterministic
     // expansion metric the benchmark suite compares A* against the Dijkstra
     // reference with).
     let mut settled_node_count = 0usize;
 
-    distance_from_start[start_node_index as usize] = 0.0;
+    search_scratch.set_distance_from_start(start_node_index as usize, 0.0);
     frontier.push(FrontierEntry {
         priority: heuristic(start_node_index),
         node_index: start_node_index,
@@ -1083,10 +1292,10 @@ fn frontier_search(
 
     while let Some(FrontierEntry { node_index, .. }) = frontier.pop() {
         let node_index_as_usize = node_index as usize;
-        if settled[node_index_as_usize] {
+        if search_scratch.is_settled(node_index_as_usize) {
             continue;
         }
-        settled[node_index_as_usize] = true;
+        search_scratch.mark_settled(node_index_as_usize);
         settled_node_count += 1;
         if node_index == end_node_index {
             break;
@@ -1096,23 +1305,25 @@ fn frontier_search(
             .enumerate()
         {
             let to_node_index_as_usize = half_edge.to_node_index as usize;
-            if settled[to_node_index_as_usize] {
+            if search_scratch.is_settled(to_node_index_as_usize) {
                 continue;
             }
             if turn_is_restricted(
                 loaded_graph,
-                previous_half_edge[node_index_as_usize],
+                search_scratch.previous_half_edge(node_index_as_usize),
                 node_index_as_usize,
                 half_edge,
             ) {
                 continue;
             }
-            let candidate_distance =
-                distance_from_start[node_index_as_usize] + traversal_cost.cost_of(half_edge);
-            if candidate_distance < distance_from_start[to_node_index_as_usize] {
-                distance_from_start[to_node_index_as_usize] = candidate_distance;
-                previous_half_edge[to_node_index_as_usize] =
-                    Some((node_index_as_usize, half_edge_position));
+            let candidate_distance = search_scratch.distance_from_start(node_index_as_usize)
+                + traversal_cost.cost_of(half_edge);
+            if candidate_distance < search_scratch.distance_from_start(to_node_index_as_usize) {
+                search_scratch.set_distance_from_start(to_node_index_as_usize, candidate_distance);
+                search_scratch.set_previous_half_edge(
+                    to_node_index_as_usize,
+                    (node_index_as_usize, half_edge_position),
+                );
                 frontier.push(FrontierEntry {
                     priority: candidate_distance + heuristic(half_edge.to_node_index),
                     node_index: half_edge.to_node_index,
@@ -1121,15 +1332,16 @@ fn frontier_search(
         }
     }
 
-    if !settled[end_node_index as usize] {
+    if !search_scratch.is_settled(end_node_index as usize) {
         return None;
     }
 
-    let total_cost = distance_from_start[end_node_index as usize];
+    let total_cost = search_scratch.distance_from_start(end_node_index as usize);
     let mut route_half_edges = Vec::new();
     let mut walk_node_index = end_node_index as usize;
     while walk_node_index != start_node_index as usize {
-        let (previous_node_index, half_edge_position) = previous_half_edge[walk_node_index]?;
+        let (previous_node_index, half_edge_position) =
+            search_scratch.previous_half_edge(walk_node_index)?;
         let half_edge = loaded_graph.outgoing_half_edges[previous_node_index][half_edge_position];
         route_half_edges.push(half_edge);
         walk_node_index = previous_node_index;
@@ -1403,6 +1615,34 @@ mod tests {
         )
     }
 
+    /// A provider over an already loaded graph, without going through the
+    /// archive load seam.
+    fn provider_with_graph(loaded_graph: LoadedRoutingGraph) -> ArchiveOfflineRoutingProvider {
+        ArchiveOfflineRoutingProvider {
+            loaded_graph: RwLock::new(Some(Arc::new(loaded_graph))),
+            blocking_work_executor: Arc::new(InlineBlockingWorkExecutor),
+            search_scratch_pool: Arc::new(Mutex::new(SearchScratchPool::default())),
+        }
+    }
+
+    /// A one-way residential chain: node `i` sits `i` grid segments along a
+    /// meridian and links forward to node `i + 1`.
+    fn chain_graph(node_count: u32) -> LoadedRoutingGraph {
+        assert!(node_count >= 2, "a chain needs at least two nodes");
+        let nodes = (0..node_count)
+            .map(|node_index| {
+                NodeRecord::from_geographic_degrees(
+                    0.0,
+                    f64::from(node_index) * GRID_SEGMENT_DEGREES,
+                )
+            })
+            .collect();
+        let edges = (0..node_count - 1)
+            .map(|source_node_index| residental_forward(source_node_index, source_node_index + 1))
+            .collect();
+        loaded_graph_from(nodes, edges, Vec::new())
+    }
+
     #[test]
     fn astar_follows_the_strategy_weight_between_parallel_links() {
         // Two parallel links between the same pair of nodes with
@@ -1586,10 +1826,7 @@ mod tests {
             avoid_options: AvoidOptions::default(),
             departure_timestamp_seconds: None,
         };
-        let provider = ArchiveOfflineRoutingProvider {
-            loaded_graph: RwLock::new(Some(Arc::new(loaded_graph))),
-            blocking_work_executor: Arc::new(InlineBlockingWorkExecutor),
-        };
+        let provider = provider_with_graph(loaded_graph);
         let start = coordinate(0.0, 0.0);
         let end = coordinate(0.0, GRID_SEGMENT_DEGREES);
         match provider
@@ -1655,6 +1892,138 @@ mod tests {
             .await
             .expect("the first graph still answers routes after the failed load");
         assert_eq!(route.distance_meters, GRID_SEGMENT_METERS as f64);
+    }
+
+    #[tokio::test]
+    async fn a_second_route_request_reuses_the_search_scratch_buffers() {
+        let provider = provider_with_graph(chain_graph(4));
+        let start = coordinate(0.0, 0.0);
+        let end = coordinate(0.0, 3.0 * GRID_SEGMENT_DEGREES);
+        let route_options = automobile_options(RouteStrategy::Fastest);
+
+        let first_route = provider
+            .calculate_offline_route(&start, &end, &route_options)
+            .await
+            .expect("the chain connects the endpoints");
+        let (first_buffer_pointer, first_buffer_capacity, first_generation) = {
+            let scratch_pool = provider
+                .search_scratch_pool
+                .lock()
+                .expect("the scratch pool mutex is not poisoned");
+            assert_eq!(
+                scratch_pool.scratch_allocations, 1,
+                "the first request allocates one buffer"
+            );
+            let search_scratch = scratch_pool
+                .available
+                .last()
+                .expect("the first request returns its buffer");
+            (
+                search_scratch.distance_from_start.as_ptr(),
+                search_scratch.distance_from_start.capacity(),
+                search_scratch.generation,
+            )
+        };
+        assert!(first_buffer_capacity >= 4);
+
+        let second_route = provider
+            .calculate_offline_route(&start, &end, &route_options)
+            .await
+            .expect("the chain still connects the endpoints");
+        {
+            let scratch_pool = provider
+                .search_scratch_pool
+                .lock()
+                .expect("the scratch pool mutex is not poisoned");
+            assert_eq!(
+                scratch_pool.scratch_allocations, 1,
+                "the second request reuses the pooled buffer instead of allocating"
+            );
+            let search_scratch = scratch_pool
+                .available
+                .last()
+                .expect("the second request returns its buffer");
+            assert_eq!(
+                search_scratch.distance_from_start.as_ptr(),
+                first_buffer_pointer,
+                "a same-size graph does not reallocate the distance buffer"
+            );
+            assert_eq!(
+                search_scratch.distance_from_start.capacity(),
+                first_buffer_capacity
+            );
+            assert!(
+                search_scratch.generation > first_generation,
+                "each search advances the generation stamp"
+            );
+        }
+        assert_eq!(
+            first_route, second_route,
+            "reusing the buffers leaves the route unchanged"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_larger_graph_grows_the_search_scratch_safely() {
+        let provider = provider_with_graph(chain_graph(3));
+        let route_options = automobile_options(RouteStrategy::Fastest);
+        let small_start = coordinate(0.0, 0.0);
+        let small_end = coordinate(0.0, 2.0 * GRID_SEGMENT_DEGREES);
+        let small_route = provider
+            .calculate_offline_route(&small_start, &small_end, &route_options)
+            .await
+            .expect("the small chain connects the endpoints");
+        assert_eq!(
+            small_route.distance_meters,
+            2.0 * f64::from(GRID_SEGMENT_METERS)
+        );
+
+        // Replacing the loaded graph with a larger one grows the pooled
+        // buffers; the route must span the larger graph correctly.
+        let larger_node_count = 64u32;
+        *provider
+            .loaded_graph
+            .write()
+            .expect("the loaded-graph lock is not poisoned") =
+            Some(Arc::new(chain_graph(larger_node_count)));
+        let larger_end = coordinate(0.0, f64::from(larger_node_count - 1) * GRID_SEGMENT_DEGREES);
+        let larger_route = provider
+            .calculate_offline_route(&small_start, &larger_end, &route_options)
+            .await
+            .expect("the larger chain connects the endpoints");
+        assert_eq!(
+            larger_route.distance_meters,
+            f64::from(GRID_SEGMENT_METERS) * f64::from(larger_node_count - 1)
+        );
+        {
+            let scratch_pool = provider
+                .search_scratch_pool
+                .lock()
+                .expect("the scratch pool mutex is not poisoned");
+            let search_scratch = scratch_pool
+                .available
+                .last()
+                .expect("the larger request returns its buffer");
+            assert!(
+                search_scratch.distance_from_start.len() >= larger_node_count as usize,
+                "the buffers grew to the larger graph's node count"
+            );
+        }
+
+        // Going back to the smaller graph must not read the larger search's
+        // slots: the generation stamp invalidates them.
+        *provider
+            .loaded_graph
+            .write()
+            .expect("the loaded-graph lock is not poisoned") = Some(Arc::new(chain_graph(3)));
+        let small_route_again = provider
+            .calculate_offline_route(&small_start, &small_end, &route_options)
+            .await
+            .expect("the small chain still connects after the larger graph");
+        assert_eq!(
+            small_route_again, small_route,
+            "a smaller graph after a larger one answers the same route"
+        );
     }
 
     #[test]
