@@ -202,10 +202,29 @@ pub struct ClipSpaceTileVertex {
 /// threaded through fragment projection and culling. Rebuilding the matrix
 /// per quad was an order of magnitude of redundant `f64` matrix math.
 #[derive(Debug, Clone, Copy)]
-struct FrameProjection {
+pub(crate) struct FrameProjection {
     view_projection_matrix: DMat4,
     zoom_scale_pixels: f64,
     center_normalized_x: f64,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Per-test-thread count of projections built. A frame-assembly test
+    /// resets it, assembles one frame, and asserts the frame built exactly
+    /// one projection.
+    static FRAME_PROJECTION_BUILD_COUNT: std::cell::Cell<usize> =
+        const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn record_frame_projection_build() {
+    FRAME_PROJECTION_BUILD_COUNT.with(|count| count.set(count.get() + 1));
+}
+
+#[cfg(test)]
+fn take_frame_projection_build_count() -> usize {
+    FRAME_PROJECTION_BUILD_COUNT.with(|count| count.replace(0))
 }
 
 impl FrameProjection {
@@ -215,6 +234,8 @@ impl FrameProjection {
         viewport: &ViewportPixels,
         field_of_view_degrees: f64,
     ) -> Self {
+        #[cfg(test)]
+        record_frame_projection_build();
         Self {
             view_projection_matrix: camera.view_projection_matrix(viewport, field_of_view_degrees),
             zoom_scale_pixels: zoom_scale_pixels(camera.zoom_level),
@@ -429,6 +450,16 @@ impl Renderer {
     ) -> Vec<TileQuad> {
         let frame_projection =
             FrameProjection::for_frame(camera, viewport, self.field_of_view_degrees);
+        self.frame_quads_with(&frame_projection, prepared_tiles, pool)
+    }
+
+    /// [`Self::frame_quads`] through a projection the caller already built.
+    pub(crate) fn frame_quads_with(
+        &self,
+        frame_projection: &FrameProjection,
+        prepared_tiles: &[PreparedTile],
+        pool: &TileTexturePool,
+    ) -> Vec<TileQuad> {
         prepared_tiles
             .iter()
             .filter_map(|prepared_tile| {
@@ -477,6 +508,27 @@ impl Renderer {
     ) -> Vec<TileQuad> {
         let frame_projection =
             FrameProjection::for_frame(camera, viewport, self.field_of_view_degrees);
+        self.retained_level_quads_with(
+            &frame_projection,
+            camera,
+            viewport,
+            retained_tile_zoom_level,
+            pool,
+            opacity,
+        )
+    }
+
+    /// [`Self::retained_level_quads`] through a projection the caller already
+    /// built.
+    pub(crate) fn retained_level_quads_with(
+        &self,
+        frame_projection: &FrameProjection,
+        camera: &MapCamera,
+        viewport: &ViewportPixels,
+        retained_tile_zoom_level: u8,
+        pool: &TileTexturePool,
+        opacity: f32,
+    ) -> Vec<TileQuad> {
         camera
             .visible_tile_keys(
                 viewport,
@@ -506,10 +558,63 @@ impl Renderer {
     ) -> Vec<Vec<[ClipSpaceTileVertex; 4]>> {
         let frame_projection =
             FrameProjection::for_frame(camera, viewport, self.field_of_view_degrees);
+        self.quad_fragment_vertices_with(&frame_projection, quads)
+    }
+
+    /// [`Self::quad_fragment_vertices`] through a projection the caller
+    /// already built.
+    pub(crate) fn quad_fragment_vertices_with(
+        &self,
+        frame_projection: &FrameProjection,
+        quads: &[TileQuad],
+    ) -> Vec<Vec<[ClipSpaceTileVertex; 4]>> {
         quads
             .iter()
             .map(|quad| frame_projection.quad_fragments(quad))
             .collect()
+    }
+
+    /// Assembles the tile half of one frame — the viewport-culled quads
+    /// (including a retained zoom level's, when present) and their projected
+    /// fragment vertex arrays — through a single shared projection. Building
+    /// the projection once here replaces a rebuild per assembly stage.
+    ///
+    /// # Parameters
+    /// - `camera` — the frame's camera pose.
+    /// - `viewport` — the viewport the frame targets, in physical pixels.
+    /// - `prepared_tiles` — the scheduler's readiness verdicts for this frame.
+    /// - `pool` — the pooled payloads the quads draw from.
+    /// - `retained_tile_level` — a retired level to dissolve over the
+    ///   requested one, if a zoom is crossing a tile level.
+    ///
+    /// # Returns
+    /// The drawable quads in prepared-tile order (retained-level quads last)
+    /// and entry `i` of the fragment arrays holding the world-copy fragments
+    /// of quad `i`.
+    #[cfg(any(not(target_arch = "wasm32"), test))]
+    pub(crate) fn frame_tile_geometry(
+        &self,
+        camera: &MapCamera,
+        viewport: &ViewportPixels,
+        prepared_tiles: &[PreparedTile],
+        pool: &TileTexturePool,
+        retained_tile_level: Option<RetainedTileLevel>,
+    ) -> (Vec<TileQuad>, Vec<Vec<[ClipSpaceTileVertex; 4]>>) {
+        let frame_projection =
+            FrameProjection::for_frame(camera, viewport, self.field_of_view_degrees);
+        let mut quads = self.frame_quads_with(&frame_projection, prepared_tiles, pool);
+        if let Some(retained_tile_level) = retained_tile_level {
+            quads.extend(self.retained_level_quads_with(
+                &frame_projection,
+                camera,
+                viewport,
+                retained_tile_level.tile_zoom_level,
+                pool,
+                retained_tile_level.opacity,
+            ));
+        }
+        let fragment_vertices = self.quad_fragment_vertices_with(&frame_projection, &quads);
+        (quads, fragment_vertices)
     }
 
     /// Flattens [`Self::quad_fragment_vertices`] into one vertex array per
@@ -545,7 +650,8 @@ impl Renderer {
 #[cfg(test)]
 mod tests {
     use super::{
-        Renderer, TextureWindow, TileQuad, TileWorldSpan, VIEWPORT_NORMALIZED_DEVICE_BOUNDS,
+        Renderer, RetainedTileLevel, TextureWindow, TileQuad, TileWorldSpan,
+        VIEWPORT_NORMALIZED_DEVICE_BOUNDS, take_frame_projection_build_count,
     };
     use crate::camera::{MapCamera, ViewportPixels};
     use crate::projection::{normalized_world_to_coordinate, tile_key_for_coordinate};
@@ -1127,5 +1233,47 @@ mod tests {
                 && quad.texture_tile_key != missing_tile),
             "only the pooled tile draws for a retired level"
         );
+    }
+
+    #[test]
+    fn a_frame_assembles_exactly_one_projection() {
+        /// Opacity the retained level dissolves at, distinct from the
+        /// requested level's opaque draw.
+        const RETAINED_LEVEL_OPACITY: f32 = 0.5;
+
+        let requested_tile = tile_key(0, 0, 1);
+        let retained_tile = tile_key(0, 0, 0);
+        let mut payload_pool = TileTexturePool::new(1 << 20);
+        payload_pool.insert(requested_tile, vec![1, 2, 3]);
+        payload_pool.insert(retained_tile, vec![1, 2, 3]);
+        let prepared_tiles = prepared(requested_tile, TileReadiness::Present);
+        let renderer = Renderer::default();
+        let camera = quadrant_camera();
+        let viewport = square_viewport();
+
+        // Reset this thread's count so only the frame below contributes.
+        take_frame_projection_build_count();
+        let (quads, fragment_vertices) = renderer.frame_tile_geometry(
+            &camera,
+            &viewport,
+            &prepared_tiles,
+            &payload_pool,
+            Some(RetainedTileLevel {
+                tile_zoom_level: 0,
+                opacity: RETAINED_LEVEL_OPACITY,
+            }),
+        );
+
+        assert_eq!(
+            take_frame_projection_build_count(),
+            1,
+            "one frame must build its view-projection matrix once"
+        );
+        assert_eq!(
+            quads.len(),
+            2,
+            "the requested level and the retained level each draw one quad"
+        );
+        assert_eq!(fragment_vertices.len(), quads.len());
     }
 }

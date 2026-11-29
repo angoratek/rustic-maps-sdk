@@ -264,93 +264,10 @@ pub(super) struct WorldSpaceOverlayCache {
     pub(super) origin_normalized_world: [f64; 2],
 }
 
-/// Alignment every upload payload and buffer size must observe: the
-/// `wgpu` copy alignment, which `queue.write_buffer` enforces on both the
-/// offset and the payload length.
-pub(super) const UPLOAD_BUFFER_ALIGNMENT_BYTES: u64 = 4;
-
-/// Factor a reusable upload buffer grows by when a payload outgrows it, so
-/// repeated small growths cost a logarithmic number of allocations instead
-/// of one per frame.
-pub(super) const UPLOAD_BUFFER_GROWTH_FACTOR: u64 = 2;
-
-/// A vertex or index buffer written from CPU-side bytes every frame. The
-/// allocation is created on the first upload and grown only when a payload
-/// outgrows its capacity, so a steady-state frame writes into an existing
-/// buffer rather than creating one; the capacity is the high-water mark of
-/// every payload the slot has carried.
-#[derive(Default)]
-pub(super) struct ReusableUploadBuffer {
-    /// The allocation; absent until the first upload because `wgpu` buffers
-    /// cannot be zero-sized.
-    pub(super) buffer: Option<wgpu::Buffer>,
-    /// Capacity of `buffer` in bytes, always a multiple of
-    /// [`UPLOAD_BUFFER_ALIGNMENT_BYTES`].
-    capacity_bytes: u64,
-    /// How many allocations this slot has made, reported in the frame
-    /// statistics so a steady frame's zero-allocation property stays
-    /// observable.
-    pub(super) allocations: usize,
-}
-
-impl ReusableUploadBuffer {
-    /// Writes `contents` into the slot's buffer, growing the allocation when
-    /// the payload no longer fits, and returns the buffer ready to bind.
-    /// `label` and `usage` apply only when the allocation is created or
-    /// replaced.
-    pub(super) fn upload(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        label: &'static str,
-        usage: wgpu::BufferUsages,
-        contents: &[u8],
-    ) -> wgpu::Buffer {
-        let required_bytes = rounded_up_to_upload_alignment(contents.len() as u64)
-            .max(UPLOAD_BUFFER_ALIGNMENT_BYTES);
-        let buffer = match &self.buffer {
-            Some(buffer) if self.capacity_bytes >= required_bytes => buffer.clone(),
-            _ => {
-                let capacity_bytes = required_bytes.max(
-                    self.capacity_bytes
-                        .saturating_mul(UPLOAD_BUFFER_GROWTH_FACTOR),
-                );
-                let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-                    label: Some(label),
-                    size: capacity_bytes,
-                    usage: usage | wgpu::BufferUsages::COPY_DST,
-                    mapped_at_creation: false,
-                });
-                self.buffer = Some(buffer.clone());
-                self.capacity_bytes = capacity_bytes;
-                self.allocations += 1;
-                buffer
-            }
-        };
-        // The encoders emit aligned payloads; only a future encoder handing
-        // over a ragged tail needs the padding, and doing it here keeps the
-        // write valid instead of failing validation.
-        if contents.len() as u64 == required_bytes {
-            queue.write_buffer(&buffer, 0, contents);
-        } else {
-            let mut padded_contents = contents.to_vec();
-            padded_contents.resize(required_bytes as usize, 0);
-            queue.write_buffer(&buffer, 0, &padded_contents);
-        }
-        buffer
-    }
-}
-
-/// Rounds `bytes` up to the next multiple of [`UPLOAD_BUFFER_ALIGNMENT_BYTES`],
-/// returning it unchanged when it already is one.
-pub(super) fn rounded_up_to_upload_alignment(bytes: u64) -> u64 {
-    let remainder = bytes % UPLOAD_BUFFER_ALIGNMENT_BYTES;
-    if remainder == 0 {
-        bytes
-    } else {
-        bytes + (UPLOAD_BUFFER_ALIGNMENT_BYTES - remainder)
-    }
-}
+/// The shared reusable vertex and index upload slots. The browser canvas and
+/// the native surface renderer write their per-frame draw lists through the
+/// same implementation, so a steady frame allocates no GPU buffer on either.
+pub(super) use rustic_maps_rendering::reusable_upload_buffer::ReusableUploadBuffer;
 
 /// A GPU texture derived from a pooled payload, stamped with the pool
 /// revision the payload held at upload so replaced or dropped payloads

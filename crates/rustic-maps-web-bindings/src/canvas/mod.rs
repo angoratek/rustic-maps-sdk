@@ -522,7 +522,7 @@ impl CanvasDrawState {
             &self.camera_space_overlay_vertices,
         ]
         .into_iter()
-        .map(|slot| slot.allocations)
+        .map(ReusableUploadBuffer::allocation_count)
         .sum()
     }
 
@@ -2286,8 +2286,7 @@ impl BrowserMapView {
                     (
                         draw_state
                             .world_space_overlay_vertices
-                            .buffer
-                            .as_ref()
+                            .buffer()
                             .expect("a non-empty overlay cache was uploaded")
                             .clone(),
                         overlay_cache.vertex_count,

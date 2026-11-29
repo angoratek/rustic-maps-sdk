@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — surface frames reuse GPU buffers and one projection)
+
+- The native surface renderer created a fresh vertex and index buffer for every draw list each frame, and the tile path built the frame's view-projection matrix separately for requested-level culling, retained-level selection and fragment projection. Its per-draw-list upload slots now reuse their allocation until a payload outgrows it — the shared `ReusableUploadBuffer` the browser canvas already used, moved into `rustic-maps-rendering` — and one `FrameProjection` is threaded through all three stages. A steady frame allocates no GPU buffer and builds its projection once; the renderer reports its buffer allocation count and a unit test pins the single projection per frame.
+
 ### Fixed (2026-11-29 — the Android reference application announces status changes and meets the touch minimum)
 
 - The turn banner, arrival card, deviation alert, readiness chip, credential status line and error strip are polite live regions, so TalkBack speaks a maneuver, an arrival, a readiness change and an error as they appear. The compass control carries the existing "Ease the camera north up" label. Text actions (`Done`, `Close`, `Clear`, the field `Search` action) and the plan-field My location chips reserve the platform's minimum interactive size around their unchanged visible text.
