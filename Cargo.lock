@@ -377,19 +377,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "chrono"
-version = "0.4.45"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
-dependencies = [
- "iana-time-zone",
- "js-sys",
- "num-traits",
- "wasm-bindgen",
- "windows-link",
-]
-
-[[package]]
 name = "ciborium"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -720,9 +707,9 @@ dependencies = [
 
 [[package]]
 name = "everymap-core"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "99676ca2ed9bc0089ae534ac2ab074504e25909d6a313615c83ca3ded784a115"
+checksum = "54caa9c12b627e0e980c1b82d19c896e7a55b1b11fb55b32f11c7a5ae9cc2578"
 dependencies = [
  "async-trait",
  "flexpolyline",
@@ -731,7 +718,7 @@ dependencies = [
  "reqwest",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.21",
  "tokio",
  "url",
  "wasm-bindgen",
@@ -743,54 +730,54 @@ dependencies = [
 
 [[package]]
 name = "everymap-providers-google"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "67747f6f78d2229fd9ad702e415d5950d8d30859ed75721991d2c74f8dc358a7"
+checksum = "18d5029216ea2dcea38a80067a09fed45258fec2d8790248097fa890d30b726d"
 dependencies = [
  "async-trait",
- "chrono",
  "everymap-core",
+ "jiff",
  "log",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "everymap-providers-here"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "755fc7f4700573041232f29e18e832ba7947f7ae7b85e04ed5e8b65a65814eee"
+checksum = "85c9489e51a05fb592981a333e32593258e11eed0768974eccc5f4d662126c16"
 dependencies = [
  "async-trait",
- "chrono",
  "everymap-core",
+ "jiff",
  "log",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.21",
  "web-time",
 ]
 
 [[package]]
 name = "everymap-providers-mapbox"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f54e0be4ab929fefc267b5d3969a6b08ed49b469b0e8a6fb810e8eec59d3d8f0"
+checksum = "93be9e4e8aa197cf131fd5a367092760fe33e6bcc191828c434a397d79dc44b9"
 dependencies = [
  "async-trait",
  "everymap-core",
  "log",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "everymap-providers-mapquest"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bcf094346a296bd865645097d89df12196879541dd022316b4db2009b8386413"
+checksum = "79decb94439b47c3d5f7973e34b9b0a8d69e0f165412150ef777ccab502e3b83"
 dependencies = [
  "async-trait",
  "everymap-core",
@@ -801,9 +788,9 @@ dependencies = [
 
 [[package]]
 name = "everymap-providers-osrm"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9f2a15eb26038938c07cdbd970e1d6f4d8b2b5e08ff6209fbc1e93394ec125fb"
+checksum = "27ec92da9f315d2c02b8d245607dd00d91f084779ba0d5981e2bd2a35b75ea63"
 dependencies = [
  "async-trait",
  "everymap-core",
@@ -815,9 +802,9 @@ dependencies = [
 
 [[package]]
 name = "everymap-providers-photon"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70bfafa9760dc8634c16a3099b01b6afff7cf4ecda9cdb13cbf279f1752d326d"
+checksum = "7a565127a5a156db9a24b9d1d4b67e31bf3cd4780d3c365b0e3eb68bc57a5e35"
 dependencies = [
  "async-trait",
  "everymap-core",
@@ -828,37 +815,37 @@ dependencies = [
 
 [[package]]
 name = "everymap-providers-radar"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7713507d5391a9ece4ea8440ea980ad23714e5574fe60611f196ea5fd38f5dd6"
+checksum = "e172706ae3e610efbb1b333d486033d1cf782f37c805615a34699fa5f18b31a3"
 dependencies = [
  "async-trait",
  "everymap-core",
  "log",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "everymap-providers-tomtom"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75d8670b42925a291044f536303cec13e5ed4420b206fc3e24a40b61813ad261"
+checksum = "2f36a8920750bab4a4b25f95bdc290369f6d0c42b3293c09b7829dc72d2e6924"
 dependencies = [
  "async-trait",
  "everymap-core",
  "log",
  "serde",
  "serde_json",
- "thiserror 1.0.69",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "everymap-providers-url-template-raster"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5b0ffdcf4c6a79e15bf5255a85e15bae3c29b8806cc364ef502ab9ee69968728"
+checksum = "26d9aa54a593d9b8d14d7447e6072d368482613672f273cdfe5ddfa5b85ea430"
 dependencies = [
  "async-trait",
  "everymap-core",
@@ -869,9 +856,9 @@ dependencies = [
 
 [[package]]
 name = "everymap-providers-url-template-vector"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f5a59d0457ab0bc4151122931203e529cb9d25f257180289764b35861f6e20bd"
+checksum = "fc8f54096bc74bb850a0dcc1d32c08f2f12fca154f6bbd4d3446b8ae6159afbb"
 dependencies = [
  "async-trait",
  "everymap-core",
@@ -882,9 +869,9 @@ dependencies = [
 
 [[package]]
 name = "everymap-providers-valhalla"
-version = "0.4.7"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "872818616f2078b959264be38018353275e57e86cad6e470e61c98eff842113f"
+checksum = "23eb97f9f7c53cadf4e78febc74e4ec2ff7c64e32e41812f85eaaa8b8a1efb77"
 dependencies = [
  "async-trait",
  "everymap-core",
@@ -1380,30 +1367,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "iana-time-zone"
-version = "0.1.65"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470"
-dependencies = [
- "android_system_properties",
- "core-foundation-sys",
- "iana-time-zone-haiku",
- "js-sys",
- "log",
- "wasm-bindgen",
- "windows-core",
-]
-
-[[package]]
-name = "iana-time-zone-haiku"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
-dependencies = [
- "cc",
-]
-
-[[package]]
 name = "icu_collections"
 version = "2.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1552,6 +1515,41 @@ name = "itoa"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
+
+[[package]]
+name = "jiff"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "107f2e89536b6818514025f6787b0d94d819e54fe3b40365275fc753de485b3f"
+dependencies = [
+ "jiff-core",
+ "jiff-static",
+ "log",
+ "portable-atomic",
+ "portable-atomic-util",
+ "serde_core",
+]
+
+[[package]]
+name = "jiff-core"
+version = "1.0.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d44c923edf2bf456a982253f1a9ee1f6e89e421dffd0065d9b9a581da0def58f"
+dependencies = [
+ "log",
+]
+
+[[package]]
+name = "jiff-static"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4996f71e569e3a3e32b925c28ef8f0027dc30bb1d594b33eeda409eea185f5c8"
+dependencies = [
+ "jiff-core",
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
 
 [[package]]
 name = "jni"
