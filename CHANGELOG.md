@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the release gate's browser step uses the configuration CI proves)
+
+- The release gate ran the full Playwright suite on `ubuntu-latest` without the software WebGPU stack (the Vulkan loader and a Mesa ICD), without the `RUSTIC_MAPS_WEBGPU_SOFTWARE` and `ALLOW_MISSING_GPU` variables, and without the five pixel-reading exclusions the browser workflow documents as failing on an adapter-less runner. It now uses the same install, environment and exclusion list, so the release gate runs the configuration known to pass on the same runner class.
+
 ### Fixed (2026-11-29 — one rule for error details, and details read as sentences)
 
 - Three pages disagreed on an error's detail: the contract said not to display it without your own wording, the API reference called it safe to show to a developer, and the contract chapter said to surface it as it arrives. All three now say the detail is written for a developer and the application supplies the user wording. The cache and offline reasons also reached the bindings as their debug names (`StoreUnavailable`); the reason types now render sentences (`the backing store could not be opened`), the binding detail carries the sentence, and the guide attributes the reference application's capability sentence to the application rather than to the SDK.
