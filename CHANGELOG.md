@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — the Android build skips wrapper regeneration when it is already pinned)
+
+- `scripts/build-android.sh` regenerated the Gradle wrapper on every run with whatever host `gradle` it found, and the wrapper task refuses a properties file that records a `distributionSha256Sum` the task configuration does not repeat. On a host whose Gradle is older than the pinned 9.9.2 the step failed before the AAR was assembled. It is now a no-op when the wrapper already points at the pinned distribution, so a normal checkout builds with any host Gradle and the pin stays where it is.
+
 ### Security (2026-11-29 — the React Native app shell overrides `minimatch` past its vulnerable releases)
 
 - `platform/rn/app-shell` resolved nested `minimatch` 9.0.9 and 10.2.6 through jest's toolchain. Both fall inside the denial-of-service advisory published on 2026-11-19 (patched in 11.0.1), and Dependabot cannot move a transitive dependency across a major on its own. Two overrides resolve every vulnerable copy to 11.0.1: `minimatch@>=7.0.0 <11.0.1` covers the direct dependencies, and a `test-exclude@7` entry covers the copies nested beneath that package, which npm 10 leaves untouched by the range key. The 3.1.5 copies below the advisory's range and the top-level 11.0.9 are untouched.
