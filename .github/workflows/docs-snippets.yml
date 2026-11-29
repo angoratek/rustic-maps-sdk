@@ -57,6 +57,7 @@ jobs:
   # against real declarations, never a hand-written stand-in.
   typescript-snippets:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -139,6 +140,7 @@ jobs:
   # uniffi-bindgen generation step produces both surfaces.
   native-snippets:
     runs-on: macos-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

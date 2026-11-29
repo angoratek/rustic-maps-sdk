@@ -36,6 +36,7 @@ permissions:
 jobs:
   android-platform-build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     env:
       # The GitHub ubuntu runners preinstall the Android SDK at this path and
       # already export ANDROID_HOME; restating both spellings keeps the

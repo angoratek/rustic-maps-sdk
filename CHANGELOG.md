@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — every workflow job has a timeout)
+
+- No workflow job set `timeout-minutes`, so a hung build, a browser server that never answers or a deadlocked test run could hold a runner for the 360-minute default and block its concurrency group. Every job in every workflow now carries a cap of roughly twice its observed duration.
+
 ### Fixed (2026-11-29 — the web type-ahead says what happened)
 
 - The browser's type-ahead rendered the pre-search hint ("No results yet; search a place above.") for any zero-row answer and put a provider failure only in the status line, so a query that matched nothing read as if it had never been typed and a failed one looked unanswered. It renders the shared `plan.no_matches` and `plan.autocomplete_unavailable` sentences from `reference-tokens.json` in both cases, and the parity gate no longer allow-lists their absence.
