@@ -56,7 +56,12 @@ test('the view adopts a camera through setCamera and reads it back', async ({
       pitch: camera.pitchDegrees(),
     });
     const view = window.mapGpuCanvas();
-    const adopted = new window.mapTest.MapCamera(40.5, -120.25, 12.5, 45, 30);
+    const adopted = new window.mapTest.MapCamera(
+      { latitude: 40.5, longitude: -120.25 },
+      12.5,
+      45,
+      30,
+    );
     view.setCamera(adopted);
     // The pose is a validated immutable value: the readback is the adopted
     // values exactly, and the caller's instance stays usable.
@@ -73,6 +78,39 @@ test('the view adopts a camera through setCamera and reads it back', async ({
   expect(readback.readback.pitch).toBe(30);
 });
 
+test('MapCamera.fitBounds frames a box through the contract records', async ({
+  page,
+}) => {
+  const fitted = await page.evaluate(() => {
+    const camera = window.mapTest.MapCamera.fitBounds(
+      {
+        southWest: { latitude: 38.4, longitude: -121.6 },
+        northEast: { latitude: 38.6, longitude: -121.4 },
+      },
+      { widthPixels: 800, heightPixels: 600 },
+      { top: 48, right: 48, bottom: 48, left: 48 },
+      22,
+    );
+    return {
+      latitude: camera.center().latitude,
+      longitude: camera.center().longitude,
+      zoom: camera.zoomLevel(),
+      bearing: camera.bearingDegrees(),
+      pitch: camera.pitchDegrees(),
+    };
+  });
+  // The fitted center anchors on the inset region's center inside the box,
+  // and the fit is top-down and north-up.
+  expect(fitted.latitude).toBeGreaterThan(38.4);
+  expect(fitted.latitude).toBeLessThan(38.6);
+  expect(fitted.longitude).toBeGreaterThan(-121.6);
+  expect(fitted.longitude).toBeLessThan(-121.4);
+  expect(fitted.zoom).toBeGreaterThan(0);
+  expect(fitted.zoom).toBeLessThanOrEqual(22);
+  expect(fitted.bearing).toBe(0);
+  expect(fitted.pitch).toBe(0);
+});
+
 test('MapCamera.interpolate answers exact endpoints and an eased midpoint', async ({
   page,
 }) => {
@@ -85,8 +123,8 @@ test('MapCamera.interpolate answers exact endpoints and an eased midpoint', asyn
       pitch: camera.pitchDegrees(),
     });
     const MapCamera = window.mapTest.MapCamera;
-    const start = new MapCamera(38, -121, 10, 10, 20);
-    const target = new MapCamera(39, -120, 14, 30, 40);
+    const start = new MapCamera({ latitude: 38, longitude: -121 }, 10, 10, 20);
+    const target = new MapCamera({ latitude: 39, longitude: -120 }, 14, 30, 40);
     return {
       start: read_camera_pose(start),
       target: read_camera_pose(target),
@@ -172,7 +210,12 @@ test('cameraGeographicBounds answers a sane box for the stored pose', async ({
     field_of_view_degrees,
   ]) => {
     const view = window.mapGpuCanvas();
-    view.setCamera(new window.mapTest.MapCamera(38.5766, -121.4944, 14, 0, 0));
+    view.setCamera(new window.mapTest.MapCamera(
+      { latitude: 38.5766, longitude: -121.4944 },
+      14,
+      0,
+      0,
+    ));
     return view.cameraGeographicBounds(
       viewport.width,
       viewport.height,

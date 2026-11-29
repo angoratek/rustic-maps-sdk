@@ -733,6 +733,9 @@ declare global {
   const endLatitude: number;
   const endLongitude: number;
   const route: any;
+  // A planned route an earlier step declared; later snippets read its
+  // bounding box and geometry without redeclaring it.
+  const plannedRoute: any;
   const fix: { latitude: number; longitude: number };
   const smoothedCourseHeadingDegrees: number;
 }
@@ -1495,7 +1498,7 @@ function runSelfTest(report, environment, options) {
       if (environment.wasmDts) {
         surfaces.push({
           name: 'wasm',
-          control: `import { MapCamera } from './web/rustic_maps_bg.js';\nconst camera = new MapCamera(1, 2, 3, 4, 5);\n`,
+          control: `import { MapCamera } from './web/rustic_maps_bg.js';\nconst camera = new MapCamera({ latitude: 1, longitude: 2 }, 3, 4, 5);\n`,
           broken: `const broken: number = 'not a number';\n`,
           platform: 'wasm',
         });

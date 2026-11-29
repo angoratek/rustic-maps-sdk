@@ -124,27 +124,55 @@ export class BrowserMapView {
   snapshot(): any;
 }
 
+/** A geographic point in decimal degrees, the contract's `GeographicCoordinate`. */
+export interface GeographicCoordinate {
+  latitude: number;
+  longitude: number;
+}
+
+/** A rectangular area, the contract's `BoundingBox`. */
+export interface BoundingBox {
+  southWest: GeographicCoordinate;
+  northEast: GeographicCoordinate;
+}
+
+/** A viewport extent in pixels, the contract's `ViewportSize`. */
+export interface ViewportSize {
+  widthPixels: number;
+  heightPixels: number;
+}
+
+/** Pixels kept clear of map content on each viewport edge, the contract's `EdgeInsets`. */
+export interface EdgeInsets {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 /** The canvas camera pose algebra shared with the contract. */
 export class MapCamera {
+  /**
+   * Builds a camera at `center` with the given zoom, bearing and pitch.
+   * Takes the contract's `GeographicCoordinate` record, so the canvas camera
+   * and the generated contract camera share one constructor shape.
+   */
   constructor(
-    centerLatitude: number,
-    centerLongitude: number,
+    center: GeographicCoordinate,
     zoomLevel: number,
     bearingDegrees: number,
     pitchDegrees: number,
   );
 
-  static fittingBounds(
-    southWestLatitude: number,
-    southWestLongitude: number,
-    northEastLatitude: number,
-    northEastLongitude: number,
-    widthPixels: number,
-    heightPixels: number,
-    insetTopPixels: number,
-    insetRightPixels: number,
-    insetBottomPixels: number,
-    insetLeftPixels: number,
+  /**
+   * Builds the camera that frames `boundingBox` inside `viewport`'s
+   * `edgeInsets` region, top-down and north-up, clamped to
+   * `maximumZoomLevel`. Mirrors the contract's `MapCamera.fitBounds`.
+   */
+  static fitBounds(
+    boundingBox: BoundingBox,
+    viewport: ViewportSize,
+    edgeInsets: EdgeInsets,
     maximumZoomLevel: number,
   ): MapCamera;
   static interpolate(
@@ -153,7 +181,7 @@ export class MapCamera {
     fraction: number,
   ): MapCamera;
 
-  center(): any;
+  center(): GeographicCoordinate;
   zoomLevel(): number;
   bearingDegrees(): number;
   pitchDegrees(): number;

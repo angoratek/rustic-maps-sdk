@@ -155,9 +155,47 @@ fn camera_pose_object(native_camera: &NativeMapCamera) -> Result<Object, JsValue
     ])
 }
 
+/// Reads one required finite number field from a JavaScript record, naming
+/// the field in the failure detail.
+fn required_number_field(record: &JsValue, field_name: &str) -> Result<f64, String> {
+    let field_value = Reflect::get(record, &JsValue::from_str(field_name))
+        .map_err(|_| format!("the field {field_name} is missing"))?;
+    let field_number = field_value
+        .as_f64()
+        .ok_or_else(|| format!("the field {field_name} must be a number"))?;
+    if !field_number.is_finite() {
+        return Err(format!("the field {field_name} must be finite"));
+    }
+    Ok(field_number)
+}
+
+/// Reads one required nested record field from a JavaScript record.
+fn required_record_field(record: &JsValue, field_name: &str) -> Result<JsValue, String> {
+    let field_value = Reflect::get(record, &JsValue::from_str(field_name))
+        .map_err(|_| format!("the field {field_name} is missing"))?;
+    if !field_value.is_object() {
+        return Err(format!("the field {field_name} must be an object"));
+    }
+    Ok(field_value)
+}
+
+/// Reads the `{latitude, longitude}` fields of a JavaScript coordinate
+/// record.
+fn coordinate_components(record: &JsValue) -> Result<(f64, f64), String> {
+    Ok((
+        required_number_field(record, COORDINATE_FIELD_LATITUDE)?,
+        required_number_field(record, COORDINATE_FIELD_LONGITUDE)?,
+    ))
+}
+
 /// Anchored map camera (geographic center, zoom, bearing, pitch) mirroring
 /// the native [`rustic_maps_rendering::MapCamera`]. The ground point under the
 /// center always sits at the viewport center.
+///
+/// The constructor takes the contract's `GeographicCoordinate` record as its
+/// center, so the canvas class and the generated contract class share one
+/// constructor shape: `new MapCamera({latitude, longitude}, zoomLevel,
+/// bearingDegrees, pitchDegrees)`.
 #[wasm_bindgen]
 pub struct MapCamera {
     native_camera: NativeMapCamera,
@@ -165,16 +203,31 @@ pub struct MapCamera {
 
 #[wasm_bindgen]
 impl MapCamera {
-    /// Builds a camera, clamping zoom and pitch and wrapping the bearing
-    /// into `[0, 360)`, exactly like the native constructor.
+    /// Builds a camera from a `{latitude, longitude}` center, clamping zoom
+    /// and pitch and wrapping the bearing into `[0, 360)`, exactly like the
+    /// native constructor.
+    ///
+    /// # Parameters
+    /// - `center` — the contract `GeographicCoordinate` record placed at the
+    ///   viewport center.
+    /// - `zoom_level` — zoom level, clamped to the valid range.
+    /// - `bearing_degrees` — clockwise rotation from north, wrapped into
+    ///   `[0, 360)`.
+    /// - `pitch_degrees` — tilt from straight down, clamped to the valid
+    ///   range.
+    ///
+    /// # Errors
+    /// Throws `InvalidCoordinateInput` when the center is not a valid
+    /// coordinate record or when a numeric argument is not finite.
     #[wasm_bindgen(constructor)]
     pub fn new(
-        center_latitude: f64,
-        center_longitude: f64,
+        center: &JsValue,
         zoom_level: f64,
         bearing_degrees: f64,
         pitch_degrees: f64,
     ) -> Result<MapCamera, JsValue> {
+        let (center_latitude, center_longitude) = coordinate_components(center)
+            .map_err(|message| failure_with_code(ERROR_CODE_INVALID_COORDINATE_INPUT, &message))?;
         let center = validated_coordinate(center_latitude, center_longitude)
             .map_err(|message| failure_with_code(ERROR_CODE_INVALID_COORDINATE_INPUT, &message))?;
         Ok(Self {
@@ -183,38 +236,63 @@ impl MapCamera {
     }
 
     /// Builds the camera that frames a bounding box inside the viewport's
-    /// inset region, mirroring the contract's `fit_bounds` constructor:
+    /// inset region, mirroring the contract's `fit_bounds` factory:
     /// top-down and north-up, zoomed to the largest level that keeps the
     /// whole box inside the inset area (clamped to `maximum_zoom_level`), and
-    /// centered on the inset region's center. Fails with a message when the
-    /// corners, viewport, insets or maximum zoom are unusable.
-    // The argument count is the JavaScript API's shape (a bounding box plus a
-    // viewport plus insets); bundling it into an object would change the seam
-    // the page and its tests already call.
-    #[allow(clippy::too_many_arguments)]
-    #[wasm_bindgen(js_name = fittingBounds)]
-    pub fn fitting_bounds(
-        south_west_latitude: f64,
-        south_west_longitude: f64,
-        north_east_latitude: f64,
-        north_east_longitude: f64,
-        width_pixels: f64,
-        height_pixels: f64,
-        inset_top_pixels: f64,
-        inset_right_pixels: f64,
-        inset_bottom_pixels: f64,
-        inset_left_pixels: f64,
+    /// centered on the inset region's center.
+    ///
+    /// # Parameters
+    /// - `bounding_box` — the contract `BoundingBox` record to frame.
+    /// - `viewport` — the contract `ViewportSize` record, in pixels.
+    /// - `edge_insets` — the contract `EdgeInsets` record, in pixels.
+    /// - `maximum_zoom_level` — upper zoom bound for the fitted camera.
+    ///
+    /// # Returns
+    /// The fitted camera pose.
+    ///
+    /// # Errors
+    /// Throws `InvalidCoordinateInput` when the record fields are missing or
+    /// non-numeric, the box is not canonical, the viewport is not positive,
+    /// the insets are negative or unusable, the maximum zoom is not finite,
+    /// or the box spans no positive world area.
+    #[wasm_bindgen(js_name = fitBounds)]
+    pub fn fit_bounds(
+        bounding_box: &JsValue,
+        viewport: &JsValue,
+        edge_insets: &JsValue,
         maximum_zoom_level: f64,
     ) -> Result<MapCamera, JsValue> {
+        let failure =
+            |message: String| failure_with_code(ERROR_CODE_INVALID_COORDINATE_INPUT, &message);
+        let south_west =
+            required_record_field(bounding_box, BOUNDING_BOX_FIELD_SOUTH_WEST).map_err(failure)?;
+        let north_east =
+            required_record_field(bounding_box, BOUNDING_BOX_FIELD_NORTH_EAST).map_err(failure)?;
+        let (south_west_latitude, south_west_longitude) =
+            coordinate_components(&south_west).map_err(failure)?;
+        let (north_east_latitude, north_east_longitude) =
+            coordinate_components(&north_east).map_err(failure)?;
+        let width_pixels =
+            required_number_field(viewport, VIEWPORT_SIZE_FIELD_WIDTH_PIXELS).map_err(failure)?;
+        let height_pixels =
+            required_number_field(viewport, VIEWPORT_SIZE_FIELD_HEIGHT_PIXELS).map_err(failure)?;
+        let inset_top_pixels =
+            required_number_field(edge_insets, EDGE_INSETS_FIELD_TOP).map_err(failure)?;
+        let inset_right_pixels =
+            required_number_field(edge_insets, EDGE_INSETS_FIELD_RIGHT).map_err(failure)?;
+        let inset_bottom_pixels =
+            required_number_field(edge_insets, EDGE_INSETS_FIELD_BOTTOM).map_err(failure)?;
+        let inset_left_pixels =
+            required_number_field(edge_insets, EDGE_INSETS_FIELD_LEFT).map_err(failure)?;
+
         let bounding_box = validated_bounding_box(
             south_west_latitude,
             south_west_longitude,
             north_east_latitude,
             north_east_longitude,
         )
-        .map_err(|message| failure_with_code(ERROR_CODE_INVALID_COORDINATE_INPUT, &message))?;
-        let viewport = validated_viewport_pixels(width_pixels, height_pixels)
-            .map_err(|message| failure_with_code(ERROR_CODE_INVALID_COORDINATE_INPUT, &message))?;
+        .map_err(failure)?;
+        let viewport = validated_viewport_pixels(width_pixels, height_pixels).map_err(failure)?;
         let edge_insets = NativeEdgeInsetsPixels {
             left: inset_left_pixels,
             top: inset_top_pixels,
@@ -222,9 +300,7 @@ impl MapCamera {
             bottom: inset_bottom_pixels,
         };
         let fitted_camera = fit_bounds(&bounding_box, &viewport, edge_insets, maximum_zoom_level)
-            .map_err(|message| {
-            failure_with_code(ERROR_CODE_INVALID_COORDINATE_INPUT, &message)
-        })?;
+            .map_err(failure)?;
         Ok(Self {
             native_camera: fitted_camera,
         })

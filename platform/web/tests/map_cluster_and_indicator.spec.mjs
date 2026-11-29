@@ -184,8 +184,7 @@ test('the scale bar selects a §2.4 ladder distance and width', async ({ page })
   const ground_answer = await page.evaluate((field_of_view_degrees) => {
     const camera_state = window.mapCameraState();
     const camera = new window.mapTest.MapCamera(
-      camera_state.latitude,
-      camera_state.longitude,
+      { latitude: camera_state.latitude, longitude: camera_state.longitude },
       camera_state.zoom,
       camera_state.bearing,
       camera_state.pitch,

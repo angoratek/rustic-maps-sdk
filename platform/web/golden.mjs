@@ -125,8 +125,10 @@ const golden_pixels_by_bytes = new Map();
 // type; the render consumes it, so every frame builds its own).
 function build_vector_style_camera() {
   return new MapCamera(
-    GOLDEN_VECTOR_TILE_CENTER_LATITUDE_DEGREES,
-    GOLDEN_VECTOR_TILE_CENTER_LONGITUDE_DEGREES,
+    {
+      latitude: GOLDEN_VECTOR_TILE_CENTER_LATITUDE_DEGREES,
+      longitude: GOLDEN_VECTOR_TILE_CENTER_LONGITUDE_DEGREES,
+    },
     GOLDEN_SCENE_TILE_ZOOM_LEVEL,
     GOLDEN_BEARING_DEGREES,
     0,
@@ -137,8 +139,10 @@ function build_vector_style_camera() {
 // native regional golden's pose.
 function build_regional_camera() {
   return new MapCamera(
-    REGIONAL_CENTER_LATITUDE_DEGREES,
-    REGIONAL_CENTER_LONGITUDE_DEGREES,
+    {
+      latitude: REGIONAL_CENTER_LATITUDE_DEGREES,
+      longitude: REGIONAL_CENTER_LONGITUDE_DEGREES,
+    },
     REGIONAL_TILE_ZOOM_LEVEL,
     GOLDEN_BEARING_DEGREES,
     0,
@@ -147,8 +151,10 @@ function build_regional_camera() {
 
 function build_camera(pitch_degrees) {
   return new MapCamera(
-    GOLDEN_CENTER_LATITUDE_DEGREES,
-    GOLDEN_CENTER_LONGITUDE_DEGREES,
+    {
+      latitude: GOLDEN_CENTER_LATITUDE_DEGREES,
+      longitude: GOLDEN_CENTER_LONGITUDE_DEGREES,
+    },
     GOLDEN_SCENE_TILE_ZOOM_LEVEL,
     GOLDEN_BEARING_DEGREES,
     pitch_degrees,
@@ -608,8 +614,12 @@ const MOTION_INTERMEDIATE_ZOOMS = [14.2, 14.6, 14.3];
 
 function build_motion_start_camera() {
   return new MapCamera(
-    GOLDEN_VECTOR_TILE_CENTER_LATITUDE_DEGREES + MOTION_START_LATITUDE_OFFSET_DEGREES,
-    GOLDEN_VECTOR_TILE_CENTER_LONGITUDE_DEGREES + MOTION_START_LONGITUDE_OFFSET_DEGREES,
+    {
+      latitude:
+        GOLDEN_VECTOR_TILE_CENTER_LATITUDE_DEGREES + MOTION_START_LATITUDE_OFFSET_DEGREES,
+      longitude:
+        GOLDEN_VECTOR_TILE_CENTER_LONGITUDE_DEGREES + MOTION_START_LONGITUDE_OFFSET_DEGREES,
+    },
     MOTION_START_ZOOM_LEVEL,
     GOLDEN_BEARING_DEGREES,
     0,
@@ -620,10 +630,14 @@ function build_motion_intermediate_cameras() {
   return MOTION_INTERMEDIATE_ZOOMS.map((zoom_level, index) => {
     const progress = (index + 1) / (MOTION_INTERMEDIATE_ZOOMS.length + 1);
     return new MapCamera(
-      GOLDEN_VECTOR_TILE_CENTER_LATITUDE_DEGREES
-        + MOTION_START_LATITUDE_OFFSET_DEGREES * (1 - progress),
-      GOLDEN_VECTOR_TILE_CENTER_LONGITUDE_DEGREES
-        + MOTION_START_LONGITUDE_OFFSET_DEGREES * (1 - progress),
+      {
+        latitude:
+          GOLDEN_VECTOR_TILE_CENTER_LATITUDE_DEGREES
+          + MOTION_START_LATITUDE_OFFSET_DEGREES * (1 - progress),
+        longitude:
+          GOLDEN_VECTOR_TILE_CENTER_LONGITUDE_DEGREES
+          + MOTION_START_LONGITUDE_OFFSET_DEGREES * (1 - progress),
+      },
       zoom_level,
       GOLDEN_BEARING_DEGREES,
       0,

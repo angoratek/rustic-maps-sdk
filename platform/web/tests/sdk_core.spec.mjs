@@ -105,8 +105,7 @@ test('center projects to the viewport center', async ({ page }) => {
       field_of_view_degrees,
     }) => {
       const camera = new window.mapTest.MapCamera(
-        latitude,
-        longitude,
+        { latitude, longitude },
         zoom_level,
         bearing_degrees,
         pitch_degrees,
@@ -152,8 +151,7 @@ test('project and unproject round trip within tolerance', async ({ page }) => {
       field_of_view_degrees,
     }) => {
       const camera = new window.mapTest.MapCamera(
-        latitude,
-        longitude,
+        { latitude, longitude },
         zoom_level,
         bearing_degrees,
         pitch_degrees,
@@ -238,8 +236,7 @@ test('visible tile keys contain the center tile and wrap across the antimeridian
       field_of_view_degrees,
     }) => {
       const camera = new window.mapTest.MapCamera(
-        latitude,
-        longitude,
+        { latitude, longitude },
         zoom_level,
         bearing_degrees,
         0.0,

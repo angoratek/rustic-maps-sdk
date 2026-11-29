@@ -102,8 +102,10 @@ export function defineMapSurface(runtime) {
   function update_camera(changes) {
     const pose = runtime.services.camera_pose();
     runtime.services.adopt_camera(new window.mapTest.MapCamera(
-      changes.latitude ?? pose.latitude,
-      changes.longitude ?? pose.longitude,
+      {
+        latitude: changes.latitude ?? pose.latitude,
+        longitude: changes.longitude ?? pose.longitude,
+      },
       changes.zoom ?? pose.zoom,
       changes.bearing ?? pose.bearing,
       changes.pitch ?? pose.pitch,
@@ -116,8 +118,7 @@ export function defineMapSurface(runtime) {
   function build_camera() {
     const pose = runtime.services.camera_pose();
     return new window.mapTest.MapCamera(
-      pose.latitude,
-      pose.longitude,
+      { latitude: pose.latitude, longitude: pose.longitude },
       pose.zoom,
       pose.bearing,
       pose.pitch,
@@ -580,8 +581,7 @@ export function defineMapSurface(runtime) {
   function apply_camera_pose(pose) {
     if (!pose) return false;
     runtime.services.adopt_camera(new window.mapTest.MapCamera(
-      pose.latitude,
-      pose.longitude,
+      { latitude: pose.latitude, longitude: pose.longitude },
       pose.zoomLevel,
       pose.bearingDegrees,
       pose.pitchDegrees,
@@ -1214,8 +1214,10 @@ export function installMapSurfacePhase5(runtime) {
   // manipulates, and it is replaced (never mutated) when a new pose is
   // adopted because the binding is an immutable value type.
   runtime.state.camera_state = new window.mapTest.MapCamera(
-    runtime.shared.INITIAL_CAMERA_LATITUDE_DEGREES,
-    runtime.shared.INITIAL_CAMERA_LONGITUDE_DEGREES,
+    {
+      latitude: runtime.shared.INITIAL_CAMERA_LATITUDE_DEGREES,
+      longitude: runtime.shared.INITIAL_CAMERA_LONGITUDE_DEGREES,
+    },
     runtime.shared.INITIAL_ZOOM_LEVEL,
     0,
     0,

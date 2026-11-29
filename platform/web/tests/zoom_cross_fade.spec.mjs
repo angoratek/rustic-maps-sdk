@@ -54,8 +54,7 @@ async function require_test_canvas(page) {
       const adapter = await canvas.initialize();
       const build_camera = (camera_pose) =>
         new window.mapTest.MapCamera(
-          camera_pose.latitude,
-          camera_pose.longitude,
+          { latitude: camera_pose.latitude, longitude: camera_pose.longitude },
           camera_pose.zoom,
           camera_pose.bearing,
           camera_pose.pitch,

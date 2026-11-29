@@ -17,6 +17,24 @@
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 #[rustfmt::skip]
 mod field_names {
+    /// JavaScript field name of the contract's `BoundingBox.north_east`.
+    pub(crate) const BOUNDING_BOX_FIELD_NORTH_EAST: &str = "northEast";
+
+    /// JavaScript field name of the contract's `BoundingBox.south_west`.
+    pub(crate) const BOUNDING_BOX_FIELD_SOUTH_WEST: &str = "southWest";
+
+    /// JavaScript field name of the contract's `EdgeInsets.bottom`.
+    pub(crate) const EDGE_INSETS_FIELD_BOTTOM: &str = "bottom";
+
+    /// JavaScript field name of the contract's `EdgeInsets.left`.
+    pub(crate) const EDGE_INSETS_FIELD_LEFT: &str = "left";
+
+    /// JavaScript field name of the contract's `EdgeInsets.right`.
+    pub(crate) const EDGE_INSETS_FIELD_RIGHT: &str = "right";
+
+    /// JavaScript field name of the contract's `EdgeInsets.top`.
+    pub(crate) const EDGE_INSETS_FIELD_TOP: &str = "top";
+
     /// JavaScript field name of the contract's `TileKey.tile_x`.
     pub(crate) const TILE_FIELD_TILE_X: &str = "tileX";
 
@@ -193,6 +211,12 @@ mod field_names {
 
     /// JavaScript field name of the contract's `VectorTileSourceStatus.unsupported_property_names`.
     pub(crate) const VECTOR_STATUS_FIELD_UNSUPPORTED_PROPERTY_NAMES: &str = "unsupportedPropertyNames";
+
+    /// JavaScript field name of the contract's `ViewportSize.height_pixels`.
+    pub(crate) const VIEWPORT_SIZE_FIELD_HEIGHT_PIXELS: &str = "heightPixels";
+
+    /// JavaScript field name of the contract's `ViewportSize.width_pixels`.
+    pub(crate) const VIEWPORT_SIZE_FIELD_WIDTH_PIXELS: &str = "widthPixels";
 }
 
 pub(crate) use field_names::*;

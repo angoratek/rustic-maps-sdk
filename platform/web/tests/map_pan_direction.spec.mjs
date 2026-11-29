@@ -154,8 +154,7 @@ async function ground_under_page_point(page, screen_point_pixels) {
       const overlay_canvas = document.getElementById('map-overlay');
       const camera_state = window.mapCameraState();
       const camera = new window.mapTest.MapCamera(
-        camera_state.latitude,
-        camera_state.longitude,
+        { latitude: camera_state.latitude, longitude: camera_state.longitude },
         camera_state.zoom,
         camera_state.bearing,
         camera_state.pitch,
@@ -186,8 +185,7 @@ async function assert_ground_point_lands_under(page, ground, screen_point) {
       const overlay_canvas = document.getElementById('map-overlay');
       const camera_state = window.mapCameraState();
       const camera = new window.mapTest.MapCamera(
-        camera_state.latitude,
-        camera_state.longitude,
+        { latitude: camera_state.latitude, longitude: camera_state.longitude },
         camera_state.zoom,
         camera_state.bearing,
         camera_state.pitch,

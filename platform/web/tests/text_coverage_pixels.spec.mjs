@@ -85,7 +85,7 @@ async function probe_frame_pixels(page, device_pixel_ratio) {
         // `renderFrame` consumes the camera by value, so every frame builds
         // its own (freeing a moved binding would be a double free).
         const camera = new window.mapTest.MapCamera(
-          latitude, longitude, zoom, 0, 0);
+          { latitude, longitude }, zoom, 0, 0);
         const frame_statistics = await map_view.renderFrame(camera, 60);
         label_glyph_triangles = frame_statistics.labelGlyphTriangles ?? 0;
         label_texts = frame_statistics.labelTexts ?? [];

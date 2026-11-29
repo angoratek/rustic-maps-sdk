@@ -106,8 +106,12 @@ export async function runWalkthroughScenario({
   const originPlace = find_demo_place(referenceScenes, originSearchQuery);
   const destinationPlace = find_demo_place(referenceScenes, destinationSearchQuery);
   const mapCamera = new mapTest.MapCamera(
-    (originPlace.latitude_degrees + destinationPlace.latitude_degrees) / 2,
-    (originPlace.longitude_degrees + destinationPlace.longitude_degrees) / 2,
+    {
+      latitude:
+        (originPlace.latitude_degrees + destinationPlace.latitude_degrees) / 2,
+      longitude:
+        (originPlace.longitude_degrees + destinationPlace.longitude_degrees) / 2,
+    },
     WALKTHROUGH_ZOOM_LEVEL,
     0,
     0,
