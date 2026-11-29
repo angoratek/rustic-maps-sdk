@@ -440,6 +440,23 @@ impl LoadedRoutingGraph {
             })
             .min_by(|left, right| left.1.total_cmp(&right.1))
     }
+
+    /// The node coordinates, for the benchmark suite to build a snap query.
+    /// Not part of the supported API; compiled only with the `bench` feature.
+    #[cfg(feature = "bench")]
+    pub fn benchmark_node_coordinates(&self) -> &[GeographicCoordinate] {
+        &self.node_coordinates
+    }
+
+    /// Snaps through the same path a route request takes, for the benchmark
+    /// suite. Not part of the supported API; compiled only with `bench`.
+    #[cfg(feature = "bench")]
+    pub fn benchmark_snap_node_index(
+        &self,
+        request_coordinate: &GeographicCoordinate,
+    ) -> Result<u32, SDKError> {
+        self.snap_node_index(request_coordinate)
+    }
 }
 
 /// The error a coordinate outside [`NODE_SNAP_TOLERANCE_METERS`] returns.
