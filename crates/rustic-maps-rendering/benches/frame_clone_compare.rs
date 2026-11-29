@@ -4,8 +4,8 @@
 //!
 //! 1. `frame_clone` — cloning the whole [`VectorBaseFrame`], the cost a
 //!    surface paid per frame before the frame was shared.
-//! 2. `overlay_deep_compare` — comparing two frames' `Vec<MapOverlay>` lists,
-//!    the cost a surface paid to decide whether it had to recompose.
+//! 2. `overlay_deep_compare` — comparing two frames' shared overlay runs, the
+//!    cost a surface paid to decide whether it had to recompose.
 //! 3. `content_revision_compare` — comparing the two frames' content revision
 //!    and sharing one `Arc`, the decision the scheduler's shared frame makes.
 //!
@@ -18,7 +18,8 @@
 use criterion::{Criterion, criterion_group, criterion_main};
 use geospatial_types::GeographicCoordinate;
 use rustic_maps_rendering::{
-    FilledPolygonOverlay, MapOverlay, VectorBaseFrame, VectorBaseFrameDiagnostics,
+    FilledPolygonOverlay, MapOverlay, SharedStyledLayers, VectorBaseFrame,
+    VectorBaseFrameDiagnostics,
 };
 use std::hint::black_box;
 use std::sync::Arc;
@@ -58,10 +59,16 @@ fn benchmark_overlay(overlay_index: usize) -> MapOverlay {
 
 /// Builds two equal settled frames, the shape a shared-frame comparison sees.
 fn settled_frames() -> (VectorBaseFrame, VectorBaseFrame) {
-    let overlays = (0..SETTLED_ZOOM_SEVEN_OVERLAY_COUNT)
+    let all_overlays = (0..SETTLED_ZOOM_SEVEN_OVERLAY_COUNT)
         .map(benchmark_overlay)
         .collect::<Vec<_>>();
-    let overlays = Arc::new(overlays);
+    let run_size = all_overlays.len().div_ceil(FRAME_LAYER_COUNT);
+    let overlays = SharedStyledLayers::from_runs(
+        all_overlays
+            .chunks(run_size)
+            .map(|run| Arc::new(run.to_vec()))
+            .collect(),
+    );
     let mut first_frame = VectorBaseFrame {
         overlays,
         label_candidates: Vec::new(),
@@ -111,7 +118,7 @@ fn frame_clone_compare(criterion: &mut Criterion) {
     // The owned-list cost the shared field replaced: this is what a surface's
     // per-frame frame clone paid before the overlay list moved behind `Arc`.
     group.bench_function("overlay_list_clone", |bencher| {
-        bencher.iter(|| black_box((*black_box(&frame).overlays).clone()));
+        bencher.iter(|| black_box(black_box(&frame).overlays.materialize_flat_overlays()));
     });
     group.bench_function("overlay_deep_compare", |bencher| {
         bencher.iter(|| black_box(black_box(&frame).overlays == black_box(&other_frame).overlays));
@@ -134,7 +141,7 @@ fn frame_clone_compare(criterion: &mut Criterion) {
     );
     let overlay_list_clone_milliseconds = mean_milliseconds(
         || {
-            black_box((*frame.overlays).clone());
+            black_box(frame.overlays.materialize_flat_overlays());
         },
         iteration_count,
     );

@@ -157,6 +157,7 @@ async fn render_styled_base_scene(
         renderer.set_clear_color_rgba(background);
     }
     let mut pool = TileTexturePool::new(0);
+    let base_overlays = vector_base_frame.overlays.materialize_flat_overlays();
     Some(
         renderer
             .render_captured_frame_layers_and_labels(
@@ -164,7 +165,7 @@ async fn render_styled_base_scene(
                 &viewport,
                 &[],
                 &mut pool,
-                &vector_base_frame.overlays,
+                &base_overlays,
                 None,
                 label_layer.as_ref(),
             )

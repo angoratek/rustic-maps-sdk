@@ -81,6 +81,7 @@ use rustic_maps_style::{
     CirclePitchAlignment, CirclePitchScale, LineCap, LineJoin, TranslateAnchor,
 };
 use std::f64::consts::{PI, TAU};
+use std::sync::Arc;
 
 /// Default route-line color: opaque blue in the leading map SDK's route hue.
 pub const DEFAULT_ROUTE_LINE_RGBA: [f32; 4] = [0.13, 0.47, 0.87, 1.0];
@@ -499,6 +500,89 @@ pub enum MapOverlay {
     PointPins(PointPinsOverlay),
     /// Congestion-colored traffic-flow lines ([`TrafficFlowOverlay`]).
     TrafficFlow(TrafficFlowOverlay),
+}
+
+/// A frame's styled overlay geometry, in global paint order and shared between
+/// frames.
+///
+/// Each run is one contiguous list of overlays that paints at one point in the
+/// frame's order. Runs are ordered so that every tile's first style layer
+/// paints before any tile's second layer, and within one layer the tiles keep
+/// the order the caller listed, with coarse ancestor stand-ins before the
+/// tiles they cover. Flattening the runs reproduces exactly the single overlay
+/// list a style requires.
+///
+/// The runs are [`Arc`]s into the scheduler's per-tile styled cache, so
+/// assembling a frame over a changed tile set — a pan onto new ground —
+/// clones run pointers and never the overlay geometry. A frame clone is
+/// therefore a reference-count increment; share frames behind an `Arc` and
+/// compare [`crate::VectorBaseFrame::content_revision`] to decide whether the
+/// content changed.
+///
+/// Use [`Self::as_layer_slices`] to feed the layered tessellator,
+/// [`Self::iter`] to walk the overlays in paint order, or
+/// [`Self::materialize_flat_overlays`] when a consumer truly needs one
+/// contiguous owned list.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SharedStyledLayers {
+    /// The per-tile, per-layer overlay runs in global paint order, shared
+    /// behind an [`Arc`] so cloning the frame copies one reference count, not
+    /// the overlay geometry.
+    runs: Arc<Vec<Arc<Vec<MapOverlay>>>>,
+}
+
+impl SharedStyledLayers {
+    /// Builds the shared layer list from overlay runs already in global paint
+    /// order. A run may be empty; it contributes nothing to the paint.
+    ///
+    /// # Parameters
+    /// - `runs` — the contiguous overlay lists in the order they paint.
+    ///
+    /// # Returns
+    /// The shared list. Cloning it costs one reference count and copies no
+    /// overlay.
+    pub fn from_runs(runs: Vec<Arc<Vec<MapOverlay>>>) -> Self {
+        Self {
+            runs: Arc::new(runs),
+        }
+    }
+
+    /// The per-run shared overlay lists, in global paint order. Two frames
+    /// that reuse a tile's geometry answer the same [`Arc`] pointers for the
+    /// runs they share, which is what makes the sharing observable.
+    pub fn runs(&self) -> &[Arc<Vec<MapOverlay>>] {
+        &self.runs
+    }
+
+    /// The runs as borrowed slices, in global paint order: the argument the
+    /// layered tessellator ([`overlay_triangle_vertices_for_layers`]) and the
+    /// surface draw path take. Building it allocates one pointer per run and
+    /// copies no overlay.
+    pub fn as_layer_slices(&self) -> Vec<&[MapOverlay]> {
+        self.runs.iter().map(|run| run.as_slice()).collect()
+    }
+
+    /// Every overlay in global paint order, run after run.
+    pub fn iter(&self) -> impl Iterator<Item = &MapOverlay> {
+        self.runs.iter().flat_map(|run| run.iter())
+    }
+
+    /// The total number of overlays across every run.
+    pub fn len(&self) -> usize {
+        self.runs.iter().map(|run| run.len()).sum()
+    }
+
+    /// Whether the frame paints no styled overlay.
+    pub fn is_empty(&self) -> bool {
+        self.runs.iter().all(|run| run.is_empty())
+    }
+
+    /// Clones every overlay into one contiguous list in global paint order,
+    /// for a consumer that needs a `&[MapOverlay]`. This deep-copies the
+    /// geometry; a frame-assembly path must not call it.
+    pub fn materialize_flat_overlays(&self) -> Vec<MapOverlay> {
+        self.iter().cloned().collect()
+    }
 }
 
 impl MapOverlay {
