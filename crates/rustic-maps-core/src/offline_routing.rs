@@ -94,6 +94,19 @@ use std::path::Path;
 /// node and still be snapped to it for routing.
 const NODE_SNAP_TOLERANCE_METERS: f64 = 50.0;
 
+/// The shortest length of one degree of latitude, in metres. Used as the
+/// lower bound so a grid cell never spans less than the snap tolerance.
+const METERS_PER_DEGREE_LATITUDE_MINIMUM: f64 = 110_574.0;
+
+/// The length of one degree of longitude at the equator, in metres. Every
+/// other latitude is shorter by the cosine of that latitude.
+const METERS_PER_DEGREE_LONGITUDE_EQUATOR: f64 = 111_320.0;
+
+/// Latitude beyond which the snapping grid stops helping: the longitude
+/// cell would have to span several hundredths of a degree to cover the
+/// tolerance, and snapping falls back to the linear scan.
+const MAXIMUM_GRID_LATITUDE_DEGREES: f64 = 85.0;
+
 /// Fastest speed any edge of the packed speed column can carry; the
 /// admissibility bound for A*'s duration heuristic (the `Fastest` strategy).
 /// Written with primitive casts so it stays a plain constant.
@@ -192,10 +205,112 @@ struct TurnRule {
 /// Hidden from generated documentation: it is public so performance
 /// measurement code in separate compilation units can build and search it.
 /// It is not part of the supported API.
+/// A uniform latitude/longitude grid over the graph's nodes.
+///
+/// A request coordinate snaps to a node within [`NODE_SNAP_TOLERANCE_METERS`],
+/// so every candidate lies in the query's cell or one of its eight
+/// neighbours as long as a cell spans at least the tolerance on each axis.
+/// The cell sizes are chosen for that: the latitude cell is the tolerance
+/// divided by the shortest degree of latitude, and the longitude cell the
+/// tolerance divided by a degree of longitude at the graph's widest
+/// latitude. Graphs that reach past [`MAXIMUM_GRID_LATITUDE_DEGREES`] do not
+/// get a grid, and snapping falls back to the linear scan.
+#[derive(Debug)]
+struct NodeSpatialGrid {
+    cell_latitude_degrees: f64,
+    cell_longitude_degrees: f64,
+    nodes_by_cell: HashMap<(i64, i64), Vec<u32>>,
+}
+
+impl NodeSpatialGrid {
+    /// Builds the grid over `node_coordinates`, or `None` when the graph
+    /// reaches a latitude where one cell cannot cover the tolerance.
+    fn build(node_coordinates: &[GeographicCoordinate]) -> Option<Self> {
+        let widest_latitude_degrees = node_coordinates
+            .iter()
+            .map(|node_coordinate| node_coordinate.latitude.abs())
+            .fold(0.0_f64, f64::max);
+        if widest_latitude_degrees > MAXIMUM_GRID_LATITUDE_DEGREES {
+            return None;
+        }
+        let cell_latitude_degrees = NODE_SNAP_TOLERANCE_METERS / METERS_PER_DEGREE_LATITUDE_MINIMUM;
+        let cell_longitude_degrees = NODE_SNAP_TOLERANCE_METERS
+            / (METERS_PER_DEGREE_LONGITUDE_EQUATOR * widest_latitude_degrees.to_radians().cos());
+        let mut nodes_by_cell: HashMap<(i64, i64), Vec<u32>> = HashMap::new();
+        for (node_index, node_coordinate) in node_coordinates.iter().enumerate() {
+            nodes_by_cell
+                .entry(Self::cell_of(
+                    node_coordinate,
+                    cell_latitude_degrees,
+                    cell_longitude_degrees,
+                ))
+                .or_default()
+                .push(node_index as u32);
+        }
+        Some(Self {
+            cell_latitude_degrees,
+            cell_longitude_degrees,
+            nodes_by_cell,
+        })
+    }
+
+    /// The grid cell a coordinate falls in.
+    fn cell_of(
+        coordinate: &GeographicCoordinate,
+        cell_latitude_degrees: f64,
+        cell_longitude_degrees: f64,
+    ) -> (i64, i64) {
+        (
+            (coordinate.latitude / cell_latitude_degrees).floor() as i64,
+            (coordinate.longitude / cell_longitude_degrees).floor() as i64,
+        )
+    }
+
+    /// The nearest node to `target` among the candidate cells, or `None`
+    /// when no cell in the neighbourhood holds a node.
+    fn nearest(
+        &self,
+        target: &GeographicCoordinate,
+        node_coordinates: &[GeographicCoordinate],
+    ) -> Option<(u32, f64)> {
+        let (target_latitude_cell, target_longitude_cell) = Self::cell_of(
+            target,
+            self.cell_latitude_degrees,
+            self.cell_longitude_degrees,
+        );
+        let mut nearest: Option<(u32, f64)> = None;
+        for latitude_offset in -1..=1 {
+            for longitude_offset in -1..=1 {
+                let cell = (
+                    target_latitude_cell + latitude_offset,
+                    target_longitude_cell + longitude_offset,
+                );
+                let Some(nodes) = self.nodes_by_cell.get(&cell) else {
+                    continue;
+                };
+                for node_index in nodes {
+                    let distance_meters =
+                        node_coordinates[*node_index as usize].haversine_distance_meters(target);
+                    if nearest.is_none_or(|(_, nearest_distance_meters)| {
+                        distance_meters < nearest_distance_meters
+                    }) {
+                        nearest = Some((*node_index, distance_meters));
+                    }
+                }
+            }
+        }
+        nearest
+    }
+}
+
 #[doc(hidden)]
 #[derive(Debug)]
 pub struct LoadedRoutingGraph {
     node_coordinates: Vec<GeographicCoordinate>,
+    /// The latitude/longitude grid that turns endpoint snapping into a
+    /// neighbourhood lookup; `None` only when the graph reaches a latitude
+    /// where the grid stops helping, and snapping then scans linearly.
+    node_grid: Option<NodeSpatialGrid>,
     outgoing_half_edges: Vec<Vec<HalfEdge>>,
     /// Keyed by `(from edge record index, via node index)`. Multiple rules
     /// for one key combine: a `no` rule blocks its recorded edge pair, and
@@ -220,7 +335,9 @@ impl LoadedRoutingGraph {
     #[doc(hidden)]
     #[must_use]
     pub fn new(network_graph: OfflineRoutingNetworkGraph) -> Self {
-        let node_coordinates = network_graph
+        // The annotation keeps inference from following the grid builder's
+        // slice parameter instead of the field's vector type.
+        let node_coordinates: Vec<GeographicCoordinate> = network_graph
             .nodes()
             .iter()
             .map(|node_record| {
@@ -281,6 +398,7 @@ impl LoadedRoutingGraph {
         }
 
         Self {
+            node_grid: NodeSpatialGrid::build(&node_coordinates),
             node_coordinates,
             outgoing_half_edges,
             turn_rules,
@@ -290,26 +408,46 @@ impl LoadedRoutingGraph {
     /// Nearest node to the request coordinate within
     /// [`NODE_SNAP_TOLERANCE_METERS`].
     fn snap_node_index(&self, request_coordinate: &GeographicCoordinate) -> Result<u32, SDKError> {
-        let (best_node_index, best_distance_meters) = self
-            .node_coordinates
+        let nearest_node = match &self.node_grid {
+            Some(node_grid) => node_grid.nearest(request_coordinate, &self.node_coordinates),
+            None => self.nearest_node_by_scan(request_coordinate),
+        };
+        let Some((best_node_index, best_distance_meters)) = nearest_node else {
+            // The neighbourhood is empty, so no node lies within the
+            // tolerance: a node that did would be in the neighbourhood.
+            return Err(no_node_within_snap_tolerance_error());
+        };
+        if best_distance_meters > NODE_SNAP_TOLERANCE_METERS {
+            return Err(no_node_within_snap_tolerance_error());
+        }
+        Ok(best_node_index)
+    }
+
+    /// The nearest node by exhaustive scan; used only by a graph with no
+    /// snapping grid.
+    fn nearest_node_by_scan(
+        &self,
+        request_coordinate: &GeographicCoordinate,
+    ) -> Option<(u32, f64)> {
+        self.node_coordinates
             .iter()
             .enumerate()
             .map(|(node_index, node_coordinate)| {
                 (
-                    node_index,
+                    node_index as u32,
                     node_coordinate.haversine_distance_meters(request_coordinate),
                 )
             })
             .min_by(|left, right| left.1.total_cmp(&right.1))
-            .expect("the archive always carries at least one node to snap to");
-        if best_distance_meters > NODE_SNAP_TOLERANCE_METERS {
-            return Err(SDKError::InvalidCoordinateInput(format!(
-                "no offline routing graph node within \
-                 {NODE_SNAP_TOLERANCE_METERS} m of the request coordinate"
-            )));
-        }
-        Ok(best_node_index as u32)
     }
+}
+
+/// The error a coordinate outside [`NODE_SNAP_TOLERANCE_METERS`] returns.
+fn no_node_within_snap_tolerance_error() -> SDKError {
+    SDKError::InvalidCoordinateInput(format!(
+        "no offline routing graph node within \
+         {NODE_SNAP_TOLERANCE_METERS} m of the request coordinate"
+    ))
 }
 
 /// An offline routing provider over a compiled routing graph archive.
@@ -1983,6 +2121,83 @@ mod tests {
         assert_eq!(
             route_from_memory_bytes.distance_meters,
             2.0 * f64::from(GRID_SEGMENT_METERS)
+        );
+    }
+
+    /// A square lattice of nodes at roughly 40 m spacing, comfortably inside
+    /// the grid's latitude range.
+    fn lattice_coordinates() -> Vec<GeographicCoordinate> {
+        let mut node_coordinates = Vec::new();
+        for latitude_step in 0..40 {
+            for longitude_step in 0..40 {
+                node_coordinates.push(
+                    GeographicCoordinate::from_degrees(
+                        38.5 + f64::from(latitude_step) * 0.0004,
+                        -121.5 + f64::from(longitude_step) * 0.0004,
+                    )
+                    .expect("the lattice lies within the coordinate range"),
+                );
+            }
+        }
+        node_coordinates
+    }
+
+    /// The nearest node by the exhaustive scan the grid replaces.
+    fn nearest_by_scan(
+        node_coordinates: &[GeographicCoordinate],
+        target: &GeographicCoordinate,
+    ) -> (u32, f64) {
+        node_coordinates
+            .iter()
+            .enumerate()
+            .map(|(node_index, node_coordinate)| {
+                (
+                    node_index as u32,
+                    node_coordinate.haversine_distance_meters(target),
+                )
+            })
+            .min_by(|left, right| left.1.total_cmp(&right.1))
+            .expect("the lattice is not empty")
+    }
+
+    #[test]
+    fn the_snapping_grid_finds_the_node_the_scan_finds() {
+        let node_coordinates = lattice_coordinates();
+        let node_grid = NodeSpatialGrid::build(&node_coordinates)
+            .expect("the lattice is inside the grid's latitude range");
+        for target_degrees in [
+            (38.5078, -121.4922),
+            (38.5001, -121.4999),
+            (38.5201, -121.4798),
+            (38.4877, -121.5119),
+        ] {
+            let target = GeographicCoordinate::from_degrees(target_degrees.0, target_degrees.1)
+                .expect("the targets lie within the coordinate range");
+            let (scan_index, scan_distance_meters) = nearest_by_scan(&node_coordinates, &target);
+            let grid_nearest = node_grid.nearest(&target, &node_coordinates);
+            if scan_distance_meters <= NODE_SNAP_TOLERANCE_METERS {
+                assert_eq!(
+                    grid_nearest.map(|(node_index, _)| node_index),
+                    Some(scan_index),
+                    "the grid must find the same node as the scan at {target:?}"
+                );
+            } else {
+                assert!(
+                    grid_nearest.is_none_or(|(_, grid_distance_meters)| grid_distance_meters
+                        > NODE_SNAP_TOLERANCE_METERS),
+                    "a target outside the tolerance must not snap at {target:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_snapping_grid_is_absent_beyond_its_latitude_limit() {
+        let polar_coordinates =
+            vec![GeographicCoordinate::from_degrees(86.0, 20.0).expect("a valid polar coordinate")];
+        assert!(
+            NodeSpatialGrid::build(&polar_coordinates).is_none(),
+            "a graph past the grid's latitude limit falls back to the scan"
         );
     }
 }
