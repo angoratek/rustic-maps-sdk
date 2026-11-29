@@ -36,6 +36,32 @@ gate 'cargo test' cargo test --workspace --all-features
 gate 'cargo test (bench feature)' cargo test -p rustic-maps-core --features bench
 gate 'cargo test (rustdoc)' cargo test --workspace --doc
 
+# The browser closure compiles only under the wasm32 target, so a native
+# clippy pass never sees it. The CI workflow lints this exact crate set;
+# running it here keeps a wasm-only breakage from reaching the remote.
+if ! rustup target list --installed 2>/dev/null | grep -qx wasm32-unknown-unknown; then
+    printf '\nmaps-sdk gate: the wasm32-unknown-unknown target is not installed; run: rustup target add wasm32-unknown-unknown\n'
+    exit 1
+fi
+gate 'wasm closure clippy' cargo clippy --target wasm32-unknown-unknown --lib \
+    -p geospatial-types \
+    -p geospatial-traits \
+    -p rustic-maps-offline-graph-archive \
+    -p rustic-maps-core \
+    -p rustic-maps-rendering \
+    -p rustic-maps-navigation \
+    -p rustic-maps-positioning \
+    -p rustic-maps-web-bindings \
+    -p rustic-maps-vector-tiles \
+    -p rustic-maps-style \
+    -p rustic-maps-glyphs \
+    -p everymap-providers-photon \
+    -p everymap-core \
+    -p everymap-providers-mapquest \
+    -p everymap-providers-url-template-vector \
+    -p everymap-providers-url-template-raster \
+    -- -D warnings
+
 printf '\nmaps-sdk gate: every gate step is green.\n'
 
 if [ -n "$(git status --porcelain)" ]; then
