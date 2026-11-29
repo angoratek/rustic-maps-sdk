@@ -76,3 +76,11 @@ rustic-maps-cache = { path = "../rustic-maps-cache" }
 [[bench]]
 name = "frame_clone_compare"
 harness = false
+
+# The per-frame overlay assembly cost: filled-polygon tessellation and route
+# polyline thickening over the recorded z7 overlay count. Run with
+# `cargo bench -p rustic-maps-rendering --bench overlay_assembly`; it is not
+# part of `cargo test`.
+[[bench]]
+name = "overlay_assembly"
+harness = false

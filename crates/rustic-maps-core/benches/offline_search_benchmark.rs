@@ -23,6 +23,7 @@
 //! never part of the wasm gate, which is lib-only).
 
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
+use geospatial_types::GeographicCoordinate;
 use rustic_maps_core::offline_routing::{
     LoadedRoutingGraph, TraversalCost, a_star_search, dijkstra_reference_search,
 };
@@ -160,9 +161,35 @@ fn benchmark_archive_compile_and_load_group(criterion: &mut Criterion) {
     group.finish();
 }
 
+/// Group 3: endpoint snapping at each grid scale, through the same path a
+/// route request takes. The snapping grid turns this from a scan over every
+/// node into a neighbourhood lookup; the sweep shows how the two scale.
+fn benchmark_endpoint_snapping_group(criterion: &mut Criterion) {
+    let mut group = criterion.benchmark_group("offline_endpoint_snapping");
+    for &side_length in &BENCHMARK_GRID_SIDE_LENGTHS {
+        let loaded_graph =
+            benchmark_grid_loaded_graph(side_length).expect("the grid benchmark graph loads");
+        let node_coordinates = loaded_graph.benchmark_node_coordinates();
+        let anchor = node_coordinates[node_coordinates.len() / 2];
+        let query =
+            GeographicCoordinate::from_degrees(anchor.latitude + 0.0002, anchor.longitude + 0.0002)
+                .expect("the offset query lies within the coordinate range");
+        group.bench_with_input(
+            BenchmarkId::from_parameter(format!("{side_length}x{side_length}")),
+            &(),
+            |bencher, _| {
+                bencher
+                    .iter(|| black_box(&loaded_graph).benchmark_snap_node_index(black_box(&query)));
+            },
+        );
+    }
+    group.finish();
+}
+
 criterion_group!(
     name = offline_benchmarks;
     config = Criterion::default();
-    targets = benchmark_search_group, benchmark_archive_compile_and_load_group
+    targets = benchmark_search_group, benchmark_archive_compile_and_load_group,
+        benchmark_endpoint_snapping_group
 );
 criterion_main!(offline_benchmarks);
