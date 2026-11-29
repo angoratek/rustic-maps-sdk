@@ -35,8 +35,19 @@
 //     Each fence is written to a temporary file and parsed with
 //     `rustfmt --edition 2021 --emit stdout`, so formatting differences never
 //     fail; a non-zero exit reports rustfmt's message. A fragment that is not
-//     a complete program is wrapped in `fn main` first. This is a parse check
-//     only: compilation against the crates is a later step.
+//     a complete program is wrapped in `fn main` first.
+//     Every fence is also type-checked against the workspace crates. The
+//     harness writes one generated crate under `target/docs-snippets/`, with a
+//     module per fence and path dependencies on the crates the fences name,
+//     copies the workspace lock file beside it, and runs
+//     `cargo check --offline` once for the whole set. The crate is generated,
+//     never committed, and uses only dependencies already in `Cargo.lock`.
+//     Each fence becomes the body of a `Result`-returning function so the `?`
+//     operator type-checks, inside a module that allows the dead code and
+//     unused names an excerpt legitimately carries. A fragment that reads
+//     values an earlier tutorial step created (`route`, `pace`) gets the same
+//     ambient context the Swift checker supplies. Errors are attributed to the
+//     module rustc names, so each failure points at its chapter and line.
 //
 // HOW FRAGMENTS BECOME COMPILABLE UNITS
 //   Tutorial snippets are excerpts, not standalone files. The harness wraps
@@ -53,6 +64,11 @@
 //       as `object` (which TypeScript cannot read properties from), so the
 //       harness widens only those return annotations to `any`; call
 //       signatures stay exactly the generated ones. This is reported.
+//     - Rust snippets are placed in their own module as the body of a
+//       `Result<(), Box<dyn Error + Send + Sync>>` function, so a fence using
+//       `?` type-checks without rewriting the snippet. The module declares
+//       the surrounding tutorial context (`route`, `pace`) that an excerpt
+//       may read from an earlier step; a snippet-local declaration shadows it.
 //
 // SKIP MARKER
 //   An illustrative block that genuinely cannot be compiled (for example a
@@ -163,6 +179,49 @@ const SWIFT_ENTRY_FUNCTION = '__docsSnippet';
 
 /** Edition passed to rustfmt so edition-2021 syntax parses. */
 const RUST_EDITION = '2021';
+
+/** Edition of the generated type-check crate; the workspace uses 2024. */
+const RUST_HARNESS_EDITION = '2024';
+
+/** Directory holding the generated type-check crate, under the work dir. */
+const RUST_HARNESS_DIRECTORY = 'doc-snippet-harness';
+
+/** File prefix of each generated fence module, followed by its index. */
+const RUST_FENCE_MODULE_PREFIX = 'fence_';
+
+/** Generated module file names for the two self-test snippets. */
+const RUST_SELF_TEST_CONTROL_MODULE = 'selftest_control.rs';
+const RUST_SELF_TEST_BROKEN_MODULE = 'selftest_broken.rs';
+
+/** Detects a generated fence module so a diagnostic maps back to its snippet. */
+const RUST_FENCE_MODULE_PATTERN = /^(?:fence_\d+|selftest_(?:control|broken))\.rs$/;
+
+/** Maximum bytes of Cargo's JSON stream retained for one compile. */
+const RUST_HARNESS_MAXIMUM_BUFFER_BYTES = 128 * 1024 * 1024;
+
+/**
+ * Workspace crates the documented fences import. A path dependency here makes
+ * the documented `use` path resolve exactly as it does for a workspace member.
+ */
+const RUST_HARNESS_PATH_DEPENDENCIES = [
+  'geospatial-types',
+  'rustic-maps-rendering',
+  'rustic-maps-core',
+  'rustic-maps-positioning',
+  'rustic-maps-navigation',
+];
+
+/**
+ * Registry crates the documented fences `use` directly. Their declared
+ * versions are read from the workspace manifest, so a version bump there
+ * cannot leave the generated crate behind.
+ */
+const RUST_HARNESS_REGISTRY_DEPENDENCIES = [
+  'everymap-core',
+  'everymap-providers-osrm',
+  'everymap-providers-url-template-raster',
+  'async-trait',
+];
 
 /** Detects a top-level `fn main` so a fragment is not wrapped twice. */
 const RUST_ENTRY_POINT_PATTERN = /^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+main\s*\(/m;
@@ -400,6 +459,7 @@ function discoverEnvironment(options) {
     swift: which('swift'),
     xcrun: which('xcrun'),
     rustfmt: which('rustfmt'),
+    cargo: which('cargo'),
     swiftSurface: discoverSwiftSurface(options.swiftDir),
     kotlinBindings: options.kotlinFile
       ? findKotlinFile(options.kotlinFile)
@@ -1559,6 +1619,349 @@ function wrapRustFragment(code) {
   return `fn main() {\n${code}\n}\n`;
 }
 
+/** A control snippet that must type-check and a broken one that must not. */
+const RUST_SELF_TEST_CONTROL = 'let answer: u32 = 42;\n';
+const RUST_SELF_TEST_BROKEN = 'let answer: u32 = "not a number";\n';
+
+/**
+ * Type-checks every Rust fence against the workspace crates.
+ *
+ * The harness writes one generated crate under the work directory: a module
+ * per fence, path dependencies on the crates the fences import, and the
+ * workspace lock file copied beside the manifest so Cargo resolves offline to
+ * the exact versions the workspace already uses. One `cargo check` compiles
+ * every module; each diagnostic names the module file rustc failed in, which
+ * maps back to the chapter and line.
+ *
+ * With `--self-test`, two synthetic modules join the same compile: one that
+ * must pass and one that carries an injected type error. The self-test proves
+ * the checker can tell them apart while still compiling the real fences once.
+ */
+function checkRustTypeCheck(report, snippets, environment, options) {
+  if (snippets.length === 0) {
+    return;
+  }
+  if (!environment.cargo) {
+    for (const snippet of snippets) {
+      record(report, snippet, 'rust-typecheck', 'unavailable', 'cargo not found');
+    }
+    if (options.selfTest) {
+      report.results.push({
+        file: '<self-test:rust-typecheck>',
+        line: 1,
+        language: 'rust',
+        platform: 'rust',
+        checker: 'self-test',
+        surface: 'rust-typecheck',
+        status: 'fail',
+        detail: 'no cargo available to self-test',
+      });
+    }
+    return;
+  }
+
+  const compileUnits = snippets.map((snippet, index) => ({
+    snippet,
+    moduleFile: `${RUST_FENCE_MODULE_PREFIX}${index}.rs`,
+    selfTest: null,
+  }));
+  if (options.selfTest) {
+    compileUnits.push({
+      snippet: {
+        file: '<self-test:rust-typecheck>',
+        line: 1,
+        language: 'rust',
+        platform: 'rust',
+        code: RUST_SELF_TEST_CONTROL,
+      },
+      moduleFile: RUST_SELF_TEST_CONTROL_MODULE,
+      selfTest: 'control',
+    });
+    compileUnits.push({
+      snippet: {
+        file: '<self-test:rust-typecheck>',
+        line: 1,
+        language: 'rust',
+        platform: 'rust',
+        code: RUST_SELF_TEST_BROKEN,
+      },
+      moduleFile: RUST_SELF_TEST_BROKEN_MODULE,
+      selfTest: 'broken',
+    });
+  }
+
+  const harnessDirectory = path.join(WORK_DIR, RUST_HARNESS_DIRECTORY);
+  let command;
+  let result;
+  let errorsByModule = new Map();
+  let harnessErrors = [];
+  let stderrOutput = '';
+  try {
+    command = generateRustHarness(harnessDirectory, compileUnits, environment.cargo);
+    result = spawnSync(command[0], command.slice(1), {
+      encoding: 'utf8',
+      maxBuffer: RUST_HARNESS_MAXIMUM_BUFFER_BYTES,
+      env: {
+        ...process.env,
+        CARGO_TARGET_DIR:
+          process.env.CARGO_TARGET_DIR ?? path.join(REPO_ROOT, 'target'),
+      },
+    });
+    stderrOutput = `${result.stderr ?? ''}`.trim();
+    const parsed = parseCargoDiagnostics(result.stdout ?? '');
+    errorsByModule = parsed.errorsByModule;
+    harnessErrors = parsed.harnessErrors;
+  } catch (error) {
+    harnessErrors = [error.message];
+  }
+
+  report.surfaceNotes.push(
+    'rust surface: workspace crates through a generated crate, ' +
+      'checked once with `cargo check --offline`',
+  );
+
+  // A failure inside the harness itself (manifest, resolution, lock) makes
+  // every fence unverifiable; it must never read as a fence that passed.
+  const harnessFailed = harnessErrors.length > 0;
+  const cargoStatus = result?.status ?? 1;
+
+  for (const unit of compileUnits) {
+    if (unit.selfTest !== null) {
+      continue;
+    }
+    if (harnessFailed) {
+      record(report, unit.snippet, 'rust-typecheck', 'fail', harnessErrors.join('\n'), {
+        command: command ? command.join(' ') : null,
+        output: stderrOutput || null,
+      });
+      continue;
+    }
+    const failures = errorsByModule.get(unit.moduleFile) ?? [];
+    if (failures.length > 0) {
+      record(report, unit.snippet, 'rust-typecheck', 'fail', failures.slice(0, MAX_ERROR_LINES_PER_SNIPPET).join('\n'), {
+        command: command ? command.join(' ') : null,
+        output: stderrOutput || null,
+      });
+    } else if (cargoStatus !== 0 && errorsByModule.size === 0) {
+      // Cargo failed without naming a fence module; the failure is ours.
+      record(
+        report,
+        unit.snippet,
+        'rust-typecheck',
+        'fail',
+        stderrOutput
+          ? `cargo check failed:\n${firstErrorLines(stderrOutput)}`
+          : `cargo check exited with status ${cargoStatus} without a diagnostic`,
+        { command: command ? command.join(' ') : null, output: stderrOutput || null },
+      );
+    } else {
+      record(report, unit.snippet, 'rust-typecheck', 'pass', 'type-checked', {
+        command: command ? command.join(' ') : null,
+      });
+    }
+  }
+
+  if (options.selfTest) {
+    recordRustTypeCheckSelfTest(report, errorsByModule, harnessErrors, stderrOutput);
+  }
+}
+
+/** Records the Rust type-check self-test result from one shared compile. */
+function recordRustTypeCheckSelfTest(report, errorsByModule, harnessErrors, stderrOutput) {
+  const controlErrors = errorsByModule.get(RUST_SELF_TEST_CONTROL_MODULE) ?? [];
+  const brokenErrors = errorsByModule.get(RUST_SELF_TEST_BROKEN_MODULE) ?? [];
+  const passed =
+    harnessErrors.length === 0 && controlErrors.length === 0 && brokenErrors.length > 0;
+  let detail;
+  if (passed) {
+    detail = 'control passes, injected type error fails';
+  } else if (harnessErrors.length > 0) {
+    detail = `harness failed: ${harnessErrors.join('; ')}`;
+  } else {
+    detail = `control errors=${controlErrors.length}, injected errors=${brokenErrors.length}`;
+  }
+  report.results.push({
+    file: '<self-test:rust-typecheck>',
+    line: 1,
+    language: 'rust',
+    platform: 'rust',
+    checker: 'self-test',
+    surface: 'rust-typecheck',
+    status: passed ? 'pass' : 'fail',
+    detail,
+    output: passed ? null : stderrOutput || null,
+  });
+}
+
+/**
+ * Writes the generated crate and returns the Cargo command to run.
+ *
+ * The crate is standalone (`[workspace]`) so it never joins the repository
+ * workspace, and it lives under `target/`, so no generated source is
+ * committed. Its manifest pins the crates' versions from the workspace
+ * manifest, and its lock file is the workspace lock, so the check needs no
+ * network and no new resolution.
+ */
+function generateRustHarness(harnessDirectory, compileUnits, cargoPath) {
+  const sourceDirectory = path.join(harnessDirectory, 'src');
+  mkdirSync(sourceDirectory, { recursive: true });
+
+  const dependencies = [];
+  for (const name of RUST_HARNESS_PATH_DEPENDENCIES) {
+    const relative = path
+      .relative(harnessDirectory, path.join(REPO_ROOT, 'crates', name))
+      .split(path.sep)
+      .join('/');
+    dependencies.push(`${name} = { path = ${JSON.stringify(relative)} }`);
+  }
+  for (const name of RUST_HARNESS_REGISTRY_DEPENDENCIES) {
+    const version = workspaceDependencyVersion(name);
+    if (!version) {
+      throw new Error(
+        `the generated Rust snippet harness needs "${name}" in [workspace.dependencies]`,
+      );
+    }
+    dependencies.push(`${name} = ${JSON.stringify(version)}`);
+  }
+
+  writeFileSync(
+    path.join(harnessDirectory, 'Cargo.toml'),
+    [
+      '[package]',
+      'name = "doc-snippet-harness"',
+      'version = "0.0.0"',
+      `edition = "${RUST_HARNESS_EDITION}"`,
+      'publish = false',
+      '',
+      '# Generated under target/: a standalone workspace that never joins the',
+      '# repository workspace.',
+      '[workspace]',
+      '',
+      '[dependencies]',
+      ...dependencies,
+      '',
+    ].join('\n'),
+  );
+
+  const workspaceLock = path.join(REPO_ROOT, 'Cargo.lock');
+  if (!existsSync(workspaceLock)) {
+    throw new Error('Cargo.lock not found; the offline Rust snippet check needs it');
+  }
+  cpSync(workspaceLock, path.join(harnessDirectory, 'Cargo.lock'));
+
+  const modules = [];
+  for (const unit of compileUnits) {
+    writeFileSync(
+      path.join(sourceDirectory, unit.moduleFile),
+      rustSnippetModuleSource(unit.snippet.code),
+    );
+    modules.push(`mod ${path.basename(unit.moduleFile, '.rs')};`);
+  }
+  writeFileSync(path.join(sourceDirectory, 'lib.rs'), `${modules.join('\n')}\n`);
+
+  return [
+    cargoPath,
+    'check',
+    '--manifest-path',
+    path.join(harnessDirectory, 'Cargo.toml'),
+    '--offline',
+    '--quiet',
+    '--message-format=json',
+  ];
+}
+
+/**
+ * Wraps a fence as one module that compiles as a function body.
+ *
+ * The module allows the dead code, unused names and shadowed ambient values an
+ * excerpt legitimately carries. A snippet-local declaration shadows the
+ * ambient context, so supplying it never changes what the fence means.
+ */
+function rustSnippetModuleSource(code) {
+  return [
+    '#![allow(dead_code, unused_imports, unused_variables, unused_mut, unreachable_code)]',
+    '',
+    'fn __snippet() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {',
+    '    #[allow(unused_variables)]',
+    '    let route: geospatial_types::RouteData = __docs_snippet_ambient_route();',
+    '    #[allow(unused_variables)]',
+    '    let pace: rustic_maps_navigation::SimulatedTripPace = __docs_snippet_ambient_pace();',
+    code,
+    '    Ok(())',
+    '}',
+    '',
+    'fn __docs_snippet_ambient_route() -> geospatial_types::RouteData {',
+    '    unimplemented!("docs-snippet context is supplied by the surrounding application")',
+    '}',
+    '',
+    'fn __docs_snippet_ambient_pace() -> rustic_maps_navigation::SimulatedTripPace {',
+    '    rustic_maps_navigation::SimulatedTripPace {',
+    '        speed_meters_per_second: 1.0,',
+    '        speed_multiplier: 1.0,',
+    '    }',
+    '}',
+    '',
+  ].join('\n');
+}
+
+/** Reads a registry dependency's version from the workspace manifest. */
+function workspaceDependencyVersion(dependencyName) {
+  const manifest = readFileSync(path.join(REPO_ROOT, 'Cargo.toml'), 'utf8');
+  const escaped = dependencyName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = manifest.match(new RegExp(`^${escaped}\\s*=\\s*"([^"]+)"`, 'm'));
+  return match ? match[1] : null;
+}
+
+/**
+ * Parses Cargo's JSON diagnostics into errors per generated module.
+ *
+ * A diagnostic with no span in a generated module is a harness failure, not a
+ * fence failure; Cargo's own "aborting due to N errors" summary is ignored.
+ */
+function parseCargoDiagnostics(output) {
+  const errorsByModule = new Map();
+  const harnessErrors = [];
+  for (const line of output.split('\n')) {
+    if (!line.startsWith('{')) {
+      continue;
+    }
+    let event;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    if (event.reason !== 'compiler-message' || !event.message) {
+      continue;
+    }
+    const message = event.message;
+    if (message.level !== 'error') {
+      continue;
+    }
+    const spans = (message.spans ?? []).filter(
+      (span) => span && typeof span.file_name === 'string',
+    );
+    const moduleSpans = spans.filter((span) =>
+      RUST_FENCE_MODULE_PATTERN.test(path.basename(span.file_name)),
+    );
+    if (moduleSpans.length === 0) {
+      if (!/^aborting due to /.test(message.message ?? '')) {
+        harnessErrors.push(message.message);
+      }
+      continue;
+    }
+    const primary = moduleSpans.find((span) => span.is_primary) ?? moduleSpans[0];
+    const moduleFile = path.basename(primary.file_name);
+    const detail = `${moduleFile}:${primary.line_start}:${primary.column_start}: error: ${message.message}`;
+    const details = errorsByModule.get(moduleFile) ?? [];
+    if (!details.includes(detail)) {
+      details.push(detail);
+    }
+    errorsByModule.set(moduleFile, details);
+  }
+  return { errorsByModule, harnessErrors };
+}
+
 // ---------------------------------------------------------------------------
 // Self-test
 // ---------------------------------------------------------------------------
@@ -1785,6 +2188,12 @@ function printReport(report, options, environment) {
       const version = runCapture(environment.rustfmt, ['--version']);
       process.stdout.write(`  toolchain: ${version.stdout.trim() || environment.rustfmt}\n`);
     }
+    if (!environment.cargo) {
+      process.stdout.write('  toolchain: cargo not found\n');
+    } else {
+      const version = runCapture(environment.cargo, ['--version']);
+      process.stdout.write(`  toolchain: ${version.stdout.trim() || environment.cargo}\n`);
+    }
   }
   process.stdout.write('\n');
 
@@ -1987,6 +2396,7 @@ function main() {
   }
   if (rustSnippets.length > 0) {
     checkRustSnippets(report, rustSnippets, environment);
+    checkRustTypeCheck(report, rustSnippets, environment, options);
   }
 
   if (options.selfTest) {
