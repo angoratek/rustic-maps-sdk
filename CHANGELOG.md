@@ -4,10 +4,13 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — endpoint snapping uses a spatial grid)
+
+- `LoadedRoutingGraph::snap_node_index` scanned every node and computed a haversine distance per node for each route endpoint, so a large compiled graph paid that cost twice per request. The graph now builds a latitude/longitude grid at load: a cell is at least the 50 m snapping tolerance wide on each axis, so a coordinate can only snap to a node in its cell or the eight neighbours, and snapping becomes a neighbourhood lookup. A graph reaching past 85° latitude keeps the linear scan, where the grid stops helping. Equivalence tests compare the grid against the scan and pin the latitude fallback.
+
 ### Changed (2026-11-29 — the lint workflow runs its checks in parallel)
 
 - `format-and-lint` ran fmt, clippy, the test suite, the bench-feature test, the doc tests and the license gates in one job: four distinct workspace compilations in series on the critical path. It is now six jobs — script checks, format, clippy, test, bench-and-docs and deny — that run in parallel and share one cache key, and the Node-only parity checks finish before any compilation starts.
-
 
 ### Changed (2026-11-29 — the React Native workflow checks binding drift once)
 
