@@ -4,10 +4,12 @@
 # returns immediately, so a push never holds the transport open for the
 # gate's duration while the remote waits for the pack.
 #
-# The gate is the same one CI runs: fmt, workspace clippy with -D warnings
-# and the workspace tests. A stamp is written only when every step passed
-# and the working tree matches the commit, so a stamp always names a tree
-# that was actually checked.
+# The gate covers the Rust checks CI runs on every push, with the same feature
+# sets: the full workspace lints on all targets with every feature, the test
+# suite with every feature, the benchmark-feature budget test and the runnable
+# rustdoc examples. A stamp is written only when every step passed and the
+# working tree matches the commit, so a stamp always names a tree that was
+# actually checked.
 #
 #     scripts/run-gate.sh          # gate this tree, write its stamp
 #     git push                     # hook finds the stamp, returns at once
@@ -29,10 +31,12 @@ gate() {
 }
 
 gate 'cargo fmt' cargo fmt --all --check
-gate 'cargo clippy' cargo clippy --workspace --all-targets -- -D warnings
-gate 'cargo test' cargo test --workspace
+gate 'cargo clippy' cargo clippy --workspace --all-targets --all-features -- -D warnings
+gate 'cargo test' cargo test --workspace --all-features
+gate 'cargo test (bench feature)' cargo test -p rustic-maps-core --features bench
+gate 'cargo test (rustdoc)' cargo test --workspace --doc
 
-printf '\nmaps-sdk gate: all three gates green.\n'
+printf '\nmaps-sdk gate: every gate step is green.\n'
 
 if [ -n "$(git status --porcelain)" ]; then
     printf '%s\n' 'maps-sdk gate: the working tree has uncommitted changes, so no stamp was written.'
