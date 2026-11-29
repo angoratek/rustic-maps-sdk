@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — the local gate lints the wasm closure)
+
+- `scripts/run-gate.sh` linted the workspace natively only, so code behind `cfg(target_arch = "wasm32")` could pass a stamp and fail the `wasm-e2e` job; the overlay cache's browser half did exactly that. The gate now runs the same closure clippy CI runs, over the exact crate set from the browser workflow; when the target is absent it fails with the command that installs it.
+
 ### Fixed (2026-11-29 — web and React Native accessibility parity)
 
 - The browser's Device location row now offers a Start action alongside Stop, so the location surface can turn the device source on as well as off. The React Native plan, location, provider-credential, offline and navigation controls carry roles and labels, the turn banner and error strip announce changes as polite and assertive live regions, and the small text actions and chips reach the 44 pt / 48 dp touch frame through `hitSlop`; the browser's text actions and chips reach the same frame through the shared touch-target size.
