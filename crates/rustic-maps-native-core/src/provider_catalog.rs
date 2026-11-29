@@ -36,6 +36,13 @@ pub(crate) const MAPQUEST_RASTER_TILE_CACHE_CEILING_SECONDS: u64 = 30 * 24 * 60 
 /// The deepest zoom level the MapQuest Tiles API serves.
 pub(crate) const MAPQUEST_RASTER_TILE_MAXIMUM_ZOOM_LEVEL: u8 = 20;
 
+/// The HERE terms' imagery-caching ceiling: raster-tile responses may be
+/// stored for up to 30 calendar days, with 24 hours recommended.
+pub(crate) const HERE_RASTER_TILE_CACHE_CEILING_SECONDS: u64 = 30 * 24 * 60 * 60;
+
+/// The deepest zoom level the HERE Raster Tile API serves.
+pub(crate) const HERE_RASTER_TILE_MAXIMUM_ZOOM_LEVEL: u8 = 20;
+
 /// One provider this build can construct, keyed by its stable registry key.
 pub(crate) struct ProviderCatalogEntry {
     /// The provider's stable key, matching its shared-registry descriptor.
@@ -166,8 +173,8 @@ pub(crate) const PROVIDER_CATALOG: &[ProviderCatalogEntry] = &[
             { shared_provider_entry("here").served_contracts.len() },
         >(shared_provider_entry("here").served_contracts),
         install: install_here_contract,
-        raster_tile_cache_ceiling_seconds: None,
-        raster_tile_maximum_zoom_level: None,
+        raster_tile_cache_ceiling_seconds: Some(HERE_RASTER_TILE_CACHE_CEILING_SECONDS),
+        raster_tile_maximum_zoom_level: Some(HERE_RASTER_TILE_MAXIMUM_ZOOM_LEVEL),
     },
     ProviderCatalogEntry {
         provider_key: shared_provider_entry("google").provider_key,
@@ -839,6 +846,27 @@ mod tests {
     }
 
     #[test]
+    fn the_catalog_declares_the_here_raster_ceiling_and_cache_terms() {
+        use super::{HERE_RASTER_TILE_CACHE_CEILING_SECONDS, HERE_RASTER_TILE_MAXIMUM_ZOOM_LEVEL};
+
+        let here_entry = catalog_entry_for_key("here").expect("the HERE provider is catalogued");
+        assert_eq!(
+            here_entry.raster_tile_cache_ceiling_seconds,
+            Some(HERE_RASTER_TILE_CACHE_CEILING_SECONDS),
+            "HERE's caching terms reach the tile-cache settings surface"
+        );
+        assert_eq!(
+            here_entry.raster_tile_maximum_zoom_level,
+            Some(HERE_RASTER_TILE_MAXIMUM_ZOOM_LEVEL),
+            "HERE's raster zoom ceiling reaches the tile-pack manager"
+        );
+        assert_eq!(
+            HERE_RASTER_TILE_MAXIMUM_ZOOM_LEVEL, 20,
+            "the documented HERE Raster Tile API maximum is twenty"
+        );
+    }
+
+    #[test]
     fn catalog_entries_without_raster_tiles_declare_no_zoom_ceiling() {
         for provider_key in ["osrm", "valhalla"] {
             let catalog_entry = catalog_entry_for_key(provider_key)
@@ -853,8 +881,8 @@ mod tests {
                 .iter()
                 .filter(|entry| entry.raster_tile_maximum_zoom_level.is_some())
                 .count(),
-            1,
-            "only the raster-serving provider declares a zoom ceiling"
+            2,
+            "the two raster-serving catalog rows declare their zoom ceilings"
         );
     }
 
@@ -946,13 +974,16 @@ mod tests {
                 );
             }
         }
-        let tomtom = catalog_entry_for_key("tomtom").expect("TomTom is catalogued");
-        assert!(
-            tomtom
-                .served_contracts
-                .contains(&crate::records::ProviderContract::RasterTiles),
-            "TomTom serves raster tiles through the registry's tile slot"
-        );
+        for provider_key in ["here", "tomtom"] {
+            let entry = catalog_entry_for_key(provider_key)
+                .unwrap_or_else(|| panic!("{provider_key} is catalogued"));
+            assert!(
+                entry
+                    .served_contracts
+                    .contains(&crate::records::ProviderContract::RasterTiles),
+                "{provider_key} serves raster tiles through the registry's tile slot"
+            );
+        }
     }
 
     #[test]

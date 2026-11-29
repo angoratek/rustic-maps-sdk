@@ -3,8 +3,8 @@
   "description": "Provenance of every committed test payload: source, recording or lifting date, and the SHA-256 of each file. Machine-checked by platform/web/tests/fixture_provenance.mjs; human-readable detail lives in the fixture READMEs.",
   "providerLayer": {
     "crate": "everymap-core",
-    "requirement": "0.5",
-    "resolvedVersion": "0.5.0",
+    "requirement": "0.6",
+    "resolvedVersion": "0.6.0",
     "reviewedAt": "2026-11-29"
   },
   "groups": [
@@ -44,7 +44,7 @@
       "source": {
         "kind": "provider-crate",
         "crate": "everymap-providers-google",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "test": "tests/search_contract.rs",
         "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
       },
@@ -57,7 +57,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-google",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/search_contract.rs::test_geocode_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           }
@@ -69,7 +69,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-google",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/http_errors.rs::test_geocode_rate_limited",
             "note": "The 429 body is verbatim from the provider crate's HTTP error test."
           },
@@ -82,7 +82,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-google",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/search_contract.rs::test_reverse_geocode_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           },
@@ -95,7 +95,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-google",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/http_errors.rs::test_geocode_unauthorized",
             "note": "The 401 body is verbatim from the provider crate's HTTP error test."
           },
@@ -108,7 +108,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-google",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/routing_contract.rs::test_routing_contract (mock_route_response)",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           }
@@ -120,7 +120,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-google",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/routing_contract.rs::test_routing_zero_results",
             "note": "The no-route body is the shape the provider crate's routing test records."
           },
@@ -133,7 +133,7 @@
       "source": {
         "kind": "provider-crate",
         "crate": "everymap-providers-here",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "test": "tests/search_contract.rs",
         "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
       },
@@ -146,7 +146,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-here",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/search_contract.rs::test_geocode_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           }
@@ -158,7 +158,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-here",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/error_cases.rs::test_geocode_rate_limited",
             "note": "The 429 body is verbatim from the provider crate's error-case test."
           },
@@ -171,7 +171,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-here",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/search_contract.rs::test_reverse_geocode_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           },
@@ -184,7 +184,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-here",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/error_cases.rs::test_geocode_unauthorized",
             "note": "The 401 body is verbatim from the provider crate's error-case test."
           },
@@ -207,7 +207,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-here",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/routing_two_sections.json, replayed by tests/routing_contract.rs::every_section_becomes_a_leg_with_geometry_and_actions",
             "note": "Byte-identical copy of the provider crate fixture, which is a hand-authored minimal Routing API v8 document rather than a live recording."
           }
@@ -219,7 +219,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-here",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/traffic_flow_berlin.json, replayed by tests/traffic_contract.rs::test_traffic_contract",
             "note": "Byte-identical copy of the provider crate fixture, which is a hand-authored minimal payload rather than a live recording."
           }
@@ -231,7 +231,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-here",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/traffic_incidents_berlin.json, replayed by tests/traffic_contract.rs::test_traffic_contract",
             "note": "Byte-identical copy of the provider crate fixture, which is a hand-authored minimal payload rather than a live recording."
           }
@@ -253,6 +253,18 @@
             "kind": "authored",
             "note": "Neutral authored MVT tile with the OMV schema's water, roads and places layers, authored in this repository; it carries no vendor material."
           }
+        },
+        {
+          "name": "raster_tile_z6_x18_y27.png",
+          "bytes": 70,
+          "sha256": "497790947d4666760ce38f3c00e852c71fdb66cae849bae8e9ede352719e1581",
+          "source": {
+            "kind": "provider-crate",
+            "crate": "everymap-providers-here",
+            "version": "0.6.0",
+            "test": "tests/raster_tiling_contract.rs::the_committed_fixture_replays_as_png_without_network",
+            "note": "Copied from the provider crate's committed neutral raster fixture; its contract test replays the same bytes through a wiremock server."
+          }
         }
       ]
     },
@@ -261,7 +273,7 @@
       "source": {
         "kind": "provider-crate",
         "crate": "everymap-providers-mapbox",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "test": "tests/search_contract.rs",
         "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
       },
@@ -274,7 +286,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapbox",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/search_contract.rs::test_geocode_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           }
@@ -286,7 +298,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapbox",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/http_errors.rs::test_geocode_rate_limited",
             "note": "The 429 body is verbatim from the provider crate's HTTP error test."
           },
@@ -299,7 +311,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapbox",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/search_contract.rs::test_reverse_geocode_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           },
@@ -312,7 +324,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapbox",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/http_errors.rs::test_geocode_unauthorized",
             "note": "The 401 body is verbatim from the provider crate's HTTP error test."
           },
@@ -325,7 +337,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapbox",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/routing_contract.rs::test_routing_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           }
@@ -365,7 +377,7 @@
       "source": {
         "kind": "provider-crate",
         "crate": "everymap-providers-mapquest",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "test": "tests/common/mod.rs (committed test fixtures)",
         "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
       },
@@ -378,7 +390,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapquest",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/directions_route_invalid_coordinates.json, replayed by tests/errors_contract.rs",
             "note": "Byte-identical copy of the provider crate fixture."
           }
@@ -390,7 +402,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapquest",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/directions_route_two_waypoints.json, replayed by tests/routing_contract.rs::a_recorded_route_projects_legs_maneuvers_text_and_shapes",
             "note": "Byte-identical copy of the provider crate fixture."
           }
@@ -402,7 +414,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapquest",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/geocode_address_city.json, replayed by tests/geocoding_contract.rs::forward_geocode_projects_the_recorded_city_location",
             "note": "Byte-identical copy of the provider crate fixture."
           }
@@ -414,7 +426,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapquest",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/geocode_reverse_capitol.json, replayed by tests/geocoding_contract.rs::reverse_geocode_projects_the_recorded_point_location",
             "note": "Byte-identical copy of the provider crate fixture."
           }
@@ -426,7 +438,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapquest",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/routematrix_three_locations_unit_k.json, replayed by tests/matrix_contract.rs::a_recorded_matrix_projects_the_wanted_pair_measurements",
             "note": "Byte-identical copy of the provider crate fixture."
           }
@@ -438,7 +450,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapquest",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/search_prediction_denver.json, replayed by tests/place_search_contract.rs::a_settled_search_asks_for_the_documented_cap_and_projects_results",
             "note": "Byte-identical copy of the provider crate fixture."
           }
@@ -450,7 +462,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapquest",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/traffic_flow_new_york.json, replayed by tests/traffic_contract.rs::flow_and_incidents_honour_the_requested_bounding_box",
             "note": "Byte-identical copy of the provider crate fixture."
           }
@@ -462,7 +474,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-mapquest",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/traffic_incidents_denver.json, replayed by tests/traffic_contract.rs::flow_and_incidents_honour_the_requested_bounding_box",
             "note": "Byte-identical copy of the provider crate fixture."
           }
@@ -511,7 +523,7 @@
       "source": {
         "kind": "provider-crate",
         "crate": "everymap-providers-osrm",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "test": "tests/routing_contract.rs",
         "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
       },
@@ -524,7 +536,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-osrm",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/sacramento_route.json, replayed by tests/routing_contract.rs::successful_route_decodes_legs_steps_instructions_shapes_and_capabilities",
             "note": "Byte-identical copy of the provider crate fixture, which records a GET /route/v1/driving response."
           }
@@ -536,7 +548,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-osrm",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/san_francisco_oakland_ferry_route.json, replayed by tests/routing_contract.rs::ferry_route_classifies_the_crossing_step_as_a_ferry",
             "note": "Byte-identical copy of the provider crate fixture."
           }
@@ -548,7 +560,7 @@
       "source": {
         "kind": "provider-crate",
         "crate": "everymap-providers-photon",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "test": "tests/photon_contract.rs",
         "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
       },
@@ -561,7 +573,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-photon",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/reverse_sacramento.json, replayed by tests/photon_contract.rs::a_reverse_query_keeps_the_leading_feature",
             "note": "Byte-identical copy of the provider crate fixture."
           }
@@ -573,7 +585,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-photon",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/search_sacramento.json, replayed by tests/photon_contract.rs::a_forward_query_maps_features_onto_search_results",
             "note": "Byte-identical copy of the provider crate fixture."
           }
@@ -585,7 +597,7 @@
       "source": {
         "kind": "provider-crate",
         "crate": "everymap-providers-radar",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "test": "tests/search_contract.rs",
         "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
       },
@@ -598,7 +610,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-radar",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/search_contract.rs::test_geocode_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           }
@@ -610,7 +622,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-radar",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/http_errors.rs::test_geocode_rate_limited",
             "note": "The 429 body is verbatim from the provider crate's HTTP error test."
           },
@@ -623,7 +635,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-radar",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/search_contract.rs::test_reverse_geocode_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           },
@@ -636,7 +648,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-radar",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/http_errors.rs::test_geocode_unauthorized",
             "note": "The 401 body is verbatim from the provider crate's HTTP error test."
           },
@@ -649,7 +661,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-radar",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/routing_contract.rs::test_routing_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           }
@@ -671,7 +683,7 @@
       "source": {
         "kind": "provider-crate",
         "crate": "everymap-providers-tomtom",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "test": "tests/search_contract.rs",
         "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
       },
@@ -684,7 +696,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-tomtom",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/search_contract.rs::test_geocode_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           }
@@ -696,7 +708,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-tomtom",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/http_errors.rs::test_geocode_rate_limited",
             "note": "The 429 body is verbatim from the provider crate's HTTP error test."
           },
@@ -709,7 +721,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-tomtom",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/search_contract.rs::test_reverse_geocode_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           },
@@ -722,7 +734,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-tomtom",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/http_errors.rs::test_geocode_unauthorized",
             "note": "The 401 body is verbatim from the provider crate's HTTP error test."
           },
@@ -735,7 +747,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-tomtom",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/routing_contract.rs::test_routing_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           }
@@ -757,7 +769,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-tomtom",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/traffic_contract.rs::test_traffic_flow_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           }
@@ -769,7 +781,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-tomtom",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/traffic_contract.rs::test_traffic_incidents_contract",
             "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
           }
@@ -781,7 +793,7 @@
       "source": {
         "kind": "provider-crate",
         "crate": "everymap-providers-valhalla",
-        "version": "0.5.0",
+        "version": "0.6.0",
         "test": "tests/routing_contract.rs",
         "note": "Hand-exported from the inline payload of the named provider-crate test, not a live recording; the upstream test drives the payload through a wiremock server."
       },
@@ -794,7 +806,7 @@
           "source": {
             "kind": "provider-crate",
             "crate": "everymap-providers-valhalla",
-            "version": "0.5.0",
+            "version": "0.6.0",
             "test": "tests/fixtures/route_sacramento.json, replayed by tests/routing_contract.rs::successful_route_decodes_legs_steps_instructions_shapes_and_capabilities",
             "note": "Byte-identical copy of the provider crate fixture, a recorded Valhalla /route response."
           }
