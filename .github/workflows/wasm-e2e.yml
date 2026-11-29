@@ -15,6 +15,15 @@ on:
       - "crates/rustic-maps-core/**"
       - "crates/rustic-maps-navigation/**"
       - "crates/rustic-maps-offline-graph-archive/**"
+      # The rest of the browser closure and both contract files: the bindings
+      # build the style, glyph, positioning, provider and refapp crates, and
+      # contract drift is only checked from this workflow.
+      - "crates/rustic-maps-native-core/**"
+      - "crates/rustic-maps-style/**"
+      - "crates/rustic-maps-glyphs/**"
+      - "crates/rustic-maps-positioning/**"
+      - "crates/rustic-maps-providers/**"
+      - "crates/map-refapp-core/**"
       - "crates/geospatial-types/**"
       - "crates/geospatial-traits/**"
       - "platform/web/**"
@@ -34,6 +43,15 @@ on:
       - "crates/rustic-maps-core/**"
       - "crates/rustic-maps-navigation/**"
       - "crates/rustic-maps-offline-graph-archive/**"
+      # The rest of the browser closure and both contract files: the bindings
+      # build the style, glyph, positioning, provider and refapp crates, and
+      # contract drift is only checked from this workflow.
+      - "crates/rustic-maps-native-core/**"
+      - "crates/rustic-maps-style/**"
+      - "crates/rustic-maps-glyphs/**"
+      - "crates/rustic-maps-positioning/**"
+      - "crates/rustic-maps-providers/**"
+      - "crates/map-refapp-core/**"
       - "crates/geospatial-types/**"
       - "crates/geospatial-traits/**"
       - "platform/web/**"
