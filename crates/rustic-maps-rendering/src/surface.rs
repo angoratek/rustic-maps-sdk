@@ -954,18 +954,17 @@ impl SurfaceTileRenderer {
             });
         }
 
-        let mut quads = self
-            .quad_composer
-            .frame_quads(camera, viewport, prepared_tiles, pool);
-        if let Some(retained_tile_level) = retained_tile_level {
-            quads.extend(self.quad_composer.retained_level_quads(
-                camera,
-                viewport,
-                retained_tile_level.tile_zoom_level,
-                pool,
-                retained_tile_level.opacity,
-            ));
-        }
+        // Assemble the tile half of the frame through one shared projection:
+        // the requested level's viewport-culled quads, a retained level's
+        // quads when a zoom is crossing a tile level, and every quad's
+        // world-copy fragments.
+        let (quads, quad_fragment_vertices) = self.quad_composer.frame_tile_geometry(
+            camera,
+            viewport,
+            prepared_tiles,
+            pool,
+            retained_tile_level,
+        );
 
         // Drop uploads the pool invalidated — bytes replaced or evicted since
         // their texture was uploaded — before deciding what needs uploading.
@@ -988,9 +987,6 @@ impl SurfaceTileRenderer {
 
         // One vertex array per world-copy fragment, each tagged with the quad
         // whose texture it draws.
-        let quad_fragment_vertices = self
-            .quad_composer
-            .quad_fragment_vertices(camera, viewport, &quads);
         let mut fragment_vertices = Vec::new();
         let mut fragment_texture_positions = Vec::with_capacity(quad_fragment_vertices.len());
         for (quad_index, quad_fragments) in quad_fragment_vertices.iter().enumerate() {
