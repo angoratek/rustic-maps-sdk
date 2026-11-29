@@ -31,6 +31,12 @@
 //     named by each snippet (imports, constructors, enum entries, and method
 //     calls on receivers whose type it can infer) against the generated
 //     `rustic_maps.kt`. The report labels it a symbol/API assertion.
+//   Rust
+//     Each fence is written to a temporary file and parsed with
+//     `rustfmt --edition 2021 --emit stdout`, so formatting differences never
+//     fail; a non-zero exit reports rustfmt's message. A fragment that is not
+//     a complete program is wrapped in `fn main` first. This is a parse check
+//     only: compilation against the crates is a later step.
 //
 // HOW FRAGMENTS BECOME COMPILABLE UNITS
 //   Tutorial snippets are excerpts, not standalone files. The harness wraps
@@ -68,11 +74,12 @@
 //   node scripts/check-doc-snippets.mjs --strict
 //   node scripts/check-doc-snippets.mjs --self-test
 //   node scripts/check-doc-snippets.mjs --langs js,ts --strict
+//   node scripts/check-doc-snippets.mjs --langs rust --strict
 //
 // OPTIONS
 //   --strict                Fail when a surface or toolchain is unavailable.
 //   --self-test             Prove each enabled checker detects a broken snippet.
-//   --langs <list>          Comma list of js,ts,swift,kotlin (default all).
+//   --langs <list>          Comma list of js,ts,swift,kotlin,rust (default all).
 //   --docs-dir <dir>        Default `site/book-src`.
 //   --tsc <path>            TypeScript compiler (default: platform/rn tsc, then PATH).
 //   --wasm-dts <path>       Generated wasm declaration file.
@@ -110,10 +117,12 @@ const FENCE_LANGUAGE_ALIASES = new Map([
   ['swift', 'swift'],
   ['kotlin', 'kotlin'],
   ['kt', 'kotlin'],
+  ['rust', 'rust'],
+  ['rs', 'rust'],
 ]);
 
 /** Every language the harness can check, in report order. */
-const ALL_LANGUAGES = ['js', 'ts', 'swift', 'kotlin'];
+const ALL_LANGUAGES = ['js', 'ts', 'swift', 'kotlin', 'rust'];
 
 /** Languages sharing one checker: a tutorial may fence all its JS as `js`. */
 const LANGUAGE_FAMILIES = new Map([
@@ -121,6 +130,7 @@ const LANGUAGE_FAMILIES = new Map([
   ['ts', 'typescript'],
   ['swift', 'swift'],
   ['kotlin', 'kotlin'],
+  ['rust', 'rust'],
 ]);
 
 /** Default fenced-block directory (mdBook source). */
@@ -150,6 +160,12 @@ const IOS_DEPLOYMENT_TARGET = '17.0';
 
 /** Wrapper function holding each illustrative Swift snippet. */
 const SWIFT_ENTRY_FUNCTION = '__docsSnippet';
+
+/** Edition passed to rustfmt so edition-2021 syntax parses. */
+const RUST_EDITION = '2021';
+
+/** Detects a top-level `fn main` so a fragment is not wrapped twice. */
+const RUST_ENTRY_POINT_PATTERN = /^(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+main\s*\(/m;
 
 /** Placeholder values the Swift ambient context supplies to fragment code. */
 const SWIFT_AMBIENT_VIEWPORT_PIXELS = 1;
@@ -235,7 +251,7 @@ function parseArguments(argv) {
 function printUsage() {
   process.stdout.write(
     'usage: node scripts/check-doc-snippets.mjs [--strict] [--self-test] ' +
-      '[--langs js,ts,swift,kotlin] [--docs-dir DIR] [--tsc PATH] ' +
+      '[--langs js,ts,swift,kotlin,rust] [--docs-dir DIR] [--tsc PATH] ' +
       '[--wasm-dts PATH] [--rn-bindings PATH] [--swift-dir DIR] ' +
       '[--kotlin-file PATH] [--verbose]\n',
   );
@@ -383,6 +399,7 @@ function discoverEnvironment(options) {
     swiftc: which('swiftc'),
     swift: which('swift'),
     xcrun: which('xcrun'),
+    rustfmt: which('rustfmt'),
     swiftSurface: discoverSwiftSurface(options.swiftDir),
     kotlinBindings: options.kotlinFile
       ? findKotlinFile(options.kotlinFile)
@@ -1487,6 +1504,62 @@ const NON_SDK_CONSTRUCTORS = new Set([
 ]);
 
 // ---------------------------------------------------------------------------
+// Rust (parse check)
+// ---------------------------------------------------------------------------
+
+function checkRustSnippets(report, snippets, environment) {
+  if (snippets.length === 0) {
+    return;
+  }
+  if (!environment.rustfmt) {
+    for (const snippet of snippets) {
+      record(report, snippet, 'rust-parse', 'unavailable', 'rustfmt not found');
+    }
+    return;
+  }
+  for (const snippet of snippets) {
+    checkRustSnippet(report, snippet, environment);
+  }
+}
+
+function checkRustSnippet(report, snippet, environment) {
+  const directory = path.join(WORK_DIR, `rust-${safeName(snippet)}`);
+  mkdirSync(directory, { recursive: true });
+  const filePath = path.join(directory, 'snippet.rs');
+  writeFileSync(filePath, wrapRustFragment(snippet.code));
+  // `--emit stdout` formats without touching the file and never fails on a
+  // formatting difference; a non-zero exit is a parse error.
+  const command = [
+    environment.rustfmt,
+    '--edition',
+    RUST_EDITION,
+    '--emit',
+    'stdout',
+    filePath,
+  ];
+  const result = spawnSync(command[0], command.slice(1), { encoding: 'utf8' });
+  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
+  if (result.status === 0) {
+    record(report, snippet, 'rust-parse', 'pass', 'parsed by rustfmt', {
+      command: command.join(' '),
+    });
+  } else {
+    record(report, snippet, 'rust-parse', 'fail', firstErrorLines(output), {
+      command: command.join(' '),
+      output,
+    });
+  }
+}
+
+/** Wraps a statement fragment in `fn main` unless it already defines one. */
+function wrapRustFragment(code) {
+  if (RUST_ENTRY_POINT_PATTERN.test(code)) {
+    return `${code}\n`;
+  }
+  return `fn main() {\n${code}\n}\n`;
+}
+
+// ---------------------------------------------------------------------------
 // Self-test
 // ---------------------------------------------------------------------------
 
@@ -1526,6 +1599,8 @@ function runSelfTest(report, environment, options) {
       cases.push(selfTestSwift(environment));
     } else if (language === 'kotlin') {
       cases.push(selfTestKotlin(environment));
+    } else if (language === 'rust') {
+      cases.push(selfTestRust(environment));
     }
   }
   for (const testCase of cases) {
@@ -1597,6 +1672,49 @@ function selfTestSwift(environment) {
   };
 }
 
+function selfTestRust(environment) {
+  if (!environment.rustfmt) {
+    return {
+      file: '<self-test:rust>',
+      line: 1,
+      language: 'rust',
+      platform: 'rust',
+      surface: 'rust-parse',
+      status: 'fail',
+      detail: 'no rustfmt available to self-test',
+    };
+  }
+  const control = {
+    file: '<self-test:rust>',
+    line: 1,
+    language: 'rust',
+    platform: 'rust',
+    code: 'let camera_zoom_level = 12.0;\n',
+  };
+  const broken = {
+    ...control,
+    code: 'let camera_zoom_level = ;\n',
+  };
+  const controlReport = createReport();
+  checkRustSnippets(controlReport, [control], environment);
+  const brokenReport = createReport();
+  checkRustSnippets(brokenReport, [broken], environment);
+  const controlStatus = controlReport.results[0]?.status;
+  const brokenStatus = brokenReport.results[0]?.status;
+  return {
+    file: control.file,
+    line: 1,
+    language: 'rust',
+    platform: 'rust',
+    surface: 'rust-parse',
+    status: controlStatus === 'pass' && brokenStatus === 'fail' ? 'pass' : 'fail',
+    detail:
+      controlStatus === 'pass' && brokenStatus === 'fail'
+        ? 'control passes, injected syntax error fails'
+        : `control=${controlStatus}, injected=${brokenStatus}`,
+  };
+}
+
 function selfTestKotlin(environment) {
   if (!environment.kotlinBindings) {
     return {
@@ -1658,6 +1776,14 @@ function printReport(report, options, environment) {
     } else {
       const version = runCapture(environment.tsc, ['--version']);
       process.stdout.write(`  toolchain: ${version.stdout.trim() || environment.tsc}\n`);
+    }
+  }
+  if (options.languages.includes('rust')) {
+    if (!environment.rustfmt) {
+      process.stdout.write('  toolchain: rustfmt not found\n');
+    } else {
+      const version = runCapture(environment.rustfmt, ['--version']);
+      process.stdout.write(`  toolchain: ${version.stdout.trim() || environment.rustfmt}\n`);
     }
   }
   process.stdout.write('\n');
@@ -1817,6 +1943,7 @@ function main() {
   const typeScriptSnippets = selected.filter((snippet) => snippet.language === 'ts');
   const swiftSnippets = selected.filter((snippet) => snippet.language === 'swift');
   const kotlinSnippets = selected.filter((snippet) => snippet.language === 'kotlin');
+  const rustSnippets = selected.filter((snippet) => snippet.language === 'rust');
 
   if (wasmSnippets.length + typeScriptSnippets.length > 0) {
     const allWasm = [...wasmSnippets, ...typeScriptSnippets.filter((snippet) => snippet.platform === 'wasm')];
@@ -1857,6 +1984,9 @@ function main() {
   }
   if (kotlinSnippets.length > 0) {
     checkKotlinSnippets(report, kotlinSnippets, environment);
+  }
+  if (rustSnippets.length > 0) {
+    checkRustSnippets(report, rustSnippets, environment);
   }
 
   if (options.selfTest) {

@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Added (2026-11-29 — Rust snippets are parse-checked)
+
+- `scripts/check-doc-snippets.mjs` now recognises `rust` and `rs` fences and parses each one with `rustfmt --edition 2021 --emit stdout`, so formatting differences never fail. A statement fragment is wrapped in `fn main` unless it already defines one. The seven Rust snippets under `site/book-src` are checked by default and under `--langs rust --strict`; a missing `rustfmt` is reported as unavailable. Compilation against the SDK crates is a later step.
+
 ### Changed (2026-11-29 — frames share styled geometry instead of cloning it)
 
 - **Breaking for `rustic-maps-rendering` consumers.** `VectorBaseFrame::overlays` is now a `SharedStyledLayers` instead of an `Arc<Vec<MapOverlay>>`, and `MultiSourceVectorFrame::overlays` uses the same type. The frame is assembled from per-tile, per-layer runs shared behind `Arc`s with the scheduler's styled-geometry cache, so a pan onto a changed tile set clones run pointers and never the visible geometry; previously every content-changing frame deep-cloned roughly 46k overlays and their coordinate lists. The runs keep global layer order and flatten to exactly the previous paint sequence, so frame output is unchanged. `SharedStyledLayers` offers `as_layer_slices()` for the layered tessellator, `iter()` for paint order, `runs()` for the shared allocations, and `materialize_flat_overlays()` for the contiguous owned list a consumer may still need. The retained level of a tile zoom fade still rebuilds its overlays through `with_opacity_multiplier` each frame; only that fading level allocates.
