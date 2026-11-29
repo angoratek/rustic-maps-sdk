@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — the React Native workflow checks binding drift once)
+
+- `rn-app-shell` generated the bindings and ran `--check` in its first job, and a separate `rn-binding-drift` job repeated both steps with its own checkout, dependency install and cache. The drift guarantee is unchanged — `--check` regenerates into a temporary tree and compares every generated file — and a React Native change now pays one setup instead of two.
+
 ### Changed (2026-11-29 — tile cache eviction is ordered instead of scanned)
 
 - The encoded-payload pool and the GPU texture cache found their least recently used entry by scanning every entry on each eviction, so a pan that inserted many tiles rescanned the whole cache each time. Both now keep their access stamps in a shared ordered index: the victim is the first ordered entry, and recording a use is one removal plus one insertion. Eviction behaviour is unchanged and the cache tests pass.
