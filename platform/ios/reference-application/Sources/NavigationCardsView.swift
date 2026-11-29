@@ -28,43 +28,67 @@ struct NavigationTurnBannerView: View {
         return ReferenceAppUXColor.accent(theme)
     }
 
-    var body: some View {
+    /// The banner text a screen reader announces when the turn or the
+    /// arrival changes: the distance phrase and the maneuver line, or the
+    /// positive arrival word.
+    private var bannerAnnouncementText: String {
         if showArrivalState {
-            NavigationArrivalBannerView()
-        } else if let instruction = cardStore.instruction {
-            HStack(alignment: .firstTextBaseline, spacing: AppLayout.stackTight) {
-                if let distancePhraseText = ManeuverInstructionPresentation.distancePhraseText(ofActiveManeuver: instruction.activeManeuver) {
-                    Text(distancePhraseText)
-                        .font(ReferenceAppUXFont.maneuverDistance())
-                        .foregroundStyle(ReferenceAppUXColor.textSecondary(theme))
+            return ReferenceApplicationConfiguration.drawerArrivedText
+        }
+        guard let instruction = cardStore.instruction else { return "" }
+        let distancePhrase = ManeuverInstructionPresentation.distancePhraseText(
+            ofActiveManeuver: instruction.activeManeuver
+        )
+        let maneuverText = ManeuverInstructionPresentation.bannerText(
+            ofActiveManeuver: instruction.activeManeuver
+        )
+        return [distancePhrase, maneuverText]
+            .compactMap { $0 }
+            .joined(separator: " ")
+    }
+
+    var body: some View {
+        Group {
+            if showArrivalState {
+                NavigationArrivalBannerView()
+            } else if let instruction = cardStore.instruction {
+                HStack(alignment: .firstTextBaseline, spacing: AppLayout.stackTight) {
+                    if let distancePhraseText = ManeuverInstructionPresentation.distancePhraseText(ofActiveManeuver: instruction.activeManeuver) {
+                        Text(distancePhraseText)
+                            .font(ReferenceAppUXFont.maneuverDistance())
+                            .foregroundStyle(ReferenceAppUXColor.textSecondary(theme))
+                    }
+                    Text(ManeuverInstructionPresentation.bannerText(ofActiveManeuver: instruction.activeManeuver))
+                        .font(ReferenceAppUXFont.maneuver())
+                        .foregroundStyle(ReferenceAppUXColor.textPrimary(theme))
+                        .lineLimit(2)
                 }
-                Text(ManeuverInstructionPresentation.bannerText(ofActiveManeuver: instruction.activeManeuver))
-                    .font(ReferenceAppUXFont.maneuver())
-                    .foregroundStyle(ReferenceAppUXColor.textPrimary(theme))
-                    .lineLimit(2)
+                .padding(AppLayout.panelPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: AppLayout.radiusControl)
+                        .fill(ReferenceAppUXColor.surface(theme))
+                        .shadow(
+                            color: AppLayout.elevationSurfaceColor,
+                            radius: AppLayout.elevationSurfaceRadius,
+                            x: 0,
+                            y: AppLayout.elevationSurfaceOffsetY
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: AppLayout.radiusControl)
+                        .strokeBorder(bannerBorderColor, lineWidth: 1.5)
+                )
+                // The banner's container identifier must not clobber the
+                // composed slots' own accessibility (the distance phrase and
+                // the maneuver line): the container becomes its own
+                // accessibility element that contains them.
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("navigation-turn-banner")
             }
-            .padding(AppLayout.panelPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: AppLayout.radiusControl)
-                    .fill(ReferenceAppUXColor.surface(theme))
-                    .shadow(
-                        color: AppLayout.elevationSurfaceColor,
-                        radius: AppLayout.elevationSurfaceRadius,
-                        x: 0,
-                        y: AppLayout.elevationSurfaceOffsetY
-                    )
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: AppLayout.radiusControl)
-                    .strokeBorder(bannerBorderColor, lineWidth: 1.5)
-            )
-            // The banner's container identifier must not clobber the
-            // composed slots' own accessibility (the distance phrase and
-            // the maneuver line): the container becomes its own
-            // accessibility element that contains them.
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("navigation-turn-banner")
+        }
+        .onChange(of: bannerAnnouncementText) { _, announcedText in
+            AccessibilityAnnouncement.post(announcedText)
         }
     }
 }

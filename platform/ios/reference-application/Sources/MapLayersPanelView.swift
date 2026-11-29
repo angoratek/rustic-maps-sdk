@@ -72,6 +72,7 @@ struct MapLayersCollapsedControl: View {
             }
         }
         .buttonStyle(.plain)
+        .minimumTouchTarget()
         .accessibilityIdentifier("map-layers-control")
         .accessibilityLabel("Map layers")
         .accessibilityValue(
@@ -156,6 +157,7 @@ struct MapLayersPanelView: View {
             }
             .font(ReferenceAppUXFont.bodyStrong())
             .foregroundStyle(ReferenceAppUXColor.accent(theme))
+            .minimumTouchTarget()
             .accessibilityIdentifier("map-layers-close")
         }
     }
@@ -237,6 +239,7 @@ struct MapLayersPanelView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .minimumTouchTarget()
         .disabled(row.disabledReasonText != nil)
         .opacity(row.disabledReasonText == nil ? 1 : 0.45)
         .accessibilityIdentifier(row.identifier)
@@ -329,8 +332,9 @@ struct MapLayersPanelView: View {
         }
     }
 
-    /// The device-location row: its state, the Stop action while the source
-    /// runs, and the reason when it cannot start.
+    /// The device-location row: its state, the Start action while the source
+    /// is off, the Stop action while it runs, and the reason when it cannot
+    /// start.
     private var deviceLocationSection: some View {
         ReferenceControlGroup(groupLabel: "Device location", disabledReason: nil) {
             VStack(alignment: .leading, spacing: AppLayout.stackTight) {
@@ -341,10 +345,23 @@ struct MapLayersPanelView: View {
                         .accessibilityIdentifier("device-location-status")
                     Spacer(minLength: AppLayout.stackTight)
                     if layersState.locationStatus.isSourceRunning {
-                        ReferenceSubtleButton(label: "Stop") {
+                        ReferenceSubtleButton(
+                            label: ReferenceApplicationConfiguration
+                                .deviceLocationStopLabel
+                        ) {
                             applicationModel.stopDeviceLocation()
                         }
                         .accessibilityIdentifier("device-location-stop")
+                    } else if layersState.locationStatus.cannotStartReasonText == nil {
+                        // The state is off: the source can start from the
+                        // same surface that reports it.
+                        ReferenceSubtleButton(
+                            label: ReferenceApplicationConfiguration
+                                .deviceLocationActionLabel
+                        ) {
+                            applicationModel.toggleDeviceLocation()
+                        }
+                        .accessibilityIdentifier("device-location-start")
                     }
                 }
                 if let reasonText = layersState.locationStatus.cannotStartReasonText {

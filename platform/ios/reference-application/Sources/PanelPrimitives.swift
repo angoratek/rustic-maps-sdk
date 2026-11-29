@@ -3,7 +3,31 @@
 //! reason strips and the chip row.
 
 import SwiftUI
+import UIKit
 import MapNativeCoreUI
+
+/// Posts a screen-reader announcement for a dynamic status change (a turn or
+/// arrival banner, the readiness state, an error strip).
+enum AccessibilityAnnouncement {
+    /// Announces the text politely; an empty text is never posted, so a
+    /// state that clears itself does not interrupt the reader with silence.
+    static func post(_ text: String) {
+        guard !text.isEmpty else { return }
+        UIAccessibility.post(notification: .announcement, argument: text)
+    }
+}
+
+extension View {
+    /// Grows the control's touch target to the platform's 44-point minimum
+    /// while leaving the control's visible size unchanged.
+    func minimumTouchTarget() -> some View {
+        frame(
+            minWidth: AppLayout.minimumTouchTargetSize,
+            minHeight: AppLayout.minimumTouchTargetSize
+        )
+        .contentShape(Rectangle())
+    }
+}
 
 /// A floating panel surface: token background, border, radius and the
 /// elevation shadow, with the panel padding inside.
@@ -101,6 +125,7 @@ struct ReferencePrimaryButton: View {
                 )
         }
         .buttonStyle(.plain)
+        .minimumTouchTarget()
     }
 }
 
@@ -180,6 +205,7 @@ struct ReferenceSubtleButton: View {
                 )
         }
         .buttonStyle(.plain)
+        .minimumTouchTarget()
     }
 }
 /// The token-styled switch control: an `accent` capsule track when on, the
@@ -188,6 +214,8 @@ struct ReferenceSubtleButton: View {
 /// invented white pill inside the dark glass panels (§2.1: no color slot
 /// exists outside the token table).
 struct ReferenceSwitchControl: View {
+    /// The switch's accessible name: its visible row title.
+    let title: String
     /// The switch's two-way state binding.
     @Binding var isOn: Bool
 
@@ -243,6 +271,12 @@ struct ReferenceSwitchControl: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // The control is a switch, not a plain button: it names its row and
+        // states its on/off value ("1"/"0") with the toggle trait.
+        .accessibilityLabel(title)
+        .accessibilityValue(isOn ? "1" : "0")
+        .accessibilityAddTraits(.isToggle)
+        .minimumTouchTarget()
     }
 }
 

@@ -36,6 +36,12 @@ struct ReferenceApplicationErrorReport: Equatable {
     /// The failure detail echoed verbatim — never paraphrased, truncated or
     /// swallowed.
     let detailText: String
+
+    /// The one text the error strip exposes to a screen reader: the label
+    /// line, then the verbatim detail.
+    var accessibilityText: String {
+        "\(labelLine). \(detailText)"
+    }
 }
 
 /// The readiness ladder and the error report as one state type

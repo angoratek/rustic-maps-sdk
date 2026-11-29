@@ -55,6 +55,7 @@ struct ProviderSettingsGearControl: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .minimumTouchTarget()
         .accessibilityLabel(ReferenceApplicationConfiguration.settingsControlLabel)
         .accessibilityIdentifier("provider-settings-gear")
     }
@@ -141,6 +142,7 @@ struct ProviderSettingsView: View {
             }
             .font(ReferenceAppUXFont.bodyStrong())
             .foregroundStyle(ReferenceAppUXColor.accent(theme))
+            .minimumTouchTarget()
             .accessibilityIdentifier("provider-settings-close")
         }
     }
@@ -188,6 +190,8 @@ struct ProviderSettingsView: View {
                     .foregroundStyle(ReferenceAppUXColor.textPrimary(theme))
                 Spacer(minLength: AppLayout.stackTight)
                 ReferenceSwitchControl(
+                    title: ReferenceApplicationConfiguration
+                        .rememberCredentialLabel,
                     isOn: Binding(
                         get: {
                             applicationModel.remembersProviderCredential

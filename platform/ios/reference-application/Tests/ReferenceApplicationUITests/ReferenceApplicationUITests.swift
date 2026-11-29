@@ -882,22 +882,24 @@ final class ReferenceApplicationUITests: XCTestCase {
         )
     }
 
-    func testTheHomeSheetPointsToTheLayerPanelForDeviceLocation() throws {
+    func testTheHomeSheetStartsDeviceLocation() throws {
         let application = launchApplication(launchArguments: [
             "-\(Self.launchArgumentSheetHalfState)",
             Self.launchArgumentBooleanTrueValue,
+            "-\(Self.launchArgumentResetRememberedChoices)",
+            Self.launchArgumentBooleanTrueValue,
         ])
-        let locationPointer = elementWithIdentifier(
-            "device-location-pointer", in: application
+        let locationControl = elementWithIdentifier(
+            "device-location-control", in: application
         )
         XCTAssertTrue(
-            locationPointer.waitForExistence(timeout: Self.emulatorFirstReadyTimeoutSeconds),
-            "the half sheet must point at the layer panel for device location"
+            locationControl.waitForExistence(timeout: Self.emulatorFirstReadyTimeoutSeconds),
+            "the half sheet must start device location from the location surface"
         )
         XCTAssertEqual(
-            locationPointer.label,
-            "Device location in Map layers",
-            "the settings row is a one-line pointer to the map's layer panel"
+            locationControl.label,
+            "Show my location",
+            "the location control states that the source is off"
         )
     }
 
@@ -1495,9 +1497,9 @@ final class ReferenceApplicationUITests: XCTestCase {
         )
         closeMapLayersPanel(in: application)
         XCTAssertTrue(
-            elementWithIdentifier("device-location-pointer", in: application)
+            elementWithIdentifier("device-location-control", in: application)
                 .waitForExistence(timeout: Self.settleTimeoutSeconds),
-            "the half sheet's device-location pointer returns after the panel closes"
+            "the half sheet's device-location control returns after the panel closes"
         )
 
         // Without a planned route the control states what it needs instead
@@ -1581,9 +1583,9 @@ final class ReferenceApplicationUITests: XCTestCase {
         )
         dragSheetGrabber(application: application, direction: .up)
         XCTAssertTrue(
-            elementWithIdentifier("device-location-pointer", in: application)
+            elementWithIdentifier("device-location-control", in: application)
                 .waitForExistence(timeout: Self.settleTimeoutSeconds),
-            "the half sheet's device-location pointer returns after the trip"
+            "the half sheet's device-location control returns after the trip"
         )
         XCTAssertEqual(
             elementWithIdentifier("device-navigation-control", in: application).label,

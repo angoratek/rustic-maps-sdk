@@ -202,6 +202,13 @@ struct ReferenceApplicationView: View {
             }
         }
         .padding(.horizontal, dockHorizontalInset)
+        // An error strip appearing or changing is announced politely, so its
+        // provider-echoing detail is never visual-only.
+        .onChange(of: applicationModel.errorReport) { _, newReport in
+            if let newReport {
+                AccessibilityAnnouncement.post(newReport.accessibilityText)
+            }
+        }
     }
 
     /// The §7 banner stack (v2 placement, §7.2): turn banner, then line,

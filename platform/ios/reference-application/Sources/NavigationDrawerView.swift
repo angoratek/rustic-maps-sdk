@@ -85,7 +85,10 @@ struct NavigationDrawerView: View {
                     Text(ReferenceApplicationConfiguration.drawerVoiceToggleLabel)
                         .font(ReferenceAppUXFont.body())
                         .foregroundStyle(ReferenceAppUXColor.textPrimary(theme))
-                    ReferenceSwitchControl(isOn: $applicationModel.isSpeechEnabled)
+                    ReferenceSwitchControl(
+                        title: ReferenceApplicationConfiguration.drawerVoiceToggleLabel,
+                        isOn: $applicationModel.isSpeechEnabled
+                    )
                 }
                 .accessibilityIdentifier("navigation-drawer-voice-toggle")
             }
@@ -112,6 +115,7 @@ struct NavigationDrawerView: View {
                     }
                     .font(ReferenceAppUXFont.bodyStrong())
                     .foregroundStyle(ReferenceAppUXColor.accent(theme))
+                    .minimumTouchTarget()
                     .accessibilityIdentifier("navigation-playback-pause")
                 }
                 Button(ReferenceApplicationConfiguration.drawerExitLabel) {
@@ -119,6 +123,7 @@ struct NavigationDrawerView: View {
                 }
                 .font(ReferenceAppUXFont.bodyStrong())
                 .foregroundStyle(ReferenceAppUXColor.accent(theme))
+                .minimumTouchTarget()
                 .accessibilityIdentifier("navigation-drawer-exit")
             }
         }

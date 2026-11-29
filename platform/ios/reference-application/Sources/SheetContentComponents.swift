@@ -369,6 +369,7 @@ struct HomeSheetSearchContentView: View {
                             Image(systemName: "keyboard.chevron.compact.down")
                                 .font(ReferenceAppUXFont.bodyStrong())
                         }
+                        .minimumTouchTarget()
                         .accessibilityIdentifier("search-keyboard-dismiss")
                         .accessibilityLabel("Hide keyboard")
                     }
@@ -436,6 +437,7 @@ struct HomeSheetSearchContentView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .minimumTouchTarget()
             .disabled(!applicationModel.canPlanRoute
                 || applicationModel.isRouteCalculationRunning)
             .accessibilityIdentifier("plan-route-button")
@@ -506,6 +508,7 @@ struct HomeSheetSearchContentView: View {
                 }
                 .font(ReferenceAppUXFont.bodyStrong())
                 .foregroundStyle(ReferenceAppUXColor.accent(theme))
+                .minimumTouchTarget()
             }
             // This field's own type-ahead (`docs/ReferenceAppUX.md §5.5`):
             // at most the shared row cap, one no-match row, or one inline
@@ -598,6 +601,7 @@ struct HomeSheetSearchContentView: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .minimumTouchTarget()
                 .accessibilityIdentifier("search-result-row")
             }
         }
@@ -662,6 +666,7 @@ struct SearchFieldSuggestionListView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.plain)
+                    .minimumTouchTarget()
                     .accessibilityLabel(place.structuredAddressText)
                     .accessibilityIdentifier(
                         "\(fieldPrefix)-suggestion-row-\(rowIndex)"

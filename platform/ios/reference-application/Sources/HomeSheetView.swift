@@ -174,6 +174,7 @@ struct HomeSheetPeekContentView: View {
                 )
             }
             .buttonStyle(.plain)
+            .minimumTouchTarget()
             .accessibilityIdentifier("home-sheet-peek-search")
             // §1: the peek's action row starts the trip — the planned
             // route's when one was planned, the demo-plan picker's selected
@@ -211,8 +212,8 @@ struct HomeSheetPeekContentView: View {
     }
 }
 
-/// The device-location group: the source's own status and Stop action
-/// live in the map's layer panel, so this row is a one-line pointer there.
+/// The device-location group: the first control starts and stops the
+/// source with the shared "Show my location"/"Hide my location" labels.
 /// The second control drives the planned route's guidance from the same
 /// source's fixes.
 struct DeviceLocationRowView: View {
@@ -224,11 +225,13 @@ struct DeviceLocationRowView: View {
         ReferenceControlGroup(groupLabel: "Location", disabledReason: nil) {
             VStack(alignment: .leading, spacing: AppLayout.stackTight) {
                 ReferenceSubtleButton(
-                    label: "Device location in Map layers"
+                    label: applicationModel.isDeviceLocationActive
+                        ? ReferenceApplicationConfiguration.deviceLocationStopLabel
+                        : ReferenceApplicationConfiguration.deviceLocationActionLabel
                 ) {
-                    applicationModel.openMapLayersPanel(focusDeviceLocation: true)
+                    applicationModel.toggleDeviceLocation()
                 }
-                .accessibilityIdentifier("device-location-pointer")
+                .accessibilityIdentifier("device-location-control")
                 ReferenceSubtleButton(
                     label: applicationModel.isDeviceNavigationActive
                         ? ReferenceApplicationConfiguration.deviceNavigationStopLabel
@@ -293,6 +296,7 @@ struct HomeSheetHalfContentView: View {
                             .foregroundStyle(ReferenceAppUXColor.textPrimary(theme))
                         Spacer(minLength: AppLayout.stackTight)
                         ReferenceSwitchControl(
+                            title: "Simulate off route",
                             isOn: $applicationModel.isOffRouteSimulationActive
                         )
                     }
