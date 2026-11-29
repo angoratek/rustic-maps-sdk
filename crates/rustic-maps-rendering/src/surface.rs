@@ -70,13 +70,14 @@ use crate::overlay::{
     overlay_triangle_vertices_for_layers,
 };
 use crate::renderer::{CLEAR_COLOR_RGBA, ClipSpaceTileVertex, Renderer};
+use crate::reusable_upload_buffer::ReusableUploadBuffer;
 use crate::tile_pipeline::{create_tile_render_pipeline, create_tile_sampler};
 use crate::tile_scheduler::{PreparedTile, TileReadiness};
 use crate::tile_texture_pool::TileTexturePool;
 use image::DynamicImage;
 use wgpu::{
-    AdapterInfo, Buffer, Device, Extent3d, Queue, TexelCopyBufferLayout, TexelCopyTextureInfo,
-    Texture, TextureAspect, TextureUsages,
+    AdapterInfo, Device, Extent3d, Queue, TexelCopyBufferLayout, TexelCopyTextureInfo, Texture,
+    TextureAspect, TextureUsages,
 };
 
 /// GPU format of the uploaded tile textures. The provider tile payloads
@@ -445,6 +446,53 @@ struct SpriteAtlasTextureCacheEntry {
     bind_group: wgpu::BindGroup,
 }
 
+/// The surface renderer's per-pass vertex and index upload slots, one per
+/// draw list a frame can emit. Each slot reuses its allocation across frames
+/// (see [`ReusableUploadBuffer`]), so a steady frame — same camera and same
+/// draw lists — creates no GPU buffer at all.
+#[derive(Default)]
+struct SurfaceFrameBuffers {
+    /// Clip-space tile quads.
+    tile_vertices: ReusableUploadBuffer,
+    /// The two-triangle index pattern of the tile quads.
+    tile_indices: ReusableUploadBuffer,
+    /// Solid-color overlay triangles.
+    overlay_vertices: ReusableUploadBuffer,
+    /// Location-indicator triangles.
+    indicator_vertices: ReusableUploadBuffer,
+    /// Label halo quads.
+    label_halo_vertices: ReusableUploadBuffer,
+    /// Label text quads.
+    label_text_vertices: ReusableUploadBuffer,
+    /// Solid route-reference badge triangles.
+    label_badge_vertices: ReusableUploadBuffer,
+    /// Icon sprite quads.
+    icon_vertices: ReusableUploadBuffer,
+    /// The two-triangle index pattern of the icon quads.
+    icon_indices: ReusableUploadBuffer,
+}
+
+impl SurfaceFrameBuffers {
+    /// Every GPU buffer allocation these slots have made across the
+    /// renderer's frames; a steady frame leaves it unchanged.
+    fn allocation_count(&self) -> usize {
+        [
+            &self.tile_vertices,
+            &self.tile_indices,
+            &self.overlay_vertices,
+            &self.indicator_vertices,
+            &self.label_halo_vertices,
+            &self.label_text_vertices,
+            &self.label_badge_vertices,
+            &self.icon_vertices,
+            &self.icon_indices,
+        ]
+        .into_iter()
+        .map(ReusableUploadBuffer::allocation_count)
+        .sum()
+    }
+}
+
 /// Renders raster tiles to a live `wgpu` surface. Owns the pipelines,
 /// sampler, uploaded-texture cache and the negotiated surface format; the
 /// graphics context is injected, so production code and tests can supply any
@@ -470,6 +518,9 @@ pub struct SurfaceTileRenderer {
     sprite_atlas_texture: Option<SpriteAtlasTextureCacheEntry>,
     tile_sampler: wgpu::Sampler,
     quad_composer: Renderer,
+    /// The per-draw-list upload slots, reused across frames so a steady frame
+    /// allocates no GPU buffer.
+    frame_buffers: SurfaceFrameBuffers,
     /// Uploads still valid for reuse across frames; see
     /// [`GpuTileTextureCache`] for the reuse and staleness model.
     gpu_texture_cache: GpuTileTextureCache,
@@ -526,6 +577,7 @@ impl SurfaceTileRenderer {
             sprite_atlas_texture: None,
             tile_sampler,
             quad_composer: Renderer::default(),
+            frame_buffers: SurfaceFrameBuffers::default(),
             gpu_texture_cache: GpuTileTextureCache::new(
                 crate::gpu_texture_cache::GPU_TILE_TEXTURE_CACHE_DEFAULT_MAXIMUM_BYTES,
             ),
@@ -570,6 +622,13 @@ impl SurfaceTileRenderer {
     /// constrained devices before frames render.
     pub fn gpu_texture_cache_mut(&mut self) -> &mut GpuTileTextureCache {
         &mut self.gpu_texture_cache
+    }
+
+    /// Every GPU vertex and index buffer allocation the renderer has made
+    /// across its frames. The count stops rising once each draw list's
+    /// capacity covers its payload, so a steady frame leaves it unchanged.
+    pub fn gpu_buffer_allocation_count(&self) -> usize {
+        self.frame_buffers.allocation_count()
     }
 
     /// The extent the surface is currently configured to, read from the
@@ -964,23 +1023,24 @@ impl SurfaceTileRenderer {
         // An all-missing frame has no draw list; its buffers would be empty,
         // which `wgpu` buffers cannot represent, so only buffers of a frame
         // that draws are created and the all-missing frame renders as the
-        // clear color alone.
+        // clear color alone. A frame whose draw list its slot already covers
+        // reuses the existing allocation.
         let vertex_buffer = (!fragment_vertices.is_empty()).then(|| {
-            create_filled_buffer(
+            self.frame_buffers.tile_vertices.upload(
                 &device,
                 &queue,
-                &vertex_bytes,
+                "rustic-maps-rendering-surface-tile-vertices",
                 wgpu::BufferUsages::VERTEX,
-                Some("rustic-maps-rendering-surface-tile-vertices"),
+                &vertex_bytes,
             )
         });
         let index_buffer = (!fragment_vertices.is_empty()).then(|| {
-            create_filled_buffer(
+            self.frame_buffers.tile_indices.upload(
                 &device,
                 &queue,
-                &index_bytes,
+                "rustic-maps-rendering-surface-tile-indices",
                 wgpu::BufferUsages::INDEX,
-                Some("rustic-maps-rendering-surface-tile-indices"),
+                &index_bytes,
             )
         });
 
@@ -995,12 +1055,12 @@ impl SurfaceTileRenderer {
             overlay_device_pixel_ratio,
         );
         let overlay_vertex_buffer = (!overlay_vertices.is_empty()).then(|| {
-            create_filled_buffer(
+            self.frame_buffers.overlay_vertices.upload(
                 &device,
                 &queue,
-                &encoded_overlay_vertices(&overlay_vertices),
+                "rustic-maps-rendering-surface-overlay-vertices",
                 wgpu::BufferUsages::VERTEX,
-                Some("rustic-maps-rendering-surface-overlay-vertices"),
+                &encoded_overlay_vertices(&overlay_vertices),
             )
         });
 
@@ -1014,12 +1074,12 @@ impl SurfaceTileRenderer {
             location_indicator_layer,
         );
         let indicator_vertex_buffer = (!indicator_vertices.is_empty()).then(|| {
-            create_filled_buffer(
+            self.frame_buffers.indicator_vertices.upload(
                 &device,
                 &queue,
-                &encoded_overlay_vertices(&indicator_vertices),
+                "rustic-maps-rendering-surface-indicator-vertices",
                 wgpu::BufferUsages::VERTEX,
-                Some("rustic-maps-rendering-surface-indicator-vertices"),
+                &encoded_overlay_vertices(&indicator_vertices),
             )
         });
 
@@ -1037,32 +1097,32 @@ impl SurfaceTileRenderer {
             _ => None,
         };
         let halo_vertex_buffer = (!label_quad_vertices.halo.is_empty()).then(|| {
-            create_filled_buffer(
+            self.frame_buffers.label_halo_vertices.upload(
                 &device,
                 &queue,
-                &encoded_glyph_vertices(&label_quad_vertices.halo),
+                "rustic-maps-rendering-surface-label-halo-vertices",
                 wgpu::BufferUsages::VERTEX,
-                Some("rustic-maps-rendering-surface-label-halo-vertices"),
+                &encoded_glyph_vertices(&label_quad_vertices.halo),
             )
         });
         let text_vertex_buffer = (!label_quad_vertices.text.is_empty()).then(|| {
-            create_filled_buffer(
+            self.frame_buffers.label_text_vertices.upload(
                 &device,
                 &queue,
-                &encoded_glyph_vertices(&label_quad_vertices.text),
+                "rustic-maps-rendering-surface-label-text-vertices",
                 wgpu::BufferUsages::VERTEX,
-                Some("rustic-maps-rendering-surface-label-text-vertices"),
+                &encoded_glyph_vertices(&label_quad_vertices.text),
             )
         });
         // A route-reference badge draws as solid triangles beneath its own
         // text; an unbadged frame creates no buffer and draws nothing.
         let badge_vertex_buffer = (!label_quad_vertices.badge.is_empty()).then(|| {
-            create_filled_buffer(
+            self.frame_buffers.label_badge_vertices.upload(
                 &device,
                 &queue,
-                &encoded_overlay_vertices(&label_quad_vertices.badge),
+                "rustic-maps-rendering-surface-label-badge-vertices",
                 wgpu::BufferUsages::VERTEX,
-                Some("rustic-maps-rendering-surface-label-badge-vertices"),
+                &encoded_overlay_vertices(&label_quad_vertices.badge),
             )
         });
 
@@ -1081,21 +1141,21 @@ impl SurfaceTileRenderer {
         };
         let (icon_vertex_bytes, icon_index_bytes) = icon_quad_vertices.encoded_buffers();
         let icon_vertex_buffer = (!icon_quad_vertices.is_empty()).then(|| {
-            create_filled_buffer(
+            self.frame_buffers.icon_vertices.upload(
                 &device,
                 &queue,
-                &icon_vertex_bytes,
+                "rustic-maps-rendering-surface-icon-vertices",
                 wgpu::BufferUsages::VERTEX,
-                Some("rustic-maps-rendering-surface-icon-vertices"),
+                &icon_vertex_bytes,
             )
         });
         let icon_index_buffer = (!icon_quad_vertices.is_empty()).then(|| {
-            create_filled_buffer(
+            self.frame_buffers.icon_indices.upload(
                 &device,
                 &queue,
-                &icon_index_bytes,
+                "rustic-maps-rendering-surface-icon-indices",
                 wgpu::BufferUsages::INDEX,
-                Some("rustic-maps-rendering-surface-icon-indices"),
+                &icon_index_bytes,
             )
         });
 
@@ -1567,25 +1627,6 @@ fn encoded_overlay_vertices(overlay_vertices: &[ClipSpaceOverlayVertex]) -> Vec<
         }
     }
     vertex_bytes
-}
-
-/// Creates a device buffer pre-filled from host bytes. Verbatim mirror of the
-/// headless renderer's private helper.
-fn create_filled_buffer(
-    device: &Device,
-    queue: &Queue,
-    bytes: &[u8],
-    usage: wgpu::BufferUsages,
-    label: Option<&str>,
-) -> Buffer {
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label,
-        size: bytes.len() as wgpu::BufferAddress,
-        usage: usage | wgpu::BufferUsages::COPY_DST,
-        mapped_at_creation: false,
-    });
-    queue.write_buffer(&buffer, 0, bytes);
-    buffer
 }
 
 /// Picks the surface format the pipelines render in: the first entry of the

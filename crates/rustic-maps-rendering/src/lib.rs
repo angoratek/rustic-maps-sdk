@@ -35,6 +35,7 @@ pub mod prefetch;
 pub mod projection;
 mod recency_order;
 pub mod renderer;
+pub mod reusable_upload_buffer;
 pub mod source_binding;
 pub mod sprite;
 mod style_resource_address;
