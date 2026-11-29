@@ -77,8 +77,9 @@ own error `SDKError`.
 Every failing call reports one of the contract's `SdkError` variants. Kotlin
 throws a `SdkException` subclass, Swift throws the `SdkError` case, React Native
 rejects with an `SdkError` instance, and WebAssembly throws the verbatim reason
-string. The detail string is the verbatim reason and is safe to show to a
-developer. The [FFI contract](udl-contract.md) lists every variant.
+string. The detail string is the verbatim reason, written for a developer;
+show users your own wording. The [FFI contract](udl-contract.md) lists every
+variant.
 
 An SDK call never swallows a failure. The shipped Android and iOS map views
 deliver every failure to their listener or delegate with the wrapper phase it

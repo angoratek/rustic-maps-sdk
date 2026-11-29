@@ -126,7 +126,7 @@ test('archive bytes that fail validation are refused at the load', async ({
   // load is refused typed instead of routing over a graph never loaded.
   const refusal_message = await corrupted_bytes_refusal_message(page);
   expect(refusal_message).toContain('offline graph invalid');
-  expect(refusal_message).toContain('VersionUnsupported');
+  expect(refusal_message).toContain('the archive version is not supported');
 });
 
 // --- The suite's helpers ---

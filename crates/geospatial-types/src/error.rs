@@ -13,6 +13,22 @@ pub enum CacheOperationFailureReason {
     /// A write or eviction could not complete within budget.
     WriteRejected,
 }
+impl std::fmt::Display for CacheOperationFailureReason {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::StoreUnavailable => write!(formatter, "the backing store could not be opened"),
+            Self::RecordCorrupted => {
+                write!(formatter, "a persisted record failed integrity validation")
+            }
+            Self::WriteRejected => {
+                write!(
+                    formatter,
+                    "a write or eviction could not complete within budget"
+                )
+            }
+        }
+    }
+}
 
 /// Underlying cause reported by [`SDKError::OfflineRoutingFailure`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -23,6 +39,18 @@ pub enum OfflineGraphInvalidReason {
     VersionUnsupported,
     /// Referenced node or edge indices fall outside the archive bounds.
     IndexOutOfRange,
+}
+
+impl std::fmt::Display for OfflineGraphInvalidReason {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ArchiveMalformed => {
+                write!(formatter, "the archive header or offsets are malformed")
+            }
+            Self::VersionUnsupported => write!(formatter, "the archive version is not supported"),
+            Self::IndexOutOfRange => write!(formatter, "an archive index is out of range"),
+        }
+    }
 }
 
 /// Every failure path surfaced by the SDK.
@@ -70,10 +98,10 @@ impl std::fmt::Display for SDKError {
                 write!(formatter, "no provider configured for {contract_name}")
             }
             Self::CacheOperationFailure(reason) => {
-                write!(formatter, "cache operation failure: {reason:?}")
+                write!(formatter, "cache operation failure: {reason}")
             }
             Self::OfflineRoutingFailure(reason) => {
-                write!(formatter, "offline graph invalid: {reason:?}")
+                write!(formatter, "offline graph invalid: {reason}")
             }
         }
     }
