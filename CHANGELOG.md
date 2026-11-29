@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the style artifact converter matches the committed documents)
+
+- `scripts/convert-vector-style-artifacts.mjs` reproduces the two committed carto style documents again: a single text fallback is emitted as the plain `get` form, and a symbol layer's `shield` block passes through with the artifact's own number spelling. The converter's `--check` now runs in the `format-and-lint` script job and in `scripts/run-gate.sh`, so the documents and the converter cannot drift apart unnoticed.
+
 ### Added (2026-11-29 — Rust snippets are compile-checked)
 
 - `scripts/check-doc-snippets.mjs` now type-checks every Rust fence against the workspace crates as well as parsing it. The harness generates a standalone crate under `target/docs-snippets/` with one module per fence, path dependencies on the crates the fences import and a copy of the workspace lock, then runs `cargo check --offline` once for the whole set. A fence using `?` is compiled as the body of a `Result` function, and the positioning excerpt receives the same ambient `route` and `pace` context the Swift checker supplies. A compile error names the chapter and line, and `--self-test` proves the checker rejects an injected type error. The check adds no dependency and needs no network access.
