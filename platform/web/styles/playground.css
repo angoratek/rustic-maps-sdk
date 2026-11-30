@@ -549,6 +549,7 @@
         width: var(--map-control-diameter);
         height: var(--map-control-diameter);
         min-height: var(--map-control-diameter);
+        min-width: var(--map-control-diameter);
         padding: 0;
         font-size: 16px;
         font-weight: var(--type-body-strong-weight);
@@ -834,6 +835,7 @@
         width: var(--map-control-diameter);
         height: var(--map-control-diameter);
         min-height: var(--map-control-diameter);
+        min-width: var(--map-control-diameter);
         padding: 0;
         font-size: 18px;
         color: var(--text-primary-color);
