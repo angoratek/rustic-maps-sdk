@@ -104,6 +104,12 @@ pub const VECTOR_STYLE_ID_FIORD_DARK: &str = "fiord-dark";
 /// OpenFreeMap's **Positron** style: the quiet, deliberately monochrome light
 /// palette.
 pub const VECTOR_STYLE_ID_POSITRON_LIGHT: &str = "positron-light";
+/// The streets schema's committed light palette: a fallback this project
+/// authors for tilesets whose provider terms refuse a hosted style document.
+pub const VECTOR_STYLE_ID_STREETS_LIGHT: &str = "streets-light";
+/// The omv schema's committed light palette: a fallback this project authors
+/// for tilesets whose provider terms refuse a hosted style document.
+pub const VECTOR_STYLE_ID_OMV_LIGHT: &str = "omv-light";
 /// The browser SDF coverage probe's measurement fixture: a literal white `I`
 /// at 48 point pixels on black, painted over the committed OpenMapTiles
 /// fixture. It is not a cartographic base map; the probe uses it to isolate
@@ -135,6 +141,12 @@ const POSITRON_LIGHT_STYLE_DOCUMENT_JSON: &str =
 /// The label coverage probe document: one white `I` on black.
 const LABEL_COVERAGE_PROBE_STYLE_DOCUMENT_JSON: &str =
     include_str!("../fixtures/render/styles/vector-style-label-coverage-probe.json");
+/// The streets schema's committed fallback document.
+const STREETS_LIGHT_STYLE_DOCUMENT_JSON: &str =
+    include_str!("../fixtures/render/styles/vector-style-streets-light.json");
+/// The omv schema's committed fallback document.
+const OMV_LIGHT_STYLE_DOCUMENT_JSON: &str =
+    include_str!("../fixtures/render/styles/vector-style-omv-light.json");
 
 /// The style documents a style id can name; `None` names no built-in style.
 fn vector_style_document_json(style_id: &str) -> Option<&'static str> {
@@ -146,6 +158,8 @@ fn vector_style_document_json(style_id: &str) -> Option<&'static str> {
         VECTOR_STYLE_ID_BRIGHT_LIGHT => Some(BRIGHT_LIGHT_STYLE_DOCUMENT_JSON),
         VECTOR_STYLE_ID_FIORD_DARK => Some(FIORD_DARK_STYLE_DOCUMENT_JSON),
         VECTOR_STYLE_ID_POSITRON_LIGHT => Some(POSITRON_LIGHT_STYLE_DOCUMENT_JSON),
+        VECTOR_STYLE_ID_STREETS_LIGHT => Some(STREETS_LIGHT_STYLE_DOCUMENT_JSON),
+        VECTOR_STYLE_ID_OMV_LIGHT => Some(OMV_LIGHT_STYLE_DOCUMENT_JSON),
         VECTOR_STYLE_ID_LABEL_COVERAGE_PROBE => Some(LABEL_COVERAGE_PROBE_STYLE_DOCUMENT_JSON),
         _ => None,
     }
@@ -172,7 +186,8 @@ pub fn vector_tile_style_from_id(
                  {VECTOR_STYLE_ID_CARTO_LIGHT}, {VECTOR_STYLE_ID_CARTO_DARK}, \
                  {VECTOR_STYLE_ID_OPENMAPTILES_LIGHT}, {VECTOR_STYLE_ID_OPENMAPTILES_DARK}, \
                  {VECTOR_STYLE_ID_BRIGHT_LIGHT}, {VECTOR_STYLE_ID_FIORD_DARK}, \
-                 {VECTOR_STYLE_ID_POSITRON_LIGHT}, {VECTOR_STYLE_ID_LABEL_COVERAGE_PROBE}"
+                 {VECTOR_STYLE_ID_POSITRON_LIGHT}, {VECTOR_STYLE_ID_STREETS_LIGHT}, \
+                 {VECTOR_STYLE_ID_OMV_LIGHT}, {VECTOR_STYLE_ID_LABEL_COVERAGE_PROBE}"
             ),
         });
     };

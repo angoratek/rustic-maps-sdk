@@ -145,6 +145,41 @@ fn every_vector_style_names_a_committed_style_or_a_provider_document() {
 }
 
 #[test]
+fn every_committed_fallback_style_names_a_loadable_document() {
+    let mut fallback_count = 0;
+    for provider in registry_providers() {
+        let provider_key = string_field(&provider, "provider_key");
+        let Some(styles) = provider.get("vector_styles").and_then(Value::as_array) else {
+            continue;
+        };
+        for style in styles {
+            let Some(committed_style_id) = style
+                .get("committed_style_id")
+                .and_then(Value::as_str)
+                .map(str::trim)
+            else {
+                continue;
+            };
+            assert!(
+                !committed_style_id.is_empty(),
+                "{provider_key} declares an empty committed_style_id",
+            );
+            vector_tile_style_from_id(committed_style_id).unwrap_or_else(|style_error| {
+                panic!(
+                    "{provider_key} names the committed fallback {committed_style_id:?}, and \
+                     this renderer cannot load it: {style_error}"
+                )
+            });
+            fallback_count += 1;
+        }
+    }
+    assert!(
+        fallback_count > 0,
+        "the registry declares no committed fallback style for a hosted family",
+    );
+}
+
+#[test]
 fn every_vector_descriptor_offers_a_named_style() {
     for provider in registry_providers() {
         let provider_key = string_field(&provider, "provider_key");

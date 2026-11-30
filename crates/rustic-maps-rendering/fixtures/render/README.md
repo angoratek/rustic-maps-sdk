@@ -34,21 +34,24 @@ already exists.
 
 PNG and binary captures rendered in this repository by the golden tests
 (`golden_image.rs`, `demotiles_golden.rs`, `vector_base_golden.rs`,
-`overlay_golden.rs`, `icon_sprite_golden.rs`, `poi_labels_golden.rs`,
-`location_indicator_golden.rs`, `style_transition_golden.rs`). They are the
-reference the renderer compares against within its documented sampler
-tolerance, not inputs from a live service. A golden is rewritten only when a
-test or recorder deliberately asks for it.
+`fallback_styles_golden.rs`, `overlay_golden.rs`, `icon_sprite_golden.rs`,
+`poi_labels_golden.rs`, `location_indicator_golden.rs`,
+`style_transition_golden.rs`). They are the reference the renderer compares
+against within its documented sampler tolerance, not inputs from a live
+service. A golden is rewritten only when a test or recorder deliberately asks
+for it.
 
 ## `styles/` — style documents
 
-The seven built-in style documents plus the browser's label-coverage probe.
-Bright, Fiord and Positron are transcribed from
-`hyperknot/openfreemap-styles` with the attribution and change statement
-`PRD.md` §6 item 8 records; the OSM-Carto-like and OpenMapTiles documents are
-authored in this repository; the probe is a test-only document. The exact
-upstream commit each transcription started from is not recorded, and the
-manifest says so.
+The nine built-in style documents plus the browser's label-coverage probe.
+Bright, Fiord and Positron are transcribed from `hyperknot/openfreemap-styles`
+with the attribution and change statement `PRD.md` §6 item 8 records; the
+OSM-Carto-like, OpenMapTiles, streets-schema and omv-schema documents are
+authored in this repository; the probe is a test-only document. The
+streets-schema and omv-schema documents are this project's own fallbacks for a
+tileset whose provider terms refuse a hosted style document; they carry no
+vendor material. The exact upstream commit each transcription started from is
+not recorded, and the manifest says so.
 
 The seven `vector-style*.json` files directly under `render/` are legacy
 in-repository artifacts retained for the pre-compiler parity tests; each

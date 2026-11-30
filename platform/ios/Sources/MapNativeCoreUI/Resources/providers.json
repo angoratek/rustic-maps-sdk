@@ -217,7 +217,8 @@
           "attribution_text": "© 20XX HERE, XXX",
           "attribution_note": "Replace 20XX with the current year and XXX with the licensee, and refresh the notice within 24 hours.",
           "document_url": "https://assets.vector.hereapi.com/styles/berlin/base/mapbox/tilezen",
-          "note": "The provider's published style; the SDK fetches it with the registered credential and caches it on the device. No vendor copy is committed."
+          "committed_style_id": "omv-light",
+          "note": "The provider's published style; the SDK fetches it with the registered credential and caches it on the device. No vendor copy is committed. When the published resource is refused, committed_style_id names the document this project authors for the same schema, installable without a fetch."
         }
       ],
       "style_resource_hosts": [
@@ -443,7 +444,8 @@
           "theme": "light",
           "attribution_text": "© Mapbox © OpenStreetMap contributors",
           "document_url": "https://api.mapbox.com/styles/v1/mapbox/streets-v11",
-          "note": "The provider's published style; the SDK fetches it with the registered access token and caches it on the device. No vendor copy is committed."
+          "committed_style_id": "streets-light",
+          "note": "The provider's published style; the SDK fetches it with the registered access token and caches it on the device. No vendor copy is committed. When the published resource is refused, committed_style_id names the document this project authors for the same schema, installable without a fetch."
         }
       ],
       "style_resource_hosts": [

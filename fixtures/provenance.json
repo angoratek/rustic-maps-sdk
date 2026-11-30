@@ -1008,7 +1008,7 @@
       "directory": "crates/rustic-maps-rendering/fixtures/render/golden",
       "source": {
         "kind": "generated",
-        "generator": "the rustic-maps-rendering golden tests (golden_image.rs, demotiles_golden.rs, vector_base_golden.rs, overlay_golden.rs, icon_sprite_golden.rs, poi_labels_golden.rs, location_indicator_golden.rs, style_transition_golden.rs)",
+        "generator": "the rustic-maps-rendering golden tests (golden_image.rs, demotiles_golden.rs, vector_base_golden.rs, fallback_styles_golden.rs, overlay_golden.rs, icon_sprite_golden.rs, poi_labels_golden.rs, location_indicator_golden.rs, style_transition_golden.rs)",
         "note": "Reference captures rendered in this repository from the committed tiles, styles and glyphs. The harness compares within its documented sampler tolerance and rewrites a golden only when deliberately asked."
       },
       "recorded": "2026-11-17",
@@ -1027,6 +1027,12 @@
           "name": "maplibre_demotiles_zoom2.png",
           "bytes": 53748,
           "sha256": "d0b07fed0dcc9e59bdd336e45fcf1f6857fc3f786967acfe5a926503b113b43b"
+        },
+        {
+          "name": "omv_zoom6_light_vector_base.png",
+          "bytes": 11630,
+          "sha256": "0d10eb6643ad7ca49cabff947bc43611b76057682fcfc5bd8ba3bd31c21baa4c",
+          "recorded": "2026-11-29"
         },
         {
           "name": "sacramento_region_zoom13_labels.png",
@@ -1154,6 +1160,12 @@
           "sha256": "c6bda804d00f6cf7de2591686fcef064226d934b72288ec86ce53bf6dee379dd"
         },
         {
+          "name": "streets_zoom14_light_vector_base.png",
+          "bytes": 15653,
+          "sha256": "4ccd424d44080059bf924bf3c1a0aec29ef42c498c3edf80f23d76e38147728c",
+          "recorded": "2026-11-29"
+        },
+        {
           "name": "style_transition_cross_fade_half.png",
           "bytes": 10668,
           "sha256": "9ebb7a025a29c5197ed0d3258cb3e1fedf6d15d6d8ba85c79a41ef9bbaa94378"
@@ -1221,9 +1233,29 @@
           }
         },
         {
+          "name": "vector-style-omv-light.json",
+          "bytes": 20712,
+          "sha256": "452ff720b9d75cb8adf8be28876f5b5e18b2f3a186e386575add1c080fe382cb",
+          "source": {
+            "kind": "authored",
+            "note": "The omv-schema light palette, authored in this repository as a committed fallback for a tileset whose provider terms refuse a hosted style document."
+          },
+          "recorded": "2026-11-29"
+        },
+        {
           "name": "vector-style-positron-light.json",
           "bytes": 31774,
           "sha256": "262db62b404dee5e89a40605ef2b3bc33214c06bcea58a08956dd3003ba3e4da"
+        },
+        {
+          "name": "vector-style-streets-light.json",
+          "bytes": 26725,
+          "sha256": "f47d4e5140ef02c7823705c3d77ed3c872c581d2152619cea7387efa31b99bf6",
+          "source": {
+            "kind": "authored",
+            "note": "The streets-schema light palette, authored in this repository as a committed fallback for a tileset whose provider terms refuse a hosted style document."
+          },
+          "recorded": "2026-11-29"
         },
         {
           "name": "vector-style.json",
