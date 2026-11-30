@@ -64,6 +64,36 @@ for (const required_descriptor of [
   }
 }
 
+/** The tile capabilities the base panel offers. */
+const TILE_CAPABILITY_KEYS = Object.freeze(['raster_tiles', 'vector_tiles']);
+
+/** Every descriptor declaring a tile capability the base panel can offer. */
+const tile_base_descriptors = providers_registry.providers.filter(
+  (provider_descriptor) => TILE_CAPABILITY_KEYS.some(
+    (capability_key) =>
+      (provider_descriptor.served_contracts ?? []).includes(capability_key)));
+
+/** The credentialed descriptor serving both tile families. */
+const dual_tile_descriptor = providers_registry.providers.find(
+  (provider_descriptor) =>
+    provider_descriptor.registration_available?.wasm === true
+    && typeof provider_descriptor.credential_label === 'string'
+    && provider_descriptor.credential_label.trim() !== ''
+    && TILE_CAPABILITY_KEYS.every(
+      (capability_key) =>
+        (provider_descriptor.served_contracts ?? []).includes(capability_key)));
+if (dual_tile_descriptor === undefined) {
+  throw new Error(
+    'the registry no longer declares a credentialed provider serving both tile families');
+}
+
+/** Every base row one descriptor renders, raster and vector alike. */
+function base_rows_for(page, provider_descriptor) {
+  return page.locator(
+    '#map-layer-base-rows '
+    + `button[data-provider-key="${provider_descriptor.provider_key}"]`);
+}
+
 /** The panel row one raster descriptor is selected from. */
 function raster_row(page, provider_descriptor) {
   return page.locator(
@@ -341,4 +371,37 @@ test('the keyless live fallback is a named row and its attribution names it', as
     .toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#attribution-notice')).toContainText(
     live_raster_descriptor.attribution_text);
+});
+
+test('every tile provider has a base row and a credentialed tile row states its requirement', async ({
+  page,
+}) => {
+  await page.goto('/?advanced&useProviderFixtures');
+  await waitForMapTestReady(page);
+  await open_map_layers_panel(page);
+
+  // Every descriptor declaring a tile capability is offered as a base row,
+  // whatever backs it: a committed fixture, a live template, or a credential.
+  for (const provider_descriptor of tile_base_descriptors) {
+    expect(
+      await base_rows_for(page, provider_descriptor).count(),
+      `${provider_descriptor.display_name} declares a tile capability`,
+    ).toBeGreaterThan(0);
+  }
+
+  // The credentialed provider serving both tile families renders a raster row
+  // and at least one vector row, and each states the credential it waits for.
+  const dual_raster_row = raster_row(page, dual_tile_descriptor);
+  await expect(dual_raster_row).toContainText(
+    `${dual_tile_descriptor.display_name} · Raster`);
+  const dual_vector_rows = page.locator(
+    '#map-layer-base-rows '
+    + `button[data-provider-key="${dual_tile_descriptor.provider_key}"]`
+    + '[data-tile-mode="vector"]');
+  expect(await dual_vector_rows.count()).toBeGreaterThan(0);
+  const credential_requirement = `Needs ${dual_tile_descriptor.credential_label}`;
+  await expect(dual_raster_row).toContainText(credential_requirement);
+  await expect(dual_raster_row).toBeDisabled();
+  await expect(dual_vector_rows.first()).toContainText(credential_requirement);
+  await expect(dual_vector_rows.first()).toBeDisabled();
 });

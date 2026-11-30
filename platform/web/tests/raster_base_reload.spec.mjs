@@ -143,8 +143,14 @@ test('a provider switch draws the switched-to provider from a cold pool', async 
     .toBeGreaterThan(0);
 
   const provider_request_paths = [];
+  const off_origin_request_urls = [];
+  const harness_origin = new URL(page.url()).origin;
   page.on('request', (request) => {
     const request_url = new URL(request.url());
+    if (request_url.origin !== harness_origin) {
+      off_origin_request_urls.push(request.url());
+      return;
+    }
     if (request_url.pathname.startsWith(`${CREDENTIALED_PROVIDER_ROOT}/`)) {
       provider_request_paths.push(request_url.pathname);
     }
@@ -181,4 +187,15 @@ test('a provider switch draws the switched-to provider from a cold pool', async 
       timeout: RENDERER_READINESS_TIMEOUT_MILLISECONDS,
     })
     .toBeGreaterThan(0);
+
+  // The row installed the registry's provider into the catalog's raster slot,
+  // and every request stayed on the harness origin: the page built no vendor
+  // URL of its own.
+  const raster_registration = await page.evaluate(() =>
+    window.mapTest.providerRegistrations().find(
+      (registration) => registration.contract === 'RasterTiles'));
+  expect(raster_registration.registered).toBe(true);
+  expect(raster_registration.providerKey)
+    .toBe(credentialed_raster_descriptor.provider_key);
+  expect(off_origin_request_urls).toEqual([]);
 });

@@ -4,6 +4,15 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the layers and attribution controls keep their 40-unit diameter)
+
+- The generic action-button rule sets a 44 px minimum width for the touch frame, and the layers and attribution control rules restated only their minimum height, so both circular controls computed 44 px wide. Each now restates the shared design diameter in both dimensions, and the control-diameter case passes again.
+
+### Fixed (2026-11-29 — every offered capability row is titled and every tile provider has a base row)
+
+- The browser settings name the `vector_tiles` capability "Vector tiles" instead of falling back to the registry's raw key, so HERE and Mapbox show a titled Vector tiles row and HERE also shows its Raster tiles row. A registry-driven browser case proves every offered capability row is titled and lists every provider that serves it.
+- The layers control offers every credentialed raster and vector tile provider, not only URL-template sources. A registry-driven browser case proves each descriptor declaring `raster_tiles` or `vector_tiles` renders a base row, that the credentialed provider serving both tile families states its requirement on its raster and vector rows, and that selecting its raster row registers the catalog's raster slot and fetches only from the committed same-origin fixture route.
+
 ### Changed (2026-11-29 — the provider layer moves to 0.6.0 and HERE raster registers)
 
 - Every `everymap-*` dependency is now 0.6.0, whose additions are HERE's raster tile provider and the verbose constructors; no SDK code changed for it. HERE's catalog row declares `raster_tiles` and fills the raster slot with `HereRasterTileProvider` through the existing vendor implementations, with a 30-day tile cache ceiling and a maximum zoom of 20. `platform/providers.json` and its iOS mirror carry the same served contract, cache term, zoom and a Raster Tile API fixture route. A committed neutral PNG and an integration test prove the catalog fills the slot and replays the tile over the loopback fixture server while the observed request carries a redacted `apiKey`. The fixture provenance manifest records provider layer 0.6 / resolved 0.6.0 with all 53 source versions reviewed.
