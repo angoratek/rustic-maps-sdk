@@ -4,6 +4,12 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-11-29 — the browser canvas degrades when it cannot get a WebGPU adapter)
+
+- `BrowserMapView::initialize` now resolves only when the canvas can actually take a frame: it requests the browser WebGPU backend only, refuses an adapter from any other backend, and configures the surface and acquires one frame before returning. A browser that exposes WebGPU but yields no adapter, a browser without `navigator.gpu` whose compiled WebGL2 backend would answer the request, and a browser whose canvas rejects the surface configuration all take the documented 2D tile-grid path instead of reporting a GPU renderer whose frames draw nothing.
+- `platform/web/tests/gpu_adapter_degradation.spec.mjs` installs a null-adapter `navigator.gpu`, a missing `navigator.gpu` and an unconfigurable canvas before any page script runs, and asserts `initialize()` rejects, the readiness ladder never reports `ready`, no sampled mode is `gpu`, and the overlay canvas paints the tile grid.
+- The `wasm-e2e` and release browser jobs run every spec again: the five rendering specs skip through their renderer-mode checks on a runner without a usable adapter instead of being excluded by file.
+
 ### Added (2026-11-29 — committed fallback styles for the streets and omv schemas)
 
 - `streets-light` and `omv-light` are style documents this project authors for the streets and omv vector-tile schemas, committed under the renderer's style fixtures and compiled into `rustic-maps-rendering`. They paint a background, land use, water, boundaries, buildings, roads by class with casing, rail and ferry lines, road names, route shields, place labels and POI labels from each schema's own source layers. They are not vendor documents and carry no vendor material.
