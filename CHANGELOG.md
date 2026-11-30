@@ -4,6 +4,12 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-29 — the React Native declaration and ordinal layers generate from the UDL)
+
+- `platform/rn/scripts/generate-rn-contract.mjs` replaces the ordinal-only generator: it derives the curated bridge's declaration layer (`src/generated/rustic_maps-declarations.ts`), its ordinal layer (`src/generated/rustic_maps-ordinals.ts`) and the iOS JSON codec's ordinal map (`ios/generated/MapsSdkContractOrdinals.generated.swift`) from the frozen UDL. It round-trips every enum's variants and order and every curated record's fields against the generated TypeScript, and the Swift case order against the fresh binding the native build passes it, failing on any disagreement; `generate-rn-bindings.sh --check` compares every output byte-for-byte.
+- `MapsSdk` no longer hand-mirrors the ten contract records it exposes; it imports the generated declaration layer, so a contract field that never reached the bridge is now a generation failure. The iOS JSON codec's hand-written ordinal switches become the generated extensions, and the Android codecs read an enum value from the generated declaration order instead of hand-written ordinal constants, removing the drift that once rejected a valid overlay on iOS.
+- The shared UDL parser now strips a dictionary field's default assignment (`u64? x = null;`), so the generated API reference names those fields instead of reading the default as a field name.
+
 ### Added (2026-11-29 — committed fallback styles for the streets and omv schemas)
 
 - `streets-light` and `omv-light` are style documents this project authors for the streets and omv vector-tile schemas, committed under the renderer's style fixtures and compiled into `rustic-maps-rendering`. They paint a background, land use, water, boundaries, buildings, roads by class with casing, rail and ferry lines, road names, route shields, place labels and POI labels from each schema's own source layers. They are not vendor documents and carry no vendor material.

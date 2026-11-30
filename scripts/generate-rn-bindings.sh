@@ -2,8 +2,8 @@
 # Generates the React Native binding package's sources from the frozen UDL
 # with `ubrn`: the JSI TypeScript + C++ bindings, then the TurboModule glue
 # (`src/NativeRusticMapsSdk.ts`, `src/index.ts`, `cpp/<package>.{h,cpp}`), plus
-# the curated bridge's ordinal layer, which round-trips every UDL enum against
-# the ubrn declaration.
+# the curated bridge's declaration and ordinal layers, which round-trip every
+# UDL enum and record against the ubrn declaration.
 #
 # The generated trees are gitignored build artifacts, so every consumer that
 # needs them (the app build, the jest/TypeScript gate) generates them here
@@ -35,7 +35,11 @@ readonly UNIFFI_NAMESPACE_NAME="rustic_maps"
 readonly GENERATED_TS_DIR="src/generated"
 readonly GENERATED_CPP_DIR="cpp/generated"
 readonly UBRN_COMMAND="${RN_PROJECT_ROOT}/node_modules/.bin/ubrn"
-readonly CONTRACT_ORDINALS_GENERATOR="${RN_PROJECT_ROOT}/scripts/generate-contract-ordinals.mjs"
+readonly CONTRACT_GENERATOR="${RN_PROJECT_ROOT}/scripts/generate-rn-contract.mjs"
+# The generated declaration/ordinal output under `src/generated` travels with
+# the JSI bindings above; the Swift ordinal map lives beside the committed
+# generated Swift binding symlink, so it is its own drift-checked path.
+readonly CONTRACT_SWIFT_ORDINALS_PATH="ios/generated/MapsSdkContractOrdinals.generated.swift"
 
 readonly REAPPPLIED_CMAKE_LIBANDROID_MARKER="find_library(ANDROID_LIB android)"
 
@@ -277,6 +281,7 @@ CURATED_ROOT_EXPORTS
 readonly BINDING_OUTPUT_PATHS=(
     "${GENERATED_TS_DIR}"
     "${GENERATED_CPP_DIR}"
+    "${CONTRACT_SWIFT_ORDINALS_PATH}"
 )
 
 # Everything `generate jsi turbo-module` writes into the package root. The
@@ -332,10 +337,11 @@ generate_bindings_into() {
             --ts-dir "${project_root}/${GENERATED_TS_DIR}" \
             --cpp-dir "${project_root}/${GENERATED_CPP_DIR}"
     )
-    # The curated bridge's ordinal layer comes from the UDL, and the same run
-    # round-trips every UDL enum against the ubrn declaration just generated,
-    # so the two surfaces cannot disagree about an enum's order.
-    node "$CONTRACT_ORDINALS_GENERATOR" \
+    # The curated bridge's declaration and ordinal layers come from the UDL,
+    # and the same run round-trips every UDL enum and record against the ubrn
+    # declaration just generated, so the surfaces cannot disagree about an
+    # enum's order or a record's fields.
+    node "$CONTRACT_GENERATOR" \
         --udl "$FROZEN_UDL_PATH" \
         --project-root "$project_root"
 }
@@ -385,7 +391,8 @@ require_working_tree_generation() {
     local missing=false
     if [ "$run_bindings" = true ]; then
         if [ ! -d "${RN_PROJECT_ROOT}/${GENERATED_TS_DIR}" ] \
-            || [ ! -d "${RN_PROJECT_ROOT}/${GENERATED_CPP_DIR}" ]; then
+            || [ ! -d "${RN_PROJECT_ROOT}/${GENERATED_CPP_DIR}" ] \
+            || [ ! -f "${RN_PROJECT_ROOT}/${CONTRACT_SWIFT_ORDINALS_PATH}" ]; then
             printf 'generate-rn-bindings: no generated JSI bindings at %s; run the generation first\n' \
                 "$RN_PROJECT_ROOT" >&2
             missing=true

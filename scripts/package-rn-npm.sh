@@ -118,6 +118,7 @@ readonly EXPECTED_TARBALL_MEMBERS=(
     "package/ios/RusticMapsSdk.h"
     "package/ios/RusticMapsSdk.mm"
     "package/ios/MapsSdkRusticMapView.swift"
+    "package/ios/generated/MapsSdkContractOrdinals.generated.swift"
     "package/ios/generated/rustic_maps.swift"
     "package/package.json"
     "package/react-native.config.js"

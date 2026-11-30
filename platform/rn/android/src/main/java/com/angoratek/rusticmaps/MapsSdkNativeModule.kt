@@ -75,14 +75,6 @@ class MapsSdkNativeModule(
         private const val BASE_MAP_FAILURE_PHASE: String = "baseMap"
         private const val SURFACE_FAILURE_PHASE: String = "surface"
 
-        /** The generated contract's image-format ordinals (PNG, JPEG). */
-        private const val RASTER_IMAGE_FORMAT_PNG_ORDINAL: Int = 0
-        private const val RASTER_IMAGE_FORMAT_JPEG_ORDINAL: Int = 1
-
-        /** The generated contract's tile-resolution ordinals (standard, retina). */
-        private const val RASTER_TILE_RESOLUTION_STANDARD_ORDINAL: Int = 0
-        private const val RASTER_TILE_RESOLUTION_RETINA_ORDINAL: Int = 1
-
         /** The inclusive zoom-level range a `u8` contract field can carry. */
         private const val MINIMUM_ZOOM_LEVEL: Int = 0
         private const val MAXIMUM_ZOOM_LEVEL: Int = 255
@@ -293,22 +285,12 @@ class MapsSdkNativeModule(
             sourceName = sourceObject.getString("sourceName"),
             minimumZoomLevel = zoomLevelFromJson(sourceObject, "minimumZoomLevel"),
             maximumZoomLevel = zoomLevelFromJson(sourceObject, "maximumZoomLevel"),
-            imageFormat = when (sourceObject.getInt("imageFormat")) {
-                RASTER_IMAGE_FORMAT_PNG_ORDINAL -> RasterImageFormat.PNG
-                RASTER_IMAGE_FORMAT_JPEG_ORDINAL -> RasterImageFormat.JPEG
-                else -> throw IllegalArgumentException(
-                    "unknown raster image format ordinal " +
-                        sourceObject.getInt("imageFormat"),
-                )
-            },
-            tileResolution = when (sourceObject.getInt("tileResolution")) {
-                RASTER_TILE_RESOLUTION_STANDARD_ORDINAL -> RasterTileResolution.STANDARD
-                RASTER_TILE_RESOLUTION_RETINA_ORDINAL -> RasterTileResolution.RETINA
-                else -> throw IllegalArgumentException(
-                    "unknown raster tile resolution ordinal " +
-                        sourceObject.getInt("tileResolution"),
-                )
-            },
+            imageFormat = rasterImageFormatFromOrdinal(
+                sourceObject.getInt("imageFormat"),
+            ),
+            tileResolution = rasterTileResolutionFromOrdinal(
+                sourceObject.getInt("tileResolution"),
+            ),
             userAgent = sourceObject.getString("userAgent"),
             tokenBucketCapacityTokens = optionalDoubleFromJson(
                 sourceObject,
@@ -319,6 +301,28 @@ class MapsSdkNativeModule(
                 "refillTokensPerSecond",
             ),
         )
+    }
+
+    /**
+     * The generated enum entry for a zero-based ordinal. The entry's position
+     * in the generated enum is the contract's ordinal, so no hand-written
+     * mapping can drift from the UDL.
+     */
+    private fun rasterImageFormatFromOrdinal(ordinal: Int): RasterImageFormat {
+        val formats = RasterImageFormat.values()
+        require(ordinal in formats.indices) {
+            "unknown raster image format ordinal $ordinal"
+        }
+        return formats[ordinal]
+    }
+
+    /** The generated tile-resolution entry for a zero-based ordinal. */
+    private fun rasterTileResolutionFromOrdinal(ordinal: Int): RasterTileResolution {
+        val resolutions = RasterTileResolution.values()
+        require(ordinal in resolutions.indices) {
+            "unknown raster tile resolution ordinal $ordinal"
+        }
+        return resolutions[ordinal]
     }
 
     private fun optionalDoubleFromJson(

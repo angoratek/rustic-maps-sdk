@@ -48,13 +48,24 @@ import type {
   TrafficFlowData,
   TrafficIncident,
   TransportationMode,
-  VectorTileSourceLayerCount,
 } from './generated/rustic_maps';
 import { regionDownloadPhasesByOrdinal } from './generated/rustic_maps-ordinals';
 import type {
   PositionSourceFailureReason,
   RegionDownloadPhase,
 } from './generated/rustic_maps-ordinals';
+import type {
+  DevicePositionFix,
+  RegionDefinition,
+  RegionDownloadProgress,
+  RegionRecord,
+  RegionRemovalReport,
+  TileCacheStatistics,
+  TrafficFlowCacheStatistics,
+  UrlTemplateRasterTileSourceDefinition,
+  UrlTemplateVectorTileSource,
+  VectorTileSourceStatus,
+} from './generated/rustic_maps-declarations';
 
 // The curated lower-camel enums come from the UDL-derived ordinal layer, so
 // their names and order cannot drift from the generated bindings.
@@ -62,6 +73,21 @@ export type {
   PositionSourceFailureReason,
   RegionDownloadPhase,
 } from './generated/rustic_maps-ordinals';
+
+// The bridge record shapes come from the UDL-derived declaration layer, so
+// their fields cannot drift from the contract.
+export type {
+  DevicePositionFix,
+  RegionDefinition,
+  RegionDownloadProgress,
+  RegionRecord,
+  RegionRemovalReport,
+  TileCacheStatistics,
+  TrafficFlowCacheStatistics,
+  UrlTemplateRasterTileSourceDefinition,
+  UrlTemplateVectorTileSource,
+  VectorTileSourceStatus,
+} from './generated/rustic_maps-declarations';
 
 // The record types the proxy answers are re-exported beside it, so a
 // consumer imports one module for the SDK handle and its answer shapes.
@@ -95,23 +121,6 @@ export interface SdkRegistrationResult {
 }
 
 /**
- * One device position report on the package's curated surface (the
- * contract's `PositionFix`): the reported coordinate with the source's
- * optional accuracy, course and instant, carrying `null` where the source
- * reported none.
- */
-export interface DevicePositionFix {
-  /** The reported coordinate on the WGS 84 ellipsoid. */
-  coordinate: GeographicCoordinate;
-  /** Radius in meters of the 68% horizontal-accuracy envelope. */
-  horizontalAccuracyMeters: number | null;
-  /** Direction of travel in degrees clockwise from true north. */
-  courseHeadingDegrees: number | null;
-  /** The fix's instant in seconds since the Unix epoch. */
-  timestampSeconds: number | null;
-}
-
-/**
  * A raster image format the base-map contract serves: the generated
  * `RasterImageFormat` enum, whose zero-based values are PNG and JPEG.
  */
@@ -125,131 +134,14 @@ export type UrlTemplateRasterImageFormat = RasterImageFormat;
 export type UrlTemplateTileResolution = RasterTileResolution;
 
 /**
- * One provider-neutral base-map tile source (the contract's
- * `UrlTemplateRasterTileSource` shape): a web-mercator XYZ raster tileset
- * addressed by a `{z}/{x}/{y}` URL template. The values come from the
- * integrator's shared provider registry, never from this package.
- *
- * The name is deliberately distinct from the generated contract record of the
- * same concept: this is the plain JSON shape the proxy sends across the
- * bridge, and a public type may not share the generated record's name.
- */
-export interface UrlTemplateRasterTileSourceDefinition {
-  /** The `{z}/{x}/{y}` URL template the tileset publishes. */
-  urlTemplate: string;
-  /** The tileset's name, used verbatim in every diagnostic it raises. */
-  sourceName: string;
-  /** Lowest zoom level the tileset serves. */
-  minimumZoomLevel: number;
-  /** Highest zoom level the tileset serves. */
-  maximumZoomLevel: number;
-  /** The image format the tileset serves. */
-  imageFormat: UrlTemplateRasterImageFormat;
-  /** The pixel resolution the tileset serves. */
-  tileResolution: UrlTemplateTileResolution;
-  /** The `User-Agent` every tile request carries; empty sends none. */
-  userAgent: string;
-  /**
-   * Immediate tile requests the source admits before pacing starts; omitted
-   * or `null` keeps the SDK's default of eight. Must be finite and at least
-   * one.
-   */
-  tokenBucketCapacityTokens?: number | null;
-  /**
-   * Sustained tile request rate in tokens per second; omitted or `null`
-   * keeps the SDK's default of eight. Must be finite and strictly positive.
-   */
-  refillTokensPerSecond?: number | null;
-}
-
-/**
  * One header every vector tile request carries: the contract's generated
  * `SourceHeader` record, re-exported under the curated bridge name.
  */
 export type SourceHeaderDefinition = SourceHeader;
 
-/**
- * One provider-neutral vector base-map source (the contract's
- * `UrlTemplateVectorTileSource`): a web-mercator XYZ vector tileset
- * addressed by a `{z}/{x}/{y}` URL template, painted with one of the SDK's
- * committed styles. The values come from the integrator's shared provider
- * registry, never from this package.
- */
-export interface UrlTemplateVectorTileSource {
-  /** The `{z}/{x}/{y}` URL template the tileset publishes. */
-  urlTemplate: string;
-  /** The tileset's name, used verbatim in every diagnostic it raises. */
-  sourceName: string;
-  /** The attribution line the tileset's terms (and its style's design) require. */
-  attributionText: string;
-  /** The committed style id the base paints with. */
-  styleId: string;
-  /** Lowest zoom level the tileset serves. */
-  minimumZoomLevel: number;
-  /** Highest zoom level the tileset serves. */
-  maximumZoomLevel: number;
-  /**
-   * Immediate tile requests the source admits before pacing starts; omitted
-   * or `null` keeps the SDK's default of eight. Must be finite and at least
-   * one.
-   */
-  tokenBucketCapacityTokens?: number | null;
-  /**
-   * Sustained tile request rate in tokens per second; omitted or `null`
-   * keeps the SDK's default of eight. Must be finite and strictly positive.
-   */
-  refillTokensPerSecond?: number | null;
-  /**
-   * Terms the tileset's usage policy requires alongside the attribution line;
-   * omitted or `null` declares none.
-   */
-  termsText?: string | null;
-  /**
-   * Values substituted for the template's optional `{s}` placeholder, in the
-   * source's preference order; omitted or `null` when the template has no
-   * `{s}`.
-   */
-  subdomains?: string[] | null;
-  /**
-   * Headers every tile request carries, in the order given; omitted or `null`
-   * sends none. A credential a public template needs belongs here or in the
-   * template itself.
-   */
-  headers?: SourceHeaderDefinition[] | null;
-  /**
-   * Style names or families the tileset is designed to be rendered with, in
-   * the provider's preference order; omitted or `null` when it declares none.
-   */
-  styleHints?: string[] | null;
-}
-
 // The vector base's layer accounting is the generated contract record; the
 // proxy re-exports it so a status consumer imports every shape from here.
 export type { VectorTileSourceLayerCount } from './generated/rustic_maps';
-
-/**
- * The vector base source's status readback (the contract's
- * `VectorTileSourceStatus`): what the view draws a styled base with and
- * what its last resolved frame achieved.
- */
-export interface VectorTileSourceStatus {
-  isConfigured: boolean;
-  styleId: string;
-  sourceName: string;
-  attributionText: string;
-  maximumZoomLevel: number;
-  drawnTileCount: number;
-  failedTileCount: number;
-  lastFailureDetail?: string | null;
-  /** Every unsupported-property diagnostic the installed style produced. */
-  unsupportedPropertyCount: number;
-  /** The distinct unsupported properties, scope-qualified and sorted. */
-  unsupportedPropertyNames: string[];
-  /** The assets that fell back to a degraded draw, sorted. */
-  degradedAssetNames: string[];
-  /** Each referenced source's layer accounting for the last resolved frame. */
-  sourceLayerCounts: VectorTileSourceLayerCount[];
-}
 
 /**
  * The stable rejection code the time-to-live validation carries on both
@@ -311,128 +203,6 @@ export type RegionImageFormat = RasterImageFormat;
  * retina.
  */
 export type RegionTileResolution = RasterTileResolution;
-
-/**
- * One offline region selection: the identity the region is stored under, the
- * area it covers, the zoom range and tile form its stored tiles carry, and the
- * retention the application requests.
- */
-export interface RegionDefinition {
-  /** Stable identifier the region is stored and managed under. */
-  regionId: string;
-  /** Human-readable name for region-listing surfaces. */
-  displayName: string;
-  /** The region's bounding box; boxes never span the antimeridian. */
-  boundingBox: BoundingBox;
-  /** Lowest zoom level downloaded; ranges download coarse-first. */
-  minimumZoomLevel: number;
-  /** Highest zoom level downloaded. */
-  maximumZoomLevel: number;
-  /** Encoded format the stored tile payloads carry. */
-  imageFormat: RegionImageFormat;
-  /** Pixel resolution the stored tile payloads carry. */
-  tileResolution: RegionTileResolution;
-  /**
-   * Requested retention in seconds; null or omitted takes the raster-tiles
-   * category default, clamped to the provider's declared ceiling. Zero is
-   * refused.
-   */
-  timeToLiveSeconds?: number | null;
-}
-
-/** One offline region as it stands on disk. */
-export interface RegionRecord {
-  /** The region's identifier. */
-  regionId: string;
-  /** The region's display name. */
-  displayName: string;
-  /** The recorded area the region covers. */
-  boundingBox: BoundingBox;
-  /** The recorded lowest zoom level. */
-  minimumZoomLevel: number;
-  /** The recorded highest zoom level. */
-  maximumZoomLevel: number;
-  /** The recorded encoded format. */
-  imageFormat: RegionImageFormat;
-  /** The recorded pixel resolution. */
-  tileResolution: RegionTileResolution;
-  /** The retention the region's entries carry, in seconds. */
-  effectiveTimeToLiveSeconds: number;
-  /** Tile fingerprints the region claims membership for. */
-  memberTileCount: number;
-  /** Members whose entries are live on disk right now. */
-  presentTileCount: number;
-  /** Payload bytes of the live members. */
-  presentPayloadBytes: number;
-}
-
-/**
- * One progress report of a region download. The counts are the download's
- * own honest totals, distinguishing tiles fetched from the provider from
- * tiles the store already held.
- */
-export interface RegionDownloadProgress {
-  /** The region this report belongs to. */
-  regionId: string;
-  /** Tiles the region enumerates. */
-  totalTileCount: number;
-  /** Tiles downloaded and refreshed so far. */
-  completedTileCount: number;
-  /** Completed tiles the provider had to fetch. */
-  networkFetchedTileCount: number;
-  /** Completed tiles the store already held. */
-  diskServedTileCount: number;
-  /** The phase this report describes. */
-  phase: RegionDownloadPhase;
-}
-
-/** What a region's explicit deletion removed. */
-export interface RegionRemovalReport {
-  /** Tile entries deleted; never a tile another live region still claims. */
-  removedEntryCount: number;
-  /** Payload bytes those entries carried. */
-  removedPayloadBytes: number;
-}
-
-/**
- * The serving traffic-flow cache's counters beside the budget they obey
- * (`TrafficFlowCacheStatistics` in the contract). The console's cache summary
- * reads them; the hits and misses prove a repeated pane was answered without
- * asking the provider.
- */
-export interface TrafficFlowCacheStatistics {
-  /** Requests answered entirely from fresh cells. */
-  hitCount: number;
-  /** Requests that had to ask the provider for at least one cell. */
-  missCount: number;
-  /** Cells currently held. */
-  entryCount: number;
-  /** Cells dropped to stay inside the entry budget. */
-  evictionCount: number;
-  /** Flow segments currently held across every cell. */
-  segmentCount: number;
-  /** Zoom level the cells are keyed at. */
-  gridZoomLevel: number;
-  /** Cells the cache may hold before evicting. */
-  maximumEntryCount: number;
-  /** Seconds a stored cell stays fresh. */
-  timeToLiveSeconds: number;
-}
-
-/**
- * The installed tile payload cache's exact counters and occupancy
- * (`TileCacheStatistics` in the contract). Both the raster base and the
- * vector base fetch through the same store, so one counter pair covers every
- * payload lookup.
- */
-export interface TileCacheStatistics {
-  /** Payload lookups the store answered without a provider request. */
-  hitCount: number;
-  /** Payload lookups the store could not answer. */
-  missCount: number;
-  /** Bytes currently stored; absent when the store could not be read. */
-  storedByteCount?: number;
-}
 
 /** Receives one progress report of a region download. */
 export type RegionDownloadProgressListener = (

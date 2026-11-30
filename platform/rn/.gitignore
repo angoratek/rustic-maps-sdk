@@ -46,6 +46,9 @@ target/
 /android/src/main/jniLibs/
 /ios/RusticMapsSdk.h
 /ios/RusticMapsSdk.mm
+# The ordinal map the iOS JSON codec compiles is generator output, derived
+# from the frozen UDL beside the generated Swift binding it maps onto.
+/ios/generated/MapsSdkContractOrdinals.generated.swift
 # The staging directory `ubrn build ios --native-bindings` writes the FFI
 # headers and a duplicate Swift binding into before assembling the
 # xcframework; scripts/build-rn.sh removes it after a successful build.
