@@ -131,6 +131,9 @@ crate-type = ["lib", "cdylib", "staticlib"]
 [dev-dependencies]
 # The shared coordinate, viewport, camera and Sacramento fixtures.
 rustic-maps-test-support.workspace = true
+# Parses both UDL files with the real UniFFI reader so the split test compares
+# contract models instead of slicing the contract text.
+rustic-maps-contract-dump = { path = "../rustic-maps-contract-dump" }
 # Path conversions for `uniffi::generate` in the bindings-generation test.
 camino = "1"
 # The `record_demo_routes` example reads and merges the shared reference

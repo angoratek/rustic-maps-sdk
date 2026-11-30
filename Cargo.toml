@@ -16,6 +16,7 @@ members = [
     "crates/rustic-maps-offline-graph-archive",
     "crates/rustic-maps-offline-graph-compiler",
     "crates/rustic-maps-native-core",
+    "crates/rustic-maps-contract-dump",
     "crates/rustic-maps-providers",
     "crates/rustic-maps-web-bindings",
     "crates/rustic-maps-walkthrough",

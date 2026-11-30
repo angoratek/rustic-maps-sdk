@@ -52,6 +52,7 @@ There are no one-off scripts. When a tool stops serving its role, the change tha
 | `mirror-docs-site-tree.test.mjs` | Test: the publish mirror's preserve/replace unit suite. | Script tests, `docs-publication.yml` |
 | `package-rn-npm.sh` | Pipeline step: packs and verifies the React Native npm tarball. | `release.yml`, `assemble-release-artifacts.sh` |
 | `package-web-npm.sh` | Pipeline step: packs and verifies the WebAssembly npm tarball. | `release.yml`, `assemble-release-artifacts.sh` |
+| `regenerate-contract-dump.sh` | Maintainer tool: regenerates the committed contract models from the two UDL files. | Maintainer |
 | `release-plan.mjs` | Pipeline step: the release plan's jobs, assets, assertions and branch rules in one place. | `release.yml` |
 | `release-plan.test.mjs` | Test: the release plan's unit suite. | `release.yml` |
 | `restore-release-artifact.sh` | Pipeline step: re-verifies and republishes one release asset. | `release.yml` |

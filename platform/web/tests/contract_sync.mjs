@@ -1,15 +1,21 @@
 // Contract-sync test: the browser surface is generated from the frozen UniFFI
 // contract, so the gate asserts the two facts a generation drift would break.
 //
-//   1. The committed WebAssembly contract (`src/rustic_maps_wasm.udl`) is
-//      exactly the frozen contract (`src/rustic_maps.udl`) minus the native
-//      surface `MapView` interface and its doc block. Both the wasm
-//      scaffolding and the bindgen consume that one file.
+//   1. The committed WebAssembly contract model
+//      (`platform/contract/rustic_maps_wasm.contract.json`) is exactly the
+//      frozen contract model (`platform/contract/rustic_maps.contract.json`)
+//      minus the native surface `MapView` interface and its members. The
+//      models are produced from the UDL files once by
+//      `rustic-maps-contract-dump`, which reads them with the real UniFFI
+//      parser; this test never parses UDL text.
 //   2. The generated package (`platform/web/generated`) is the published
-//      browser module: it carries the contract entrypoint and namespace, the
-//      wasm-bindgen canvas glue with the distinct `BrowserMapView`, the
-//      stripped contract (no `MapView` in the signature table), and the
-//      workspace version.
+//      browser module: it exports every interface and namespace function the
+//      WebAssembly model declares, carries the wasm-bindgen canvas glue with
+//      the distinct `BrowserMapView`, does not carry the stripped contract
+//      `MapView`, and matches the workspace version.
+//
+// The committed models are kept current by the producer's tests, which the
+// workspace `cargo test` runs and which fail when either dump is stale.
 //
 // Run directly (no server or browser involved); the package must have been
 // built by `scripts/build-wasm2-package.sh`:
@@ -26,75 +32,95 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(TEST_DIRECTORY, '..', '..', '..');
 
-const CONTRACT_DIRECTORY = path.join(
+const FROZEN_MODEL_PATH = path.join(
   REPOSITORY_ROOT,
-  'crates',
-  'rustic-maps-native-core',
-  'src',
+  'platform',
+  'contract',
+  'rustic_maps.contract.json',
 );
-const FROZEN_CONTRACT_PATH = path.join(CONTRACT_DIRECTORY, 'rustic_maps.udl');
-const WASM_CONTRACT_PATH = path.join(CONTRACT_DIRECTORY, 'rustic_maps_wasm.udl');
+const WASM_MODEL_PATH = path.join(
+  REPOSITORY_ROOT,
+  'platform',
+  'contract',
+  'rustic_maps_wasm.contract.json',
+);
 const PACKAGE_DIRECTORY = path.join(REPOSITORY_ROOT, 'platform', 'web', 'generated');
 const NPM_MANIFEST_PATH = path.join(REPOSITORY_ROOT, 'platform', 'web', 'npm', 'package.json');
 const WORKSPACE_MANIFEST_PATH = path.join(REPOSITORY_ROOT, 'Cargo.toml');
 
+/** The schema version the producer emits; a consumer must notice a bump. */
+const CONTRACT_SCHEMA_VERSION = 1;
+/** The contract namespace every binding shares. */
+const CONTRACT_NAMESPACE = 'rustic_maps';
 /** The native surface interface the WebAssembly module does not compile. */
-const SURFACE_INTERFACE_HEADER = 'interface MapView {';
-/** The name the generated contract `MapView` must not reach the browser under. */
-const CONTRACT_SURFACE_INTERFACE_NAME = 'MapView';
+const SURFACE_INTERFACE_NAME = 'MapView';
 /** The distinct wasm-bindgen canvas class the page owns. */
 const BROWSER_CANVAS_CLASS_NAME = 'BrowserMapView';
 
 /**
- * Returns the frozen contract with the native surface interface, and the
- * contiguous `///` documentation directly above it, removed: the split the
- * committed WebAssembly contract records. Mirrors the Rust split test.
- * @param {string} frozen_contract The frozen contract source.
+ * Reads one committed contract model and asserts the document identity.
+ * @param {string} model_path The JSON document path.
+ * @returns {object}
+ */
+function load_contract_model(model_path) {
+  assert.ok(
+    existsSync(model_path),
+    `the contract model ${model_path} is missing; run scripts/regenerate-contract-dump.sh`,
+  );
+  const model = JSON.parse(readFileSync(model_path, 'utf8'));
+  assert.equal(
+    model.schema_version,
+    CONTRACT_SCHEMA_VERSION,
+    `the contract model ${model_path} has an unexpected schema version`,
+  );
+  assert.equal(
+    model.namespace,
+    CONTRACT_NAMESPACE,
+    `the contract model ${model_path} must describe the ${CONTRACT_NAMESPACE} namespace`,
+  );
+  return model;
+}
+
+/**
+ * Returns the model with one interface removed. An interface owns its
+ * constructors and methods in the model, so removing it removes its members.
+ * @param {object} model The frozen contract model.
+ * @param {string} interface_name The interface to remove.
+ * @returns {object}
+ */
+function without_interface(model, interface_name) {
+  const remaining_interfaces = model.interfaces.filter(
+    (interface_) => interface_.name !== interface_name,
+  );
+  assert.equal(
+    remaining_interfaces.length,
+    model.interfaces.length - 1,
+    `the frozen contract must carry exactly one \`${interface_name}\` interface`,
+  );
+  return { ...model, interfaces: remaining_interfaces };
+}
+
+/**
+ * Converts a contract snake_case member name to the camelCase the generated
+ * JavaScript module exports.
+ * @param {string} snake_name The contract name.
  * @returns {string}
  */
-function frozen_contract_without_surface_interface(frozen_contract) {
-  // `str::lines()` in the Rust split test drops the final trailing newline, so
-  // the reconstruction appends exactly one.
-  const lines = frozen_contract.split('\n');
-  if (lines.length > 0 && lines[lines.length - 1] === '') {
-    lines.pop();
-  }
-  const header_indexes = lines
-    .map((line, index) => (line.trim() === SURFACE_INTERFACE_HEADER ? index : -1))
-    .filter((index) => index >= 0);
-  assert.equal(
-    header_indexes.length,
-    1,
-    `the frozen contract must carry exactly one \`${SURFACE_INTERFACE_HEADER}\` interface`,
-  );
-  const header_index = header_indexes[0];
+function camel_case(snake_name) {
+  return snake_name.replace(/_([a-z0-9])/g, (_match, letter) => letter.toUpperCase());
+}
 
-  let start_index = header_index;
-  while (start_index > 0 && lines[start_index - 1].trimStart().startsWith('///')) {
-    start_index -= 1;
-  }
-
-  let depth = 0;
-  let end_index = -1;
-  for (let line_index = header_index; line_index < lines.length; line_index += 1) {
-    const line = lines[line_index];
-    depth += (line.match(/{/g) ?? []).length;
-    depth -= (line.match(/}/g) ?? []).length;
-    if (depth === 0) {
-      end_index = line_index;
-      break;
-    }
-  }
-  assert.ok(end_index >= 0, `the \`${SURFACE_INTERFACE_HEADER}\` interface must close`);
-
-  const stripped = [];
-  for (let line_index = 0; line_index < lines.length; line_index += 1) {
-    if (line_index >= start_index && line_index <= end_index) {
-      continue;
-    }
-    stripped.push(lines[line_index]);
-  }
-  return `${stripped.join('\n')}\n`;
+/**
+ * The class name the generated JavaScript module declares for an interface.
+ * Struct interfaces keep their name; trait and callback interfaces are
+ * generated with an `Impl` suffix because application code implements them.
+ * @param {object} interface_ One model interface.
+ * @returns {string}
+ */
+function generated_interface_class_name(interface_) {
+  return interface_.implementation === 'struct'
+    ? interface_.name
+    : `${interface_.name}Impl`;
 }
 
 /** The workspace version from the root manifest. */
@@ -105,26 +131,18 @@ function workspace_version() {
   return version_match[1];
 }
 
-/** Asserts the stripped WebAssembly contract is the frozen contract's split. */
+/** Asserts the WebAssembly model is the frozen model minus the surface interface. */
 function assert_wasm_contract_is_the_split() {
-  const frozen_contract = readFileSync(FROZEN_CONTRACT_PATH, 'utf8');
-  const wasm_contract = readFileSync(WASM_CONTRACT_PATH, 'utf8');
-  assert.equal(
-    wasm_contract,
-    frozen_contract_without_surface_interface(frozen_contract),
-    'src/rustic_maps_wasm.udl must be regenerated from src/rustic_maps.udl: it is '
-      + 'the frozen contract with the `MapView` interface and its doc block removed',
+  const frozen_model = load_contract_model(FROZEN_MODEL_PATH);
+  const wasm_model = load_contract_model(WASM_MODEL_PATH);
+  assert.deepStrictEqual(
+    wasm_model,
+    without_interface(frozen_model, SURFACE_INTERFACE_NAME),
+    'platform/contract/rustic_maps_wasm.contract.json must be '
+      + 'platform/contract/rustic_maps.contract.json without the '
+      + `\`${SURFACE_INTERFACE_NAME}\` interface: regenerate the models with `
+      + 'scripts/regenerate-contract-dump.sh',
   );
-  assert.ok(
-    !wasm_contract.includes(SURFACE_INTERFACE_HEADER),
-    'the WebAssembly contract must not carry the native surface interface',
-  );
-  for (const declaration of ['interface MapSdk', 'interface MapCamera', 'interface Navigator']) {
-    assert.ok(
-      wasm_contract.includes(declaration),
-      `the WebAssembly contract must keep ${declaration}`,
-    );
-  }
 }
 
 /** Asserts the generated package carries the published browser surface. */
@@ -152,18 +170,26 @@ function assert_generated_package_identity() {
     'the generated entrypoint exports uniffiInitAsync',
   );
 
+  const wasm_model = load_contract_model(WASM_MODEL_PATH);
   const contract_text = readFileSync(path.join(PACKAGE_DIRECTORY, 'rustic_maps.js'), 'utf8');
-  for (const surface_fragment of [
-    'class MapSdk',
-    'class MapCamera',
-    'class Navigator',
-    'getSdkCompiledVersion',
-  ]) {
+  for (const interface_ of wasm_model.interfaces) {
+    const class_name = generated_interface_class_name(interface_);
     assert.ok(
-      contract_text.includes(surface_fragment),
-      `the generated contract module carries ${surface_fragment}`,
+      contract_text.includes(`class ${class_name}`),
+      `the generated contract module carries the ${class_name} interface`,
     );
   }
+  for (const function_ of wasm_model.functions) {
+    const exported_name = camel_case(function_.name);
+    assert.ok(
+      contract_text.includes(exported_name),
+      `the generated contract module exports the ${exported_name} function`,
+    );
+  }
+  assert.ok(
+    !contract_text.includes(`class ${SURFACE_INTERFACE_NAME}`),
+    `the generated contract module must not carry the stripped ${SURFACE_INTERFACE_NAME} interface`,
+  );
 
   const canvas_text = readFileSync(path.join(PACKAGE_DIRECTORY, 'rustic_maps_bg.js'), 'utf8');
   assert.ok(
@@ -172,15 +198,15 @@ function assert_generated_package_identity() {
   );
 
   // The signature table names every contract member the module must export; a
-  // `MapView` entry means the generation read the frozen contract instead of
-  // the stripped WebAssembly one.
+  // `MapView` entry means the generation read the frozen UDL instead of the
+  // stripped WebAssembly one.
   const signature_table_text = readFileSync(
     path.join(PACKAGE_DIRECTORY, 'rustic_maps-ffi.js'),
     'utf8',
   );
   assert.ok(
-    !new RegExp(`\\b${CONTRACT_SURFACE_INTERFACE_NAME}\\b`).test(signature_table_text),
-    'the generated signature table must not name the stripped contract MapView',
+    !new RegExp(`\\b${SURFACE_INTERFACE_NAME}\\b`).test(signature_table_text),
+    `the generated signature table must not name the stripped ${SURFACE_INTERFACE_NAME} interface`,
   );
 
   const manifest = JSON.parse(readFileSync(NPM_MANIFEST_PATH, 'utf8'));

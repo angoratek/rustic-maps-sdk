@@ -1,0 +1,17 @@
+[package]
+name = "rustic-maps-contract-dump"
+description = "Parse the frozen UniFFI contract once and emit the stable JSON model the contract-sync gates read"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+anyhow = "1"
+serde.workspace = true
+serde_json.workspace = true
+# The real UniFFI UDL reader; the same release the binding crate compiles the
+# contract with, so the dump cannot describe a different grammar.
+uniffi_meta = "0.31.2"
+uniffi_udl = "0.31.2"
