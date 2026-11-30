@@ -338,17 +338,28 @@ final class ReferenceApplicationScreenshotCaptureTest: XCTestCase {
         // The panel scrolls on a phone: the open frame shows its last base
         // rows with the traffic, overlays, clear and device-location sections
         // below them, so every section and the clear action are in one frame.
-        dragSheetUp(byFraction: 0.5, in: panel)
-        dragSheetUp(byFraction: 0.25, in: panel)
-        Thread.sleep(forTimeInterval: Self.settleTimeoutSeconds / 3)
+        // The registry now declares a row for every tile provider, so the
+        // sheet is longer than two fixed drags assume; keep dragging until
+        // the last two controls are actually hittable, with a bounded retry
+        // so an unreachable panel still fails loudly.
+        let deviceLocationRow = elementWithIdentifier(
+            "device-location-status", in: application
+        )
+        let clearOverlaysAction = elementWithIdentifier(
+            "map-layer-clear-overlays", in: application
+        )
+        for _ in 0..<6 where !(deviceLocationRow.isHittable
+            && clearOverlaysAction.isHittable)
+        {
+            panel.swipeUp()
+            Thread.sleep(forTimeInterval: Self.settleTimeoutSeconds / 6)
+        }
         XCTAssertTrue(
-            elementWithIdentifier("device-location-status", in: application)
-                .isHittable,
+            deviceLocationRow.isHittable,
             "the device-location row must land in the open frame",
         )
         XCTAssertTrue(
-            elementWithIdentifier("map-layer-clear-overlays", in: application)
-                .isHittable,
+            clearOverlaysAction.isHittable,
             "the clear action must land in the open frame",
         )
         Thread.sleep(forTimeInterval: Self.frameSettleSeconds)
