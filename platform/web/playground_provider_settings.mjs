@@ -819,6 +819,7 @@ export function installProviderSettingsPhase7(runtime) {
     traffic_flow: 'Traffic flow',
     elevation: 'Elevation',
     raster_tiles: 'Raster tiles',
+    vector_tiles: 'Vector tiles',
   });
 
   // The routing row's id suffix, shared by its endpoint and next-step lines.

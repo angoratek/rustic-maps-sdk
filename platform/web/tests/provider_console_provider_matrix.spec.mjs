@@ -320,6 +320,28 @@ const REGISTRABLE_DESCRIPTORS = PROVIDERS_REGISTRY.providers.filter(
   is_registrable_in_browser,
 );
 
+/** The tile capabilities the settings provider picker offers. */
+const TILE_CAPABILITY_KEYS = Object.freeze(['raster_tiles', 'vector_tiles']);
+
+/**
+ * The descriptors the settings picker can offer for one capability: the page
+ * reads the registry's wasm availability, not the dispatch key the route
+ * matrix needs.
+ */
+function settings_capability_descriptors(capability_key) {
+  return PROVIDERS_REGISTRY.providers.filter(
+    (descriptor) => descriptor.registration_available?.wasm === true
+      && (descriptor.served_contracts ?? []).includes(capability_key),
+  );
+}
+
+/** Every capability the settings picker offers, deduplicated. */
+const OFFERED_CAPABILITY_KEYS = Object.freeze([...new Set(
+  PROVIDERS_REGISTRY.providers
+    .filter((descriptor) => descriptor.registration_available?.wasm === true)
+    .flatMap((descriptor) => descriptor.served_contracts ?? []),
+)]);
+
 /**
  * One case per supported fixture route, grouped by the route's own registry
  * `contract`. A served contract with a route the browser cannot request, or
@@ -630,6 +652,61 @@ for (const provider_case of PROVIDER_ROUTE_CASES) {
     request.assertParsedResult(parsed_result, fixture_bytes);
   });
 }
+
+// The settings surface offers one row per capability a registrable descriptor
+// serves. Each row's title is a consumer name, never the registry's raw
+// snake-case key, and each row's picker lists every registrable provider that
+// serves it. The tile rows are the ones this suite proves: a provider serving
+// both tile families is offered under both, and a vector-only provider under
+// the vector row.
+test('the settings capability rows title every offered capability and list every registrable provider', async ({
+  page,
+}) => {
+  for (const capability_key of OFFERED_CAPABILITY_KEYS) {
+    const title = page.locator(
+      `#capability-provider-row-${capability_key} .capability-provider-title`);
+    await expect(title).toHaveCount(1);
+    const title_text = (await title.textContent()).trim();
+    // A missing display name would fall back to the raw contract key.
+    expect(title_text).not.toBe(capability_key);
+    expect(title_text).not.toContain('_');
+    expect(title_text).not.toBe('');
+    const picker = page.locator(
+      `#capability-provider-select-${capability_key}`);
+    for (const descriptor of settings_capability_descriptors(capability_key)) {
+      await expect(picker.locator(
+        `option[data-provider-key="${descriptor.provider_key}"]`)).toHaveCount(1);
+    }
+  }
+
+  // The tile rows use their consumer names, not `raster_tiles`/`vector_tiles`.
+  await expect(page.locator(
+    '#capability-provider-row-raster_tiles .capability-provider-title'))
+    .toHaveText('Raster tiles');
+  await expect(page.locator(
+    '#capability-provider-row-vector_tiles .capability-provider-title'))
+    .toHaveText('Vector tiles');
+
+  // The provider serving both tile families appears in both pickers, and a
+  // vector-only provider appears in the vector picker.
+  const both_tile_descriptor = settings_capability_descriptors('raster_tiles')
+    .find((descriptor) => TILE_CAPABILITY_KEYS.every(
+      (capability_key) => (descriptor.served_contracts ?? []).includes(capability_key)));
+  const vector_only_descriptor = settings_capability_descriptors('vector_tiles')
+    .find((descriptor) => !(descriptor.served_contracts ?? []).includes('raster_tiles'));
+  expect(both_tile_descriptor).toBeDefined();
+  expect(vector_only_descriptor).toBeDefined();
+  for (const capability_key of TILE_CAPABILITY_KEYS) {
+    await expect(page.locator(
+      `#capability-provider-select-${capability_key} ` +
+      `option[data-provider-key="${both_tile_descriptor.provider_key}"]`))
+      .toHaveCount(1);
+  }
+  await expect(page.locator(
+    '#capability-provider-select-vector_tiles ' +
+    `option[data-provider-key="${vector_only_descriptor.provider_key}"]`))
+    .toHaveCount(1);
+});
 
 for (const provider_gap of PROVIDER_CONTRACT_GAPS) {
   const { descriptor, contract, reason } = provider_gap;
