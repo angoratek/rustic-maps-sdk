@@ -126,11 +126,15 @@ Style and source surfaces:
   `UrlTemplateVectorTileSource.style_id` in
   `crates/rustic-maps-native-core/src/rustic_maps.udl`, and the
   `vectorTileOverlayDescriptorsForStyle` wasm export in
-  `crates/rustic-maps-web-bindings/src/vector_layer.rs`. Seven cartographic ids exist
-  (`carto-light`, `carto-dark`, `openmaptiles-light`, `openmaptiles-dark`,
-  `bright-light`, `fiord-dark`, `positron-light`). An eighth, `label-coverage-probe`, is
-  a measurement fixture: one literal white `I` at 48 point pixels on black, used by the
-  browser SDF edge probe.
+  `crates/rustic-maps-web-bindings/src/vector_layer.rs`. Nine cartographic ids
+  exist (`carto-light`, `carto-dark`, `openmaptiles-light`,
+  `openmaptiles-dark`, `bright-light`, `fiord-dark`, `positron-light`,
+  `streets-light`, `omv-light`). The last two are this project's committed
+  fallbacks for the streets and omv schemas: a provider entry names them as its
+  `committed_style_id`, and an application installs one through the
+  committed-style member when the provider's hosted document is refused. A
+  tenth id, `label-coverage-probe`, is a measurement fixture: one literal white
+  `I` at 48 point pixels on black, used by the browser SDF edge probe.
 - `platform/providers.json` names each provider's tile URL, attribution, fixture routes
   and style ids. Provider URLs never enter the renderer.
 - Background is a flat clear color. Mercator is the only projection.
@@ -143,7 +147,9 @@ Goldens that keep their meaning through the migration:
 `sacramento_region_zoom9_carto_light.png`, `sacramento_zoom14_place_labels.png`,
 `sacramento_zoom14_road_names.png`, `line_semantics_strokes.png` (the line cap/join/dash
 set), `maplibre_demotiles_zoom2.png` and `world_zoom2_demotiles.png` (the demotiles
-scene), and the raster goldens that compose with the vector base.
+scene), the streets- and omv-schema fallback frames
+(`streets_zoom14_light_vector_base.png`, `omv_zoom6_light_vector_base.png`), and the
+raster goldens that compose with the vector base.
 
 The harness tolerates GPU sampler differences (mean absolute error 2.0, outlier channel
 error 24.0 over at most 2 percent of pixels). Missing goldens are written only with

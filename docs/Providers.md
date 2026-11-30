@@ -374,8 +374,10 @@ The HERE vector source shows every seam a second provider repeats.
    `MapSdk::configure_provider(ProviderContract::VectorTiles, "here", credential)` or
    `configure_provider_set("here", credential)`. It paints the base with
    `MapView::set_provider_vector_tile_source_from_document(ProviderVectorTileSource {
-   provider_key: "here", style_id: "omv-light" }, document_url)`, because the committed
-   styles target OpenMapTiles and Carto and HERE serves OMV. The view checks the
+   provider_key: "here", style_id: "omv-light" }, document_url)`, because the hosted
+   document matches the OMV tileset the provider serves. The committed `omv-light`
+   fallback installs the same schema through the committed-style member when the hosted
+   resource is refused. The view checks the
    selected provider key, takes `required_vector_tile_provider()`, reads
    `source_descriptor()`, fetches the document through
    `style_resource_client(provider_key)` (the provider client applies the credential
@@ -616,13 +618,18 @@ A provider with `raster_tiles` becomes a raster base and one with `vector_tiles`
 vector base; the row states the credential state and attribution. A vendor family
 installs through the document member once its credential is applied.
 
-| Key | Base | Style family | Style ids | Style document | Max zoom |
-|---|---|---|---|---|---|
-| `openstreetmap` | Raster | — | — | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | 19 |
-| `osmus` | Vector | `carto` | `carto-light`, `carto-dark` | Committed | 15 |
-| `openfreemap` | Vector | `openmaptiles` | `bright-light`, `fiord-dark`, `positron-light` | Committed | 14 |
-| `here` | Vector | `omv` | `omv-light` (HERE Base) | `https://assets.vector.hereapi.com/styles/berlin/base/mapbox/tilezen` | 17 |
-| `mapbox` | Vector | `streets` | `streets-light` (Mapbox Streets) | `https://api.mapbox.com/styles/v1/mapbox/streets-v11` | 22 |
+| Key | Base | Style family | Style ids | Style document | Committed fallback | Max zoom |
+|---|---|---|---|---|---|---|
+| `openstreetmap` | Raster | — | — | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | — | 19 |
+| `osmus` | Vector | `carto` | `carto-light`, `carto-dark` | Committed | — | 15 |
+| `openfreemap` | Vector | `openmaptiles` | `bright-light`, `fiord-dark`, `positron-light` | Committed | — | 14 |
+| `here` | Vector | `omv` | `omv-light` (HERE Base) | `https://assets.vector.hereapi.com/styles/berlin/base/mapbox/tilezen` | `omv-light` | 17 |
+| `mapbox` | Vector | `streets` | `streets-light` (Mapbox Streets) | `https://api.mapbox.com/styles/v1/mapbox/streets-v11` | `streets-light` | 22 |
+
+A style entry that carries a `document_url` may also carry a `committed_style_id`. The
+field names the document this project authors for the same schema; it is compiled into
+the SDK, so an application installs it through the committed-style member with no fetch
+when the provider's hosted resource is refused.
 
 The keyless URL-template providers keep the committed OpenMapTiles and Carto documents:
 Bright, Fiord, Positron and Carto, with style ids `bright-light`, `fiord-dark`,
@@ -632,9 +639,10 @@ Bright, Fiord, Positron and Carto, with style ids `bright-light`, `fiord-dark`,
 
 ### Loading the provider's own style document
 
-The committed styles target OpenMapTiles and Carto; HERE serves OMV and Mapbox serves
-Streets, so those tiles need the vendor's own style. The document is fetched through the
-provider's authenticated style-resource client, registered beside the provider
+The committed cartographic styles target the OpenMapTiles and Carto schemas, and the
+committed fallbacks add the Streets and OMV schemas. A provider whose terms permit a
+hosted document still serves its own style through the provider's authenticated
+style-resource client, registered beside the provider
 (`VendorImplementations.style_resources`).
 `rustic_maps_core::StyleResourceClient::fetch_style_resource(url)` is the SDK-side
 contract; the vendor client applies its authentication provider, transport, token
@@ -702,6 +710,31 @@ A glyph or sprite failure degrades labels or icons, never the base:
 - A style without a sprite, or an unfetchable index or sheet, draws text without icons.
 - Where terms refuse hosted resources, the provider keeps a committed style document in
   that schema.
+
+### Committed per-schema fallbacks
+
+A style entry may name a `committed_style_id` beside its hosted `document_url`. That id
+is a document this project authors for the same schema, compiled into the SDK: the
+streets schema (`streets-light`) and the omv schema (`omv-light`). A provider entry names
+one when its terms may refuse a hosted style resource or when an application chooses not
+to fetch one.
+
+The committed document is host-bound: its source declares no fetch address, so
+installing it through `MapView::set_provider_vector_tile_source` parses it locally and
+fetches no style resource. Its text draws through the SDK's embedded Latin range; without
+a sprite it draws labels and no icons. The streets document paints background, land use,
+water, waterway, aeroway, administrative boundaries, buildings, roads by class with
+casing, rail, road names, route shields, place labels and POI labels from the schema's
+`landuse`, `landuse_overlay`, `water`, `waterway`, `aeroway`, `admin`, `building`,
+`road`, `place_label` and `poi_label` layers. The omv document paints background, earth,
+land use, water, boundaries, buildings, roads by `kind` and `kind_detail` with casing,
+rail, ferries, paths, road names, route shields, place labels and POI labels from the
+schema's `earth`, `landuse`, `water`, `boundaries`, `building`, `roads`, `places` and
+`pois` layers.
+
+The goldens `streets_zoom14_light_vector_base.png` and
+`omv_zoom6_light_vector_base.png` pin one frame per schema, and a selection test proves
+each document installs without a fetch.
 
 ### Style and tileset must agree
 

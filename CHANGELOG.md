@@ -4,6 +4,12 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Added (2026-11-29 — committed fallback styles for the streets and omv schemas)
+
+- `streets-light` and `omv-light` are style documents this project authors for the streets and omv vector-tile schemas, committed under the renderer's style fixtures and compiled into `rustic-maps-rendering`. They paint a background, land use, water, boundaries, buildings, roads by class with casing, rail and ferry lines, road names, route shields, place labels and POI labels from each schema's own source layers. They are not vendor documents and carry no vendor material.
+- A hosted style entry may now name a `committed_style_id`. The entry keeps its provider `document_url`, and the committed id names the document an application installs through the committed-style member when the published resource is refused; selection fetches no style resource and no tile. `platform/providers.json` and its iOS mirror declare the field for the two hosted families.
+- Two goldens pin one frame per schema through the existing golden harness: `streets_zoom14_light_vector_base.png` from the committed streets-schema tile and `omv_zoom6_light_vector_base.png` from the committed omv-schema tile. A registry test proves every declared fallback loads, and a selection test proves each installs with a zero fetch count.
+
 ### Fixed (2026-11-29 — the layers and attribution controls keep their 40-unit diameter)
 
 - The generic action-button rule sets a 44 px minimum width for the touch frame, and the layers and attribution control rules restated only their minimum height, so both circular controls computed 44 px wide. Each now restates the shared design diameter in both dimensions, and the control-diameter case passes again.
