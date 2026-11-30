@@ -334,6 +334,12 @@ main() {
     echo "==> building the Rust xcframework the iOS pod vendors and its shared Swift binding"
     build_ios_rust_framework
 
+    echo "==> verifying the generated Swift ordinal map against the fresh binding"
+    node "${RN_PROJECT_ROOT}/scripts/generate-rn-contract.mjs" \
+        --udl "${FROZEN_UDL_PATH}" \
+        --project-root "${RN_PROJECT_ROOT}" \
+        --swift-binding "${RN_PROJECT_ROOT}/ios/generated/rustic_maps.swift"
+
     echo "==> type-checking the pod's Swift sources against the generated bindings"
     "${REPO_ROOT}/scripts/check-rn-pod-swift.sh"
 

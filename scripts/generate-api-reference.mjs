@@ -581,7 +581,11 @@ function parseDictionaryBlock(bodyLines) {
       declaration += ` ${bodyLines[index].trim()}`;
     }
     const withoutSemicolon = declaration.trim().replace(/;$/u, '');
-    const match = withoutSemicolon.match(/^(.+?)\s+([A-Za-z_]\w*)$/u);
+    // A dictionary field may carry a default assignment (`u64? x = null;`).
+    // The declaration's type and name end before it; the default is not part
+    // of the field's shape.
+    const withoutDefault = withoutSemicolon.replace(/\s*=[\s\S]*$/u, '');
+    const match = withoutDefault.match(/^(.+?)\s+([A-Za-z_]\w*)$/u);
     if (match === null) {
       throw new Error(`could not parse dictionary field "${withoutSemicolon}"`);
     }

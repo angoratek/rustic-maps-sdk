@@ -21,6 +21,7 @@ readonly RN_ROOT="${REPO_ROOT}/platform/rn"
 readonly GENERATED_BINDINGS="${RN_ROOT}/ios/generated/rustic_maps.swift"
 readonly VENDORED_FRAMEWORK_HEADERS="${RN_ROOT}/AngoratekRusticMapsSdkFramework.xcframework/ios-arm64-simulator/Headers"
 readonly SWIFT_POD_SOURCES=(
+    "${RN_ROOT}/ios/generated/MapsSdkContractOrdinals.generated.swift"
     "${RN_ROOT}/ios/MapsSdkRusticMapView.swift"
     "${RN_ROOT}/ios/MapsSdkNativeJson.swift"
     "${RN_ROOT}/ios/MapsSdkMapHostView.swift"

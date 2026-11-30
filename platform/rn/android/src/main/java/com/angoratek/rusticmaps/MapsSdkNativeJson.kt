@@ -300,22 +300,19 @@ object MapsSdkNativeJson {
     /** Decodes one region definition from the region object. */
     fun regionDefinitionFromJson(regionJson: String): RegionDefinition {
         val regionObject = JSONObject(regionJson)
-        val imageFormat = when (regionObject.getInt("imageFormat")) {
-            RASTER_IMAGE_FORMAT_PNG_ORDINAL -> RasterImageFormat.PNG
-            RASTER_IMAGE_FORMAT_JPEG_ORDINAL -> RasterImageFormat.JPEG
-            else -> throw IllegalArgumentException(
-                "unknown raster image format ordinal " +
-                    regionObject.getInt("imageFormat"),
-            )
-        }
-        val tileResolution = when (regionObject.getInt("tileResolution")) {
-            RASTER_TILE_RESOLUTION_STANDARD_ORDINAL -> RasterTileResolution.STANDARD
-            RASTER_TILE_RESOLUTION_RETINA_ORDINAL -> RasterTileResolution.RETINA
-            else -> throw IllegalArgumentException(
-                "unknown raster tile resolution ordinal " +
-                    regionObject.getInt("tileResolution"),
-            )
-        }
+        // The generated enum's declaration order is the contract's ordinal
+        // order, so the bridge reads the value straight from it instead of
+        // keeping a hand-written when() that can drift from the UDL.
+        val imageFormat = enumFromOrdinal(
+            RasterImageFormat.values(),
+            regionObject.getInt("imageFormat"),
+            "raster image format",
+        )
+        val tileResolution = enumFromOrdinal(
+            RasterTileResolution.values(),
+            regionObject.getInt("tileResolution"),
+            "raster tile resolution",
+        )
         val timeToLiveSeconds = if (regionObject.isNull("timeToLiveSeconds")) {
             null
         } else {
@@ -396,13 +393,22 @@ object MapsSdkNativeJson {
         return zoomLevel.toUByte()
     }
 
-    /** The generated contract's image-format ordinals (PNG, JPEG). */
-    private const val RASTER_IMAGE_FORMAT_PNG_ORDINAL: Int = 0
-    private const val RASTER_IMAGE_FORMAT_JPEG_ORDINAL: Int = 1
-
-    /** The generated contract's tile-resolution ordinals (standard, retina). */
-    private const val RASTER_TILE_RESOLUTION_STANDARD_ORDINAL: Int = 0
-    private const val RASTER_TILE_RESOLUTION_RETINA_ORDINAL: Int = 1
+    /**
+     * The generated enum entry for a zero-based ordinal, refusing an ordinal
+     * outside the contract's declaration order. The entry's position in the
+     * generated enum is the contract's ordinal, so this never needs a
+     * hand-maintained mapping.
+     */
+    private fun <EnumType : Enum<EnumType>> enumFromOrdinal(
+        entries: Array<EnumType>,
+        ordinal: Int,
+        description: String,
+    ): EnumType {
+        require(ordinal in entries.indices) {
+            "unknown $description ordinal $ordinal"
+        }
+        return entries[ordinal]
+    }
 
     /** The inclusive zoom-level range a `u8` contract field can carry. */
     private const val MINIMUM_ZOOM_LEVEL: Int = 0

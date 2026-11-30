@@ -81,6 +81,11 @@ jobs:
         # rather than surfacing as an unexplained compile error.
         run: ./scripts/generate-rn-bindings.sh --check
 
+      - name: Test the contract generator's round-trip gate
+        # The generation run proves the real contract agrees with the real
+        # bindings; this suite pins that a disagreement is actually reported.
+        run: node --test platform/rn/scripts/generate-rn-contract.test.mjs
+
       - name: Jest (screen + speech consumer)
         run: npx jest --ci
         working-directory: platform/rn/app-shell

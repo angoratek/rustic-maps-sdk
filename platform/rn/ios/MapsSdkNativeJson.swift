@@ -54,17 +54,13 @@ enum MapsSdkNativeJson {
 
     /// Decodes one overlay descriptor from the overlay object.
     static func overlay(from dictionary: [String: Any]) -> MapOverlay? {
-        guard let kindIndex = dictionary["kind"] as? NSNumber else {
+        guard
+            let kindIndex = dictionary["kind"] as? NSNumber,
+            let kind = MapOverlayKind.contractCase(
+                fromOrdinal: kindIndex.intValue
+            )
+        else {
             return nil
-        }
-        let kind: MapOverlayKind
-        switch kindIndex.intValue {
-        case 0: kind = .routePolyline
-        case 1: kind = .filledPolygon
-        case 2: kind = .pointMarkers
-        case 3: kind = .trafficFlow
-        case 4: kind = .pointPins
-        default: return nil
         }
         return MapOverlay(
             kind: kind,
@@ -106,14 +102,13 @@ enum MapsSdkNativeJson {
     static func locationIndicatorStyle(
         from dictionary: [String: Any]
     ) -> LocationIndicatorStyle? {
-        guard let visualKindIndex = dictionary["visualKind"] as? NSNumber else {
+        guard
+            let visualKindIndex = dictionary["visualKind"] as? NSNumber,
+            let visualKind = LocationIndicatorVisualKind.contractCase(
+                fromOrdinal: visualKindIndex.intValue
+            )
+        else {
             return nil
-        }
-        let visualKind: LocationIndicatorVisualKind
-        switch visualKindIndex.intValue {
-        case 0: visualKind = .trackingDot
-        case 1: visualKind = .guidedCourseArrow
-        default: return nil
         }
         return LocationIndicatorStyle(
             visualKind: visualKind,
@@ -140,17 +135,15 @@ enum MapsSdkNativeJson {
         else {
             return nil
         }
-        let imageFormat: RasterImageFormat
-        switch imageFormatOrdinal.intValue {
-        case 0: imageFormat = .png
-        case 1: imageFormat = .jpeg
-        default: return nil
-        }
-        let tileResolution: RasterTileResolution
-        switch tileResolutionOrdinal.intValue {
-        case 0: tileResolution = .standard
-        case 1: tileResolution = .retina
-        default: return nil
+        guard
+            let imageFormat = RasterImageFormat.contractCase(
+                fromOrdinal: imageFormatOrdinal.intValue
+            ),
+            let tileResolution = RasterTileResolution.contractCase(
+                fromOrdinal: tileResolutionOrdinal.intValue
+            )
+        else {
+            return nil
         }
         return UrlTemplateRasterTileSource(
             urlTemplate: urlTemplate,
@@ -235,24 +228,18 @@ enum MapsSdkNativeJson {
         else {
             return nil
         }
-        let transportationMode: TransportationMode
-        switch transportationModeOrdinal.intValue {
-        case 0: transportationMode = .automobile
-        case 1: transportationMode = .bicycle
-        case 2: transportationMode = .pedestrian
-        default: return nil
-        }
-        let routeStrategy: RouteStrategy
-        switch routeStrategyOrdinal.intValue {
-        case 0: routeStrategy = .fastest
-        case 1: routeStrategy = .shortest
-        default: return nil
-        }
-        let unitSystem: UnitSystem
-        switch unitSystemOrdinal.intValue {
-        case 0: unitSystem = .metric
-        case 1: unitSystem = .imperial
-        default: return nil
+        guard
+            let transportationMode = TransportationMode.contractCase(
+                fromOrdinal: transportationModeOrdinal.intValue
+            ),
+            let routeStrategy = RouteStrategy.contractCase(
+                fromOrdinal: routeStrategyOrdinal.intValue
+            ),
+            let unitSystem = UnitSystem.contractCase(
+                fromOrdinal: unitSystemOrdinal.intValue
+            )
+        else {
+            return nil
         }
         return RouteOptions(
             transportationMode: transportationMode,
@@ -311,56 +298,24 @@ enum MapsSdkNativeJson {
 
     /// The transportation mode a generated enum ordinal names.
     static func transportationMode(fromOrdinal ordinal: Int) -> TransportationMode? {
-        switch ordinal {
-        case 0: return .automobile
-        case 1: return .bicycle
-        case 2: return .pedestrian
-        default: return nil
-        }
+        TransportationMode.contractCase(fromOrdinal: ordinal)
     }
 
     /// The provider contract a generated enum ordinal names.
     static func providerContract(fromOrdinal ordinal: Int) -> ProviderContract? {
-        switch ordinal {
-        case 0: return .geocoding
-        case 1: return .routing
-        case 2: return .distanceMatrix
-        case 3: return .placeSearch
-        case 4: return .trafficIncidents
-        case 5: return .trafficFlow
-        case 6: return .elevation
-        case 7: return .rasterTiles
-        case 8: return .vectorTiles
-        case 9: return .offlineRouting
-        default: return nil
-        }
+        ProviderContract.contractCase(fromOrdinal: ordinal)
     }
 
     /// The zero-based ordinal the generated TypeScript enum uses.
     private static func providerContractOrdinal(_ contract: ProviderContract) -> Int {
-        switch contract {
-        case .geocoding: return 0
-        case .routing: return 1
-        case .distanceMatrix: return 2
-        case .placeSearch: return 3
-        case .trafficIncidents: return 4
-        case .trafficFlow: return 5
-        case .elevation: return 6
-        case .rasterTiles: return 7
-        case .vectorTiles: return 8
-        case .offlineRouting: return 9
-        }
+        contract.contractOrdinal
     }
 
     /// The zero-based ordinal the generated TypeScript enum uses.
     private static func transportationModeOrdinal(
         _ transportationMode: TransportationMode
     ) -> Int {
-        switch transportationMode {
-        case .automobile: return 0
-        case .bicycle: return 1
-        case .pedestrian: return 2
-        }
+        transportationMode.contractOrdinal
     }
 
     /// Encodes the SDK's per-capability readback, in the SDK's order.
@@ -440,34 +395,19 @@ enum MapsSdkNativeJson {
     }
 
     private static func trafficIncidentTypeOrdinal(_ incidentType: TrafficIncidentType) -> Int {
-        switch incidentType {
-        case .construction: return 0
-        case .event: return 1
-        case .accident: return 2
-        case .weather: return 3
-        case .closure: return 4
-        }
+        incidentType.contractOrdinal
     }
 
     private static func trafficIncidentSeverityOrdinal(
         _ severity: TrafficIncidentSeverity
     ) -> Int {
-        switch severity {
-        case .low: return 0
-        case .medium: return 1
-        case .high: return 2
-        }
+        severity.contractOrdinal
     }
 
     private static func trafficFlowCongestionLevelOrdinal(
         _ congestionLevel: TrafficFlowCongestionLevel
     ) -> Int {
-        switch congestionLevel {
-        case .freeFlow: return 0
-        case .slow: return 1
-        case .congested: return 2
-        case .blocked: return 3
-        }
+        congestionLevel.contractOrdinal
     }
 
     /// Encodes the installed cache's terms.
@@ -528,17 +468,15 @@ enum MapsSdkNativeJson {
         else {
             return nil
         }
-        let imageFormat: RasterImageFormat
-        switch imageFormatOrdinal.intValue {
-        case 0: imageFormat = .png
-        case 1: imageFormat = .jpeg
-        default: return nil
-        }
-        let tileResolution: RasterTileResolution
-        switch tileResolutionOrdinal.intValue {
-        case 0: tileResolution = .standard
-        case 1: tileResolution = .retina
-        default: return nil
+        guard
+            let imageFormat = RasterImageFormat.contractCase(
+                fromOrdinal: imageFormatOrdinal.intValue
+            ),
+            let tileResolution = RasterTileResolution.contractCase(
+                fromOrdinal: tileResolutionOrdinal.intValue
+            )
+        else {
+            return nil
         }
         let timeToLiveSeconds = (dictionary["timeToLiveSeconds"] as? NSNumber)?
             .uint64Value
@@ -598,19 +536,13 @@ enum MapsSdkNativeJson {
     private static func regionImageFormatOrdinal(
         _ imageFormat: RasterImageFormat
     ) -> Int {
-        switch imageFormat {
-        case .png: return 0
-        case .jpeg: return 1
-        }
+        imageFormat.contractOrdinal
     }
 
     private static func regionTileResolutionOrdinal(
         _ tileResolution: RasterTileResolution
     ) -> Int {
-        switch tileResolution {
-        case .standard: return 0
-        case .retina: return 1
-        }
+        tileResolution.contractOrdinal
     }
 
     /// Encodes the retained provider-failure diagnostics.
@@ -721,17 +653,12 @@ enum MapsSdkNativeJson {
         return list.compactMap { segmentObject in
             guard
                 let dictionary = segmentObject as? [String: Any],
-                let congestionIndex = dictionary["congestionLevel"] as? NSNumber
+                let congestionIndex = dictionary["congestionLevel"] as? NSNumber,
+                let congestionLevel = TrafficFlowCongestionLevel.contractCase(
+                    fromOrdinal: congestionIndex.intValue
+                )
             else {
                 return nil
-            }
-            let congestionLevel: TrafficFlowCongestionLevel
-            switch congestionIndex.intValue {
-            case 0: congestionLevel = .freeFlow
-            case 1: congestionLevel = .slow
-            case 2: congestionLevel = .congested
-            case 3: congestionLevel = .blocked
-            default: return nil
             }
             return TrafficFlowData(
                 shapeCoordinates: coordinateList(
@@ -795,25 +722,12 @@ enum MapsSdkNativeJson {
     }
 
     private static func geocodeQualityOrdinal(_ quality: GeocodeQuality) -> Int {
-        switch quality {
-        case .point: return 0
-        case .streetAddress: return 1
-        case .intersection: return 2
-        case .street: return 3
-        case .postalCode: return 4
-        case .city: return 5
-        case .county: return 6
-        case .state: return 7
-        case .country: return 8
-        }
+        quality.contractOrdinal
     }
 
     private static func providerFailureClassificationOrdinal(
         _ classification: ProviderFailureClassification
     ) -> Int {
-        switch classification {
-        case .unclassifiedCallbackFailure: return 0
-        case .mappedContractError: return 1
-        }
+        classification.contractOrdinal
     }
 }
