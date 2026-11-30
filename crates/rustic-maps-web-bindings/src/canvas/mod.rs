@@ -289,6 +289,15 @@ const RECORDED_TILE_FIXTURES_ARE_SERVED_BY_DEFAULT: bool = true;
 /// browser keeps tearing down.
 const SURFACE_ACQUISITION_ATTEMPTS: usize = 2;
 
+/// The only graphics backend the browser canvas accepts. The page's canvas is
+/// a WebGPU surface through `navigator.gpu`; `wgpu`'s WebGL2 backend also
+/// compiles for this target and can answer an adapter request when
+/// `navigator.gpu` is absent, but that path is neither implemented nor tested
+/// and leaves the page reporting a GPU renderer while the canvas composites
+/// nothing. The documented fallback is the 2D tile grid, so the instance never
+/// asks for another backend and an adapter from one is refused.
+const BROWSER_GPU_BACKENDS: wgpu::Backends = wgpu::Backends::BROWSER_WEBGPU;
+
 /// Name of the JavaScript field carrying point markers' anchor positions.
 pub(crate) const OVERLAY_FIELD_POSITIONS: &str = "positions";
 /// Name of the JavaScript field carrying a traffic-flow overlay's segments.
@@ -1010,7 +1019,10 @@ impl BrowserMapView {
         let tile_resolution = tile_resolution.unwrap_or_else(device_tile_resolution);
         let recorded_tile_fixtures_are_served = recorded_tile_fixtures_are_served
             .unwrap_or(RECORDED_TILE_FIXTURES_ARE_SERVED_BY_DEFAULT);
-        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+            backends: BROWSER_GPU_BACKENDS,
+            ..wgpu::InstanceDescriptor::new_without_display_handle()
+        });
         let surface = instance
             .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
             .map_err(|error| {
@@ -1346,12 +1358,13 @@ impl BrowserMapView {
         .into())
     }
 
-    /// Acquires the adapter and device, picks the pass-through surface
-    /// format, and builds the tile pipeline. Resolves to the adapter
-    /// description (graphics backend and adapter name) for the page's status
-    /// line, or fails when no WebGPU adapter supports this canvas — the page
-    /// then degrades to the 2D tile grid overlay. Never callable twice on
-    /// the same canvas.
+    /// Acquires the WebGPU adapter and device, picks the pass-through surface
+    /// format, builds the tile pipeline, and proves the canvas can take a
+    /// frame by configuring the surface and acquiring one texture. Resolves
+    /// to the adapter description (graphics backend and adapter name) for the
+    /// page's status line, or fails when no WebGPU adapter supports this
+    /// canvas or the surface cannot present — the page then degrades to the
+    /// 2D tile grid overlay. Never callable twice on the same canvas.
     pub async fn initialize(&self) -> Result<String, JsValue> {
         if self.initialization_claimed.replace(true) {
             return Err(failure_with_code(
@@ -1387,6 +1400,24 @@ impl BrowserMapView {
                     &format!("no WebGPU adapter supports this canvas: {error}"),
                 )
             })?;
+
+        // `wgpu` compiles a WebGL2 backend for this target, and it can answer
+        // an adapter request when `navigator.gpu` is absent. That backend is
+        // neither implemented nor tested for this canvas; accepting it would
+        // put the page in GPU mode with nothing presented, so it fails here
+        // into the documented 2D tile-grid path instead.
+        let adapter_information = adapter.get_info();
+        if adapter_information.backend != wgpu::Backend::BrowserWebGpu {
+            return Err(failure_with_code(
+                ERROR_CODE_RENDERING_SURFACE_UNAVAILABLE,
+                &format!(
+                    "the browser canvas draws only through a WebGPU adapter; the \
+                     available adapter came from the {:?} backend and the \
+                     documented fallback is the 2D tile grid",
+                    adapter_information.backend
+                ),
+            ));
+        }
 
         // GPU pass timestamps are optional: an adapter that does not
         // advertise them, or that is a software rasterizer, is accepted
@@ -1482,8 +1513,7 @@ impl BrowserMapView {
 
         let gpu_pass_timestamps =
             gpu_pass_timestamps_supported.then(|| GpuPassTimestamps::new(&device, &queue));
-        let adapter_information = adapter.get_info();
-        *self.draw_state.borrow_mut() = Some(CanvasDrawState {
+        let mut draw_state = CanvasDrawState {
             device,
             queue,
             adapter,
@@ -1520,7 +1550,21 @@ impl BrowserMapView {
             zoom_transition: ZoomTransition::new(),
             zoom_transition_clock_origin_milliseconds: browser_now_milliseconds(),
             last_frame_draw: None,
-        });
+        };
+        // A device and its pipelines are not proof that the canvas can take a
+        // frame: an adapter whose surface is rejected by the browser builds
+        // everything and then never presents. Configuring at the canvas
+        // extent and acquiring one texture here makes that failure reject
+        // `initialize` (the documented 2D tile-grid degradation) instead of
+        // reporting a GPU renderer whose frames draw nothing.
+        self.acquire_surface_texture(&mut draw_state)
+            .map_err(|failure_message| {
+                failure_with_code(
+                    ERROR_CODE_RENDERING_SURFACE_UNAVAILABLE,
+                    &format!("the canvas surface cannot take a frame: {failure_message}"),
+                )
+            })?;
+        *self.draw_state.borrow_mut() = Some(draw_state);
         Ok(format!(
             "{} ({:?})",
             adapter_information.name, adapter_information.backend

@@ -72,6 +72,27 @@ function distance_to_route_meters(point, polyline) {
 // (mirrored by the page's constant) times the drain by 100 ms retries.
 const SETTLED_PUMP_DRAIN_TIMEOUT_MILLISECONDS = 5000;
 
+/**
+ * Waits for the page's renderer-mode resolution and returns it.
+ *
+ * @param {import('@playwright/test').Page} page The served playground.
+ * @returns {Promise<string|null>} `'gpu'`, `'overlay'` or null if it never
+ *   resolved.
+ */
+async function resolve_renderer_mode(page) {
+  await page.waitForFunction(
+    () =>
+      window.mapRendererMode?.() !== null &&
+      window.mapRendererMode?.() !== undefined,
+    null,
+    { timeout: RENDERER_READINESS_TIMEOUT_MILLISECONDS },
+  );
+  return page.evaluate(() =>
+    (typeof window.mapRendererMode === 'function'
+      ? window.mapRendererMode()
+      : null));
+}
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/?advanced');
   // The Rust-side `initializeSdk` promise gates every assertion.
@@ -488,6 +509,13 @@ test('the follow demo drives the guided indicator and the §5.3 zoom ramp', asyn
 test('the settled pump drains the default scene to zero missing tiles', async ({
   page,
 }) => {
+  if (await resolve_renderer_mode(page) !== 'gpu') {
+    test.skip(
+      true,
+      'headless WebGPU unavailable; the settled pump needs the GPU renderer',
+    );
+    return;
+  }
   await page.waitForFunction(
     () => (window.mapLastFrameStats?.()?.requestedTiles ?? 0) > 0,
     null,
@@ -509,6 +537,13 @@ test('the settled pump drains the default scene to zero missing tiles', async ({
 test('the diagnostics readout reports frame facts and a bounded debug stream', async ({
   page,
 }) => {
+  if (await resolve_renderer_mode(page) !== 'gpu') {
+    test.skip(
+      true,
+      'headless WebGPU unavailable; the frame diagnostics need the GPU renderer',
+    );
+    return;
+  }
   await page.waitForFunction(
     () => (window.mapLastFrameStats?.()?.requestedTiles ?? 0) > 0,
     null,
