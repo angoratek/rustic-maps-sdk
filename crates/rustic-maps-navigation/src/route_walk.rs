@@ -872,6 +872,8 @@ mod tests {
     #[derive(serde::Deserialize)]
     struct ReferenceScenes {
         demo_routes: Vec<ReferenceSceneRoute>,
+        #[serde(default)]
+        recorded_trips: Vec<ReferenceSceneRoute>,
     }
 
     #[derive(serde::Deserialize)]
@@ -880,7 +882,7 @@ mod tests {
     }
 
     #[test]
-    fn every_reference_scene_route_walks_to_its_declared_distance() {
+    fn every_reference_scene_route_and_recorded_trip_walks_to_its_declared_distance() {
         let scenes_json = std::fs::read_to_string(REFERENCE_SCENES_PATH)
             .expect("the shared reference-scenes artifact is committed");
         let scenes: ReferenceScenes =
@@ -890,7 +892,11 @@ mod tests {
             "the shared artifact carries demo routes"
         );
 
-        for demo_route in &scenes.demo_routes {
+        for demo_route in scenes
+            .demo_routes
+            .iter()
+            .chain(scenes.recorded_trips.iter())
+        {
             let declared = demo_route.route.distance_meters;
             assert!(declared > 0.0, "a demo route declares a positive distance");
             let walk = RouteWalk::new(&demo_route.route, pace(1.0, 1.0))

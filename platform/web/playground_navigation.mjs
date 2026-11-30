@@ -1691,11 +1691,46 @@ export function installNavigationPhase10(runtime) {
     // The trip planner's two endpoints: an origin and a destination,
     // each a demo place (keyless) or a live geocoding result (keyed),
     // exactly the two-search flow every route planner offers. The demo
-    // artifact's places are the keyless suggestion set, and its recorded
-    // `demo_routes` answer every ordered pair of them, so a keyless
-    // visitor can plan any demo trip without the page inventing geometry.
+    // artifact's places are the keyless suggestion set, its recorded
+    // `demo_routes` answer every ordered pair of them, and its
+    // `recorded_trips` carry explicitly recorded long-distance pairs whose
+    // endpoints are searchable without joining the suggestion chips. A
+    // keyless visitor can plan any recorded trip without the page
+    // inventing geometry.
     const demo_places = REFERENCE_SCENE_ARTIFACT.demo_places ?? [];
     const demo_routes = REFERENCE_SCENE_ARTIFACT.demo_routes ?? [];
+    const recorded_trips = REFERENCE_SCENE_ARTIFACT.recorded_trips ?? [];
+
+    /** The endpoints of the explicitly recorded trips as searchable
+     * places. They answer the keyless search filter and exact-text
+     * resolution but stay out of the suggestion chips, which keep naming
+     * the downtown demo set. */
+    function recorded_trip_places() {
+      const places = [];
+      const covered_names = new Set(
+        demo_places.map((demo_place) => demo_place.name.toLowerCase()));
+      for (const recorded_trip of recorded_trips) {
+        const endpoints = [
+          [recorded_trip.origin_name, recorded_trip.origin],
+          [recorded_trip.destination_name, recorded_trip.destination],
+        ];
+        for (const [name, coordinate] of endpoints) {
+          const name_key = name.toLowerCase();
+          if (covered_names.has(name_key)) continue;
+          covered_names.add(name_key);
+          places.push({
+            name,
+            note: `Recorded ${recorded_trip.origin_name} → ` +
+              `${recorded_trip.destination_name} trip endpoint.`,
+            latitude_degrees: coordinate.latitude,
+            longitude_degrees: coordinate.longitude,
+          });
+        }
+      }
+      return places;
+    }
+
+    const searchable_demo_places = [...demo_places, ...recorded_trip_places()];
     const TRIP_FIELD_KEYS = Object.freeze(['origin', 'destination']);
     const TRIP_FIELD_LABELS = Object.freeze({
       origin: 'Origin',
@@ -1851,7 +1886,7 @@ export function installNavigationPhase10(runtime) {
       });
       if (!search_provider_is_registered()) {
         const query_lowercase = query_text.toLowerCase();
-        const matching_places = demo_places
+        const matching_places = searchable_demo_places
           .filter((demo_place) => demo_place.name.toLowerCase().includes(query_lowercase))
           .map(trip_place_from_demo_place);
         render_trip_results(field_key, matching_places);
@@ -1930,7 +1965,7 @@ export function installNavigationPhase10(runtime) {
       active_trip_field_key = field_key;
       if (!search_provider_is_registered()) {
         const query_lowercase = query_text.toLowerCase();
-        return demo_places
+        return searchable_demo_places
           .filter((demo_place) =>
             demo_place.name.toLowerCase().includes(query_lowercase))
           .map(trip_place_from_demo_place)
@@ -2064,7 +2099,7 @@ export function installNavigationPhase10(runtime) {
       if (field.selected_place !== null && field.selected_place.name === field_text) {
         return { ...field.selected_place };
       }
-      const demo_place = demo_places.find(
+      const demo_place = searchable_demo_places.find(
         (candidate) => candidate.name.toLowerCase() === field_text.toLowerCase());
       if (demo_place !== undefined) {
         return trip_place_from_demo_place(demo_place);
@@ -2086,12 +2121,26 @@ export function installNavigationPhase10(runtime) {
         'pick a demo place or apply a provider key');
     }
 
-    /** The recorded route between two demo places, or null when the
-     * artifact carries no such pair. */
+    /** The recorded route between two demo places or recorded-trip
+     * endpoints, or null when the artifact carries no such pair. A
+     * recorded trip carries the profile its route was recorded with, so
+     * the card names the mode the visitor will actually replay. */
     function recorded_demo_route(origin_name, destination_name) {
-      return demo_routes.find(
-        (demo_route) => demo_route.origin_name === origin_name
-          && demo_route.destination_name === destination_name) ?? null;
+      const demo_route = demo_routes.find(
+        (candidate) => candidate.origin_name === origin_name
+          && candidate.destination_name === destination_name);
+      if (demo_route !== undefined) return demo_route;
+      const recorded_trip = recorded_trips.find(
+        (candidate) => candidate.origin_name === origin_name
+          && candidate.destination_name === destination_name);
+      if (recorded_trip === undefined) return null;
+      return {
+        ...recorded_trip,
+        recorded_profile: {
+          transportation_mode: recorded_trip.transportation_mode ?? 'pedestrian',
+          route_strategy: recorded_trip.route_strategy ?? 'fastest',
+        },
+      };
     }
 
     /** Flattens a route's geometry into one traversal-order polyline. A
@@ -2297,7 +2346,13 @@ export function installNavigationPhase10(runtime) {
 
     /** Draws the planned route: the step-shape polyline plus the A/B
      * pins, framed with margin, and reports the summary honestly. */
-    function show_trip_route(route, origin_endpoint, destination_endpoint, is_recorded) {
+    function show_trip_route(
+      route,
+      origin_endpoint,
+      destination_endpoint,
+      is_recorded,
+      recorded_profile = null,
+    ) {
       // A freshly planned route supersedes a selected demo plan: the
       // native reference apps' `activeSimulatedTrace` rule (a planned
       // route wins over the picker's plan).
@@ -2349,16 +2404,25 @@ export function installNavigationPhase10(runtime) {
         distance_meters,
         duration_seconds,
         mode_text: is_recorded
-          ? runtime.shared.RECORDED_ROUTE_CARD_MODE_TEXT
+          ? recorded_profile === null
+            ? runtime.shared.RECORDED_ROUTE_CARD_MODE_TEXT
+            : runtime.shared.ROUTE_CARD_MODE_TEXTS[recorded_profile.transportation_mode]
+              ?? recorded_profile.transportation_mode
           : runtime.shared.ROUTE_CARD_MODE_TEXTS[runtime.state.directions_transportation_mode]
             ?? runtime.state.directions_transportation_mode,
         strategy_text: is_recorded
-          ? runtime.shared.RECORDED_ROUTE_CARD_STRATEGY_TEXT
+          ? recorded_profile === null
+            ? runtime.shared.RECORDED_ROUTE_CARD_STRATEGY_TEXT
+            : runtime.shared.ROUTE_CARD_STRATEGY_TEXTS[recorded_profile.route_strategy]
+              ?? recorded_profile.route_strategy
           : runtime.shared.ROUTE_CARD_STRATEGY_TEXTS[runtime.state.directions_route_strategy]
             ?? runtime.state.directions_route_strategy,
         maneuver_text: first_maneuver_text ?? 'no maneuvers',
         note_text: is_recorded
-          ? ui_label_text('plan.recorded_route_note')
+          ? recorded_profile === null
+            ? ui_label_text('plan.recorded_route_note')
+            : `Recorded demo route, ${recorded_profile.transportation_mode}, ` +
+              `${recorded_profile.route_strategy}.`
           : null,
       });
       runtime.services.set_provider_status(
@@ -2538,7 +2602,12 @@ export function installNavigationPhase10(runtime) {
               }));
           }
           show_trip_route(
-            recorded_route.route, origin_endpoint, destination_endpoint, true);
+            recorded_route.route,
+            origin_endpoint,
+            destination_endpoint,
+            true,
+            recorded_route.recorded_profile ?? null,
+          );
           return;
         }
         const live_route = await window.mapTest.calculateRouteWithOptions(
