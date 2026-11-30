@@ -1,6 +1,8 @@
 //! Records the keyless demo routes: one provider route for every ordered pair
 //! of the shared artifact's `demo_places`, merged into
-//! `platform/reference-scenes.json` as `demo_routes`.
+//! `platform/reference-scenes.json` as `demo_routes`; and, when asked, one
+//! provider route for each entry of the artifact's `recorded_trips` member,
+//! merged back into that member.
 //!
 //! Requires `MAPQUEST_CONSUMER_KEY` in the environment (see `.env.example`).
 //! Run manually; CI never depends on live credentials:
@@ -8,15 +10,19 @@
 //! ```sh
 //! set -a; source .env; set +a
 //! cargo run -p rustic-maps-native-core --example record_demo_routes
+//! cargo run -p rustic-maps-native-core --example record_demo_routes -- \
+//!   platform/reference-scenes.json recorded_trips
 //! ```
 //!
 //! The recorder answers the same two-waypoint directions call the shipped
 //! provider serves, with the demo's own shared route options (pedestrian,
-//! fastest), and stores the contract `RouteData` records verbatim. The route
-//! goes through the same everymap provider and adapter the SDK registers at
-//! runtime, so a recorded route is the route an application gets. It never
-//! invents geometry: a pair the provider refuses aborts the recording instead
-//! of writing a partial artifact. The API key appears nowhere in the output.
+//! fastest) for `demo_routes` and each recorded trip's declared mode and
+//! strategy for `recorded_trips`, and stores the contract `RouteData` records
+//! verbatim. The route goes through the same everymap provider and adapter the
+//! SDK registers at runtime, so a recorded route is the route an application
+//! gets. It never invents geometry: a pair the provider refuses aborts the
+//! recording instead of writing a partial artifact. The API key appears
+//! nowhere in the output.
 
 use everymap_providers_mapquest::{MapQuestClient, MapQuestProviderConfiguration, MapQuestRouter};
 use geospatial_traits::RoutingProvider;
@@ -30,8 +36,14 @@ use std::sync::Arc;
 /// Default artifact path, relative to the workspace root.
 const REFERENCE_SCENES_PATH: &str = "platform/reference-scenes.json";
 
-/// The artifact member this recorder writes.
+/// The artifact member holding one provider route for every ordered pair of
+/// demo places.
 const DEMO_ROUTES_MEMBER_NAME: &str = "demo_routes";
+
+/// The artifact member holding the explicitly recorded trips: each entry
+/// declares its place pair, mode and strategy, and the recorder fills in the
+/// provider route.
+const RECORDED_TRIPS_MEMBER_NAME: &str = "recorded_trips";
 
 /// One recorded demo route: the ordered pair of demo places and the provider's
 /// route between them.
@@ -69,14 +81,35 @@ async fn main() {
         .nth(1)
         .map(PathBuf::from)
         .unwrap_or_else(|| PathBuf::from(REFERENCE_SCENES_PATH));
+    let requested_member_name = std::env::args()
+        .nth(2)
+        .unwrap_or_else(|| DEMO_ROUTES_MEMBER_NAME.to_string());
     let artifact_text = std::fs::read_to_string(&artifact_path)
         .unwrap_or_else(|error| panic!("cannot read {:?}: {error}", artifact_path));
     let artifact: serde_json::Value = serde_json::from_str(&artifact_text)
         .unwrap_or_else(|error| panic!("the artifact is not valid JSON: {error}"));
+
+    let rendered_member = match requested_member_name.as_str() {
+        DEMO_ROUTES_MEMBER_NAME => record_demo_routes(&artifact, &router).await,
+        RECORDED_TRIPS_MEMBER_NAME => record_recorded_trips(&artifact, &router).await,
+        other => panic!(
+            "unknown artifact member {other}; expected {DEMO_ROUTES_MEMBER_NAME} \
+             or {RECORDED_TRIPS_MEMBER_NAME}"
+        ),
+    };
+
+    let merged_text = merge_json_member(&artifact_text, &requested_member_name, &rendered_member);
+    std::fs::write(&artifact_path, merged_text)
+        .unwrap_or_else(|error| panic!("cannot write {:?}: {error}", artifact_path));
+    println!("wrote {:?}", artifact_path);
+}
+
+/// Records one pedestrian route for every ordered pair of the artifact's demo
+/// places.
+async fn record_demo_routes(artifact: &serde_json::Value, router: &EveryMapRouter) -> String {
     let demo_places = artifact["demo_places"]
         .as_array()
         .expect("the artifact carries its demo_places array");
-
     let places: Vec<(String, GeographicCoordinate)> = demo_places
         .iter()
         .map(|demo_place| {
@@ -126,12 +159,87 @@ async fn main() {
         }
     }
     println!("recorded {} ordered demo routes", demo_routes.len());
+    serde_json::to_string_pretty(&demo_routes).expect("routes serialize")
+}
 
-    let rendered_member = serde_json::to_string_pretty(&demo_routes).expect("routes serialize");
-    let merged_text = merge_json_member(&artifact_text, DEMO_ROUTES_MEMBER_NAME, &rendered_member);
-    std::fs::write(&artifact_path, merged_text)
-        .unwrap_or_else(|error| panic!("cannot write {:?}: {error}", artifact_path));
-    println!("wrote {:?}", artifact_path);
+/// Records the provider route for each entry of the artifact's recorded trips,
+/// honouring the mode and strategy each entry declares.
+async fn record_recorded_trips(artifact: &serde_json::Value, router: &EveryMapRouter) -> String {
+    let recorded_trips = artifact[RECORDED_TRIPS_MEMBER_NAME]
+        .as_array()
+        .unwrap_or_else(|| panic!("the artifact carries its {RECORDED_TRIPS_MEMBER_NAME} array"));
+    let mut recorded_trips = recorded_trips.clone();
+    for recorded_trip in &mut recorded_trips {
+        let origin_name = recorded_trip["origin_name"]
+            .as_str()
+            .expect("a recorded trip origin name")
+            .to_string();
+        let destination_name = recorded_trip["destination_name"]
+            .as_str()
+            .expect("a recorded trip destination name")
+            .to_string();
+        let origin = coordinate_member(recorded_trip, "origin");
+        let destination = coordinate_member(recorded_trip, "destination");
+        let transportation_mode_name = recorded_trip["transportation_mode"]
+            .as_str()
+            .unwrap_or("automobile");
+        let route_strategy_name = recorded_trip["route_strategy"]
+            .as_str()
+            .unwrap_or("fastest");
+        let options = RouteOptions {
+            transportation_mode: transportation_mode_from_name(transportation_mode_name),
+            route_strategy: route_strategy_from_name(route_strategy_name),
+            ..RouteOptions::default()
+        };
+        println!(
+            "routing {origin_name} -> {destination_name} \
+             ({transportation_mode_name}, {route_strategy_name})…"
+        );
+        let route = router
+            .calculate_route(&[origin, destination], &options)
+            .await
+            .unwrap_or_else(|error| {
+                panic!(
+                    "the provider refused the recorded trip {origin_name} -> \
+                     {destination_name}: {error}"
+                )
+            });
+        recorded_trip["route"] =
+            serde_json::to_value(route).expect("the recorded route serializes");
+    }
+    println!("recorded {} explicit trips", recorded_trips.len());
+    serde_json::to_string_pretty(&recorded_trips).expect("recorded trips serialize")
+}
+
+/// Reads one `{latitude, longitude}` member of a recorded-trip entry.
+fn coordinate_member(entry: &serde_json::Value, member_name: &str) -> GeographicCoordinate {
+    let latitude_degrees = entry[member_name]["latitude"]
+        .as_f64()
+        .unwrap_or_else(|| panic!("the recorded trip's {member_name} latitude"));
+    let longitude_degrees = entry[member_name]["longitude"]
+        .as_f64()
+        .unwrap_or_else(|| panic!("the recorded trip's {member_name} longitude"));
+    GeographicCoordinate::from_degrees(latitude_degrees, longitude_degrees)
+        .unwrap_or_else(|error| panic!("the recorded trip's {member_name} is invalid: {error}"))
+}
+
+/// The transportation mode an artifact's snake-case name denotes.
+fn transportation_mode_from_name(transportation_mode_name: &str) -> TransportationMode {
+    match transportation_mode_name {
+        "automobile" => TransportationMode::Automobile,
+        "bicycle" => TransportationMode::Bicycle,
+        "pedestrian" => TransportationMode::Pedestrian,
+        other => panic!("unknown transportation_mode {other}"),
+    }
+}
+
+/// The route strategy an artifact's snake-case name denotes.
+fn route_strategy_from_name(route_strategy_name: &str) -> RouteStrategy {
+    match route_strategy_name {
+        "fastest" => RouteStrategy::Fastest,
+        "shortest" => RouteStrategy::Shortest,
+        other => panic!("unknown route_strategy {other}"),
+    }
 }
 
 /// Replaces (or appends) one top-level JSON member in a JSON document's text,
