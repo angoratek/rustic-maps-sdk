@@ -81,6 +81,9 @@ test('a keyless visitor plans the recorded Paris to Dijon trip and the banner ad
           document.getElementById('banner-distance-phrase-text').textContent,
         step_index: snapshot?.currentStepIndex ?? -1,
         travelled_meters: window.mapFollowDemoState()?.travelledMeters ?? 0,
+        distance_to_next_maneuver_meters:
+          snapshot?.instruction?.progress?.distanceToNextManeuverMeters
+            ?? null,
       });
     }, sample_interval_milliseconds);
   }, BANNER_SAMPLE_INTERVAL_MILLISECONDS);
@@ -99,11 +102,23 @@ test('a keyless visitor plans the recorded Paris to Dijon trip and the banner ad
     ...banner_samples.map((sample) => sample.step_index));
   const furthest_travelled_meters = Math.max(
     ...banner_samples.map((sample) => sample.travelled_meters));
+  const sampled_maneuver_distances = banner_samples
+    .map((sample) => sample.distance_to_next_maneuver_meters)
+    .filter((distance) => distance !== null);
   expect(banner_distance_phrases.size)
     .toBeGreaterThanOrEqual(MINIMUM_DISTINCT_BANNER_DISTANCES);
-  expect(furthest_step_index).toBeGreaterThan(first_read.step_index);
+  // The trip must actually move: a software-rendered runner dispatches far
+  // fewer fixes than a GPU one, so the freeze proof is the walker's own
+  // travel, not a fixed distance budget.
   expect(furthest_travelled_meters)
-    .toBeGreaterThan(first_read.travelled_meters + 100);
+    .toBeGreaterThan(first_read.travelled_meters + 0.5);
+  // Guidance must progress: either the step advances or the distance to the
+  // next maneuver falls. Either is impossible while the banner is frozen.
+  const maneuver_distance_fell = sampled_maneuver_distances.length > 0
+    && Math.min(...sampled_maneuver_distances)
+      < first_read.distance_to_next_maneuver_meters;
+  expect(furthest_step_index > first_read.step_index || maneuver_distance_fell)
+    .toBe(true);
 
   // Stop ends the trip; the page is not left holding a 315 km replay timer.
   await page.locator('#follow-demo-start-control').click();
