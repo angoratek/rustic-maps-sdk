@@ -147,14 +147,17 @@ with a documented reason when the mode degrades to `overlay`.
 node --test platform/web/tests/contract_sync.mjs
 ```
 
-The test needs no server or browser, but the package must be built first. It asserts
-that `crates/rustic-maps-native-core/src/rustic_maps_wasm.udl` is exactly
-`crates/rustic-maps-native-core/src/rustic_maps.udl` minus the native `MapView`
-interface and its doc block, keeping `MapSdk`, `MapCamera` and `Navigator`; and that
-`platform/web/generated` carries `uniffiInitAsync`, the contract classes, the glue's
-distinct `BrowserMapView`, a signature table that never names `MapView`, and the
-workspace version, with the npm manifest identity (`@angoratek/rustic-maps-sdk-web`)
-matching the workspace.
+The test needs no server or browser, but the package must be built first. It reads the
+committed contract models in `platform/contract/`, which `rustic-maps-contract-dump`
+produces once from the two UDL files with the real UniFFI parser, and asserts that
+`rustic_maps_wasm.contract.json` is `rustic_maps.contract.json` minus the native
+`MapView` interface and its members, keeping `MapSdk`, `MapCamera` and `Navigator`. It
+then asserts that `platform/web/generated` carries `uniffiInitAsync`, every interface
+and namespace function the WebAssembly model declares, the glue's distinct
+`BrowserMapView`, a signature table that never names `MapView`, and the workspace
+version, with the npm manifest identity (`@angoratek/rustic-maps-sdk-web`) matching the
+workspace. `cargo test` fails when either committed model is stale;
+`scripts/regenerate-contract-dump.sh` refreshes both after a contract edit.
 
 No bundler resolves the bare specifiers: `index.html`, `golden.html` and
 `generated_wasm_smoke.html` carry an import map for `@ubjs/core`, `@ubjs/wasm` and

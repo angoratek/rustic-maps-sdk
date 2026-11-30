@@ -10,6 +10,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 - `MapsSdk` no longer hand-mirrors the ten contract records it exposes; it imports the generated declaration layer, so a contract field that never reached the bridge is now a generation failure. The iOS JSON codec's hand-written ordinal switches become the generated extensions, and the Android codecs read an enum value from the generated declaration order instead of hand-written ordinal constants, removing the drift that once rejected a valid overlay on iOS.
 - The shared UDL parser now strips a dictionary field's default assignment (`u64? x = null;`), so the generated API reference names those fields instead of reading the default as a field name.
 
+### Changed (2026-11-29 — the contract gate reads a machine-readable contract model)
+
+- The browser contract gate no longer slices the UDL text. `rustic-maps-contract-dump` reads `rustic_maps.udl` and `rustic_maps_wasm.udl` once with the real UniFFI UDL reader and writes ordered JSON models to `platform/contract/`, covering the namespace, functions, interfaces with their constructors and methods, dictionaries, enums and errors, plus every argument, return type and `[Async]`/`Throws=` marker. `platform/web/tests/contract_sync.mjs` and the Rust split test compare those models, so the WebAssembly contract is the frozen contract minus `MapView` by declaration rather than by brace counting.
+- The producer's tests fail when either committed model is stale, and a representative contract edit (a renamed function or a changed return type) is proven to change the model. `scripts/regenerate-contract-dump.sh` refreshes both files after a contract edit.
+
 ### Added (2026-11-29 — committed fallback styles for the streets and omv schemas)
 
 - `streets-light` and `omv-light` are style documents this project authors for the streets and omv vector-tile schemas, committed under the renderer's style fixtures and compiled into `rustic-maps-rendering`. They paint a background, land use, water, boundaries, buildings, roads by class with casing, rail and ferry lines, road names, route shields, place labels and POI labels from each schema's own source layers. They are not vendor documents and carry no vendor material.
