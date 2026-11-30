@@ -10,6 +10,8 @@
 // device size doubles.
 import { expect, test, waitForMapTestReady } from './network_guard.mjs';
 
+/** Renderer readiness budget shared with the other page suites. */
+const RENDERER_READINESS_TIMEOUT_MILLISECONDS = 30_000;
 /** The probe frame's CSS edge in pixels. */
 const PROBE_CSS_EDGE_PIXELS = 256;
 /** Coverage a stroke interior must reach. */
@@ -41,6 +43,31 @@ const VECTOR_MAXIMUM_ZOOM_LEVEL = 14;
 const VECTOR_SETTLE_ATTEMPTS = 60;
 /** The literal glyph text the probe style paints. */
 const PROBE_LABEL_TEXT = 'I';
+
+/**
+ * Skips the case when the page took its documented 2D tile-grid fallback: the
+ * coverage probe renders its own GPU canvas, so it needs the GPU renderer.
+ *
+ * @param {import('@playwright/test').Page} page The served playground.
+ * @returns {Promise<boolean>} True when the caller should stop.
+ */
+async function skip_without_gpu_renderer(page) {
+  await page.waitForFunction(
+    () =>
+      window.mapRendererMode?.() === 'gpu' ||
+      window.mapRendererMode?.() === 'overlay',
+    null,
+    { timeout: RENDERER_READINESS_TIMEOUT_MILLISECONDS },
+  );
+  if (await page.evaluate(() => window.mapRendererMode?.()) === 'gpu') {
+    return false;
+  }
+  test.skip(
+    true,
+    'headless WebGPU unavailable; the coverage probe needs the GPU renderer',
+  );
+  return true;
+}
 
 /** Renders the vector-base label frame in-page and returns its pixels. */
 async function probe_frame_pixels(page, device_pixel_ratio) {
@@ -244,6 +271,7 @@ test.describe('at a 1× display', () => {
   }) => {
     await page.goto('/?advanced');
     await waitForMapTestReady(page);
+    if (await skip_without_gpu_renderer(page)) return;
     expect_crisp_profile(await probe_frame_pixels(page, 1), 1);
   });
 });
@@ -259,6 +287,7 @@ test.describe('at a 2× display', () => {
   }) => {
     await page.goto('/?advanced');
     await waitForMapTestReady(page);
+    if (await skip_without_gpu_renderer(page)) return;
     expect_crisp_profile(await probe_frame_pixels(page, 2), 2);
   });
 });
