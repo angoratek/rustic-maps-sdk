@@ -4,6 +4,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-11-30 — the wrappers address overlays through the contract)
+
+- The Android and iOS wrappers route add, update, remove, bulk replacement and clear through the contract's existing `add_overlay`, `update_overlay`, `remove_overlay`, `set_overlays` and `clear_overlays`, so the contract owns the drawn list, the draw order, the generated identifiers and the refusals. Each wrapper keeps only the contract identifier behind a caller identifier and replays the retained overlays onto a rebuilt native view; the React Native iOS widget mirrors the same change, and the wasm canvas already answered through those members.
+- Wrapper unit tests cover the identifier translation, the refused-call rollback and the fresh-view replay on Android and iOS.
+
 ### Changed (2026-11-29 — the React Native declaration and ordinal layers generate from the UDL)
 
 - `platform/rn/scripts/generate-rn-contract.mjs` replaces the ordinal-only generator: it derives the curated bridge's declaration layer (`src/generated/rustic_maps-declarations.ts`), its ordinal layer (`src/generated/rustic_maps-ordinals.ts`) and the iOS JSON codec's ordinal map (`ios/generated/MapsSdkContractOrdinals.generated.swift`) from the frozen UDL. It round-trips every enum's variants and order and every curated record's fields against the generated TypeScript, and the Swift case order against the fresh binding the native build passes it, failing on any disagreement; `generate-rn-bindings.sh --check` compares every output byte-for-byte.

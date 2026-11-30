@@ -261,6 +261,11 @@ overlay; `set_overlays` replaces the drawn list, including addressed overlays, a
 the bookkeeping. Overlay state, the addressed set and the identifier sequence outlive
 attach/detach.
 
+The shipped Kotlin and Swift wrappers translate their caller-supplied identifiers onto
+these members: the contract owns the drawn order, the generated identifiers and the
+refusal rules, while the wrapper keeps only the contract identifier each caller
+identifier addresses and the overlays a rebuilt native view needs replayed.
+
 `MapView.set_location_indicator` takes a state and a style, `clear_location_indicator`
 removes it, and a null style field resolves to its documented default; validation is
 all-or-nothing and the state outlives attach/detach. Gestures switch through
@@ -398,9 +403,10 @@ string-based error callbacks, and readiness is the only callback.
 ### Ownership split and the frame pump
 
 The shipped SDK wrapper owns surface acquisition and lifetime, the frame pump, resize,
-the camera value store and animation, gesture-to-camera deltas, overlay bookkeeping by
-id, readiness and error derivation, and pointer-to-coordinate for taps; the platform
-application owns widgets, sheets, navigation UI, TTS and the provider credentials UI.
+the camera value store and animation, gesture-to-camera deltas, the translation of
+caller-supplied overlay identifiers onto the contract's addressed members, readiness and
+error derivation, and pointer-to-coordinate for taps; the platform application owns
+widgets, sheets, navigation UI, TTS and the provider credentials UI.
 
 The frame pump lives in the platform wrapper (Kotlin/Swift), never in Rust: the contract
 states there is no SDK render loop (`rustic_maps.udl`: "never an SDK-internal loop"),
