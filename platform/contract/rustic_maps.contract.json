@@ -1,0 +1,6863 @@
+{
+  "schema_version": 1,
+  "namespace": "rustic_maps",
+  "functions": [
+    {
+      "name": "coordinate_to_normalized_world",
+      "is_async": false,
+      "arguments": [
+        {
+          "name": "coordinate",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "kind": "record",
+        "name": "NormalizedWorldCoordinate"
+      },
+      "throws": {
+        "kind": "enum",
+        "name": "SdkError"
+      }
+    },
+    {
+      "name": "default_deviation_policy",
+      "is_async": false,
+      "arguments": [],
+      "returns": {
+        "kind": "record",
+        "name": "DeviationPolicy"
+      },
+      "throws": null
+    },
+    {
+      "name": "default_field_of_view_degrees",
+      "is_async": false,
+      "arguments": [],
+      "returns": {
+        "kind": "float64"
+      },
+      "throws": null
+    },
+    {
+      "name": "default_reroute_policy",
+      "is_async": false,
+      "arguments": [],
+      "returns": {
+        "kind": "record",
+        "name": "ReroutePolicy"
+      },
+      "throws": null
+    },
+    {
+      "name": "default_step_advance_policy",
+      "is_async": false,
+      "arguments": [],
+      "returns": {
+        "kind": "record",
+        "name": "StepAdvancePolicy"
+      },
+      "throws": null
+    },
+    {
+      "name": "get_sdk_compiled_version",
+      "is_async": false,
+      "arguments": [],
+      "returns": {
+        "kind": "string"
+      },
+      "throws": null
+    },
+    {
+      "name": "instruction_banner_text",
+      "is_async": false,
+      "arguments": [
+        {
+          "name": "composed_display_text",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "provider_display_text",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "roundabout_exit_index",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint8"
+            }
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "kind": "string"
+      },
+      "throws": null
+    },
+    {
+      "name": "instruction_display_text",
+      "is_async": false,
+      "arguments": [
+        {
+          "name": "composed_display_text",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "provider_display_text",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "kind": "string"
+      },
+      "throws": null
+    },
+    {
+      "name": "instruction_speech_text",
+      "is_async": false,
+      "arguments": [
+        {
+          "name": "composed_speech_text",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "provider_speech_text",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "kind": "optional",
+        "inner_type": {
+          "kind": "string"
+        }
+      },
+      "throws": null
+    },
+    {
+      "name": "maximum_zoom_level",
+      "is_async": false,
+      "arguments": [],
+      "returns": {
+        "kind": "float64"
+      },
+      "throws": null
+    },
+    {
+      "name": "meters_per_degree_latitude",
+      "is_async": false,
+      "arguments": [],
+      "returns": {
+        "kind": "float64"
+      },
+      "throws": null
+    },
+    {
+      "name": "offline_route_from_archive_bytes",
+      "is_async": true,
+      "arguments": [
+        {
+          "name": "archive_bytes",
+          "type": {
+            "kind": "bytes"
+          },
+          "default": null
+        },
+        {
+          "name": "start",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        },
+        {
+          "name": "end",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "kind": "record",
+        "name": "Route"
+      },
+      "throws": {
+        "kind": "enum",
+        "name": "SdkError"
+      }
+    },
+    {
+      "name": "provider_contract_from_registry_name",
+      "is_async": false,
+      "arguments": [
+        {
+          "name": "registry_name",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "kind": "optional",
+        "inner_type": {
+          "kind": "enum",
+          "name": "ProviderContract"
+        }
+      },
+      "throws": null
+    },
+    {
+      "name": "registry_name_for_provider_contract",
+      "is_async": false,
+      "arguments": [
+        {
+          "name": "contract",
+          "type": {
+            "kind": "enum",
+            "name": "ProviderContract"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "kind": "string"
+      },
+      "throws": null
+    },
+    {
+      "name": "tile_key_for_coordinate",
+      "is_async": false,
+      "arguments": [
+        {
+          "name": "coordinate",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        },
+        {
+          "name": "zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "kind": "record",
+        "name": "TileKey"
+      },
+      "throws": {
+        "kind": "enum",
+        "name": "SdkError"
+      }
+    },
+    {
+      "name": "tiles_covering",
+      "is_async": false,
+      "arguments": [
+        {
+          "name": "bounding_box",
+          "type": {
+            "kind": "record",
+            "name": "BoundingBox"
+          },
+          "default": null
+        },
+        {
+          "name": "zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "kind": "sequence",
+        "inner_type": {
+          "kind": "record",
+          "name": "TileKey"
+        }
+      },
+      "throws": {
+        "kind": "enum",
+        "name": "SdkError"
+      }
+    }
+  ],
+  "interfaces": [
+    {
+      "name": "DiagnosticSubscription",
+      "implementation": "struct",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "cancel",
+          "is_async": false,
+          "arguments": [],
+          "returns": null,
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "Diagnostics",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "map_sdk",
+              "type": {
+                "kind": "object",
+                "name": "MapSdk",
+                "implementation": "struct"
+              },
+              "default": null
+            }
+          ],
+          "throws": null
+        }
+      ],
+      "methods": [
+        {
+          "name": "add_listener",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "listener",
+              "type": {
+                "kind": "object",
+                "name": "SdkDiagnosticEventListener",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            },
+            {
+              "name": "minimum_severity",
+              "type": {
+                "kind": "enum",
+                "name": "SdkLogSeverity"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "flush_recent",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "listener",
+              "type": {
+                "kind": "object",
+                "name": "SdkDiagnosticEventListener",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            },
+            {
+              "name": "minimum_severity",
+              "type": {
+                "kind": "enum",
+                "name": "SdkLogSeverity"
+              },
+              "default": null
+            },
+            {
+              "name": "maximum_count",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "uint32"
+          },
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "DistanceMatrixProvider",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "calculate_distance_matrix",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "origins",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "GeographicCoordinate"
+                }
+              },
+              "default": null
+            },
+            {
+              "name": "destinations",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "GeographicCoordinate"
+                }
+              },
+              "default": null
+            },
+            {
+              "name": "transportation_mode",
+              "type": {
+                "kind": "enum",
+                "name": "TransportationMode"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "DistanceMatrix"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ElevationProvider",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "fetch_elevation_points",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "points",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "GeographicCoordinate"
+                }
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "ElevationPoint"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "GeocodingProvider",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "forward_geocode",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "address_text",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "Place"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "reverse_geocode",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "coordinate",
+              "type": {
+                "kind": "record",
+                "name": "GeographicCoordinate"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "Place"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "MapCamera",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "fit_bounds",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "bounding_box",
+              "type": {
+                "kind": "record",
+                "name": "BoundingBox"
+              },
+              "default": null
+            },
+            {
+              "name": "viewport",
+              "type": {
+                "kind": "record",
+                "name": "ViewportSize"
+              },
+              "default": null
+            },
+            {
+              "name": "edge_insets",
+              "type": {
+                "kind": "record",
+                "name": "EdgeInsets"
+              },
+              "default": null
+            },
+            {
+              "name": "maximum_zoom_level",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "interpolate",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "start_camera",
+              "type": {
+                "kind": "object",
+                "name": "MapCamera",
+                "implementation": "struct"
+              },
+              "default": null
+            },
+            {
+              "name": "target_camera",
+              "type": {
+                "kind": "object",
+                "name": "MapCamera",
+                "implementation": "struct"
+              },
+              "default": null
+            },
+            {
+              "name": "fraction",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "center",
+              "type": {
+                "kind": "record",
+                "name": "GeographicCoordinate"
+              },
+              "default": null
+            },
+            {
+              "name": "zoom_level",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            },
+            {
+              "name": "bearing_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            },
+            {
+              "name": "pitch_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ],
+      "methods": [
+        {
+          "name": "bearing_degrees",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "float64"
+          },
+          "throws": null
+        },
+        {
+          "name": "center",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "throws": null
+        },
+        {
+          "name": "ground_meters_per_screen_pixel",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "viewport",
+              "type": {
+                "kind": "record",
+                "name": "ViewportSize"
+              },
+              "default": null
+            },
+            {
+              "name": "field_of_view_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "float64"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "pan_by_screen_pixels",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "delta_x_pixels",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            },
+            {
+              "name": "delta_y_pixels",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            },
+            {
+              "name": "viewport",
+              "type": {
+                "kind": "record",
+                "name": "ViewportSize"
+              },
+              "default": null
+            },
+            {
+              "name": "field_of_view_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "object",
+            "name": "MapCamera",
+            "implementation": "struct"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "pitch_degrees",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "float64"
+          },
+          "throws": null
+        },
+        {
+          "name": "project_to_screen",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "coordinate",
+              "type": {
+                "kind": "record",
+                "name": "GeographicCoordinate"
+              },
+              "default": null
+            },
+            {
+              "name": "viewport",
+              "type": {
+                "kind": "record",
+                "name": "ViewportSize"
+              },
+              "default": null
+            },
+            {
+              "name": "field_of_view_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "ScreenPoint"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "rotate_by_degrees_around_screen_point",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "delta_bearing_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            },
+            {
+              "name": "focal_point",
+              "type": {
+                "kind": "record",
+                "name": "ScreenPoint"
+              },
+              "default": null
+            },
+            {
+              "name": "viewport",
+              "type": {
+                "kind": "record",
+                "name": "ViewportSize"
+              },
+              "default": null
+            },
+            {
+              "name": "field_of_view_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "object",
+            "name": "MapCamera",
+            "implementation": "struct"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "screen_to_ground_coordinate",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "screen_point",
+              "type": {
+                "kind": "record",
+                "name": "ScreenPoint"
+              },
+              "default": null
+            },
+            {
+              "name": "viewport",
+              "type": {
+                "kind": "record",
+                "name": "ViewportSize"
+              },
+              "default": null
+            },
+            {
+              "name": "field_of_view_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "GeographicCoordinate"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "tile_zoom_level",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "uint8"
+          },
+          "throws": null
+        },
+        {
+          "name": "visible_tile_keys",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "viewport",
+              "type": {
+                "kind": "record",
+                "name": "ViewportSize"
+              },
+              "default": null
+            },
+            {
+              "name": "field_of_view_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            },
+            {
+              "name": "tile_zoom_level",
+              "type": {
+                "kind": "uint8"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "TileKey"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "zoom_by_levels_around_screen_point",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "delta_zoom_levels",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            },
+            {
+              "name": "focal_point",
+              "type": {
+                "kind": "record",
+                "name": "ScreenPoint"
+              },
+              "default": null
+            },
+            {
+              "name": "viewport",
+              "type": {
+                "kind": "record",
+                "name": "ViewportSize"
+              },
+              "default": null
+            },
+            {
+              "name": "field_of_view_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "object",
+            "name": "MapCamera",
+            "implementation": "struct"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "zoom_level",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "float64"
+          },
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "MapSdk",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [],
+          "throws": null
+        }
+      ],
+      "methods": [
+        {
+          "name": "calculate_distance_matrix",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "origins",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "GeographicCoordinate"
+                }
+              },
+              "default": null
+            },
+            {
+              "name": "destinations",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "GeographicCoordinate"
+                }
+              },
+              "default": null
+            },
+            {
+              "name": "transportation_mode",
+              "type": {
+                "kind": "enum",
+                "name": "TransportationMode"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "DistanceMatrix"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "calculate_route",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "waypoints",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "GeographicCoordinate"
+                }
+              },
+              "default": null
+            },
+            {
+              "name": "route_options",
+              "type": {
+                "kind": "record",
+                "name": "RouteOptions"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "Route"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "configure_provider",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "contract",
+              "type": {
+                "kind": "enum",
+                "name": "ProviderContract"
+              },
+              "default": null
+            },
+            {
+              "name": "provider_key",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "credential",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "configure_provider_set",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "provider_key",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "credential",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "fetch_elevation_points",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "points",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "GeographicCoordinate"
+                }
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "ElevationPoint"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "fetch_raster_tile",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "tile_x",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            },
+            {
+              "name": "tile_y",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            },
+            {
+              "name": "zoom_level",
+              "type": {
+                "kind": "uint8"
+              },
+              "default": null
+            },
+            {
+              "name": "image_format",
+              "type": {
+                "kind": "enum",
+                "name": "RasterImageFormat"
+              },
+              "default": null
+            },
+            {
+              "name": "tile_resolution",
+              "type": {
+                "kind": "enum",
+                "name": "RasterTileResolution"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "RasterTileData"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "fetch_traffic_flow",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "bounding_box",
+              "type": {
+                "kind": "record",
+                "name": "BoundingBox"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "TrafficFlowData"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "fetch_traffic_incidents",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "bounding_box",
+              "type": {
+                "kind": "record",
+                "name": "BoundingBox"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "TrafficIncident"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "flush_recent_diagnostic_events",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "listener",
+              "type": {
+                "kind": "object",
+                "name": "SdkDiagnosticEventListener",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            },
+            {
+              "name": "minimum_severity",
+              "type": {
+                "kind": "enum",
+                "name": "SdkLogSeverity"
+              },
+              "default": null
+            },
+            {
+              "name": "maximum_count",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "uint32"
+          },
+          "throws": null
+        },
+        {
+          "name": "forward_geocode",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "address_text",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "Place"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "latest_provider_failure_diagnostics",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "ProviderFailureDiagnostic"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "provider_registrations",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "ProviderRegistration"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "raster_tile_cache_terms",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "record",
+            "name": "TileCacheTerms"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "register_distance_matrix_provider_from_foreign",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "distance_matrix_provider",
+              "type": {
+                "kind": "object",
+                "name": "DistanceMatrixProvider",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "register_elevation_provider_from_foreign",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "elevation_provider",
+              "type": {
+                "kind": "object",
+                "name": "ElevationProvider",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "register_geocoding_provider_from_foreign",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "geocoding_provider",
+              "type": {
+                "kind": "object",
+                "name": "GeocodingProvider",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "register_raster_tile_provider_from_foreign",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "raster_tile_provider",
+              "type": {
+                "kind": "object",
+                "name": "RasterTileProvider",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "register_routing_provider_from_foreign",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "routing_provider",
+              "type": {
+                "kind": "object",
+                "name": "RoutingProvider",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "register_search_place_provider_from_foreign",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "search_place_provider",
+              "type": {
+                "kind": "object",
+                "name": "SearchPlaceProvider",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "register_traffic_flow_provider_from_foreign",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "traffic_flow_provider",
+              "type": {
+                "kind": "object",
+                "name": "TrafficFlowProvider",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "register_traffic_incident_provider_from_foreign",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "traffic_incident_provider",
+              "type": {
+                "kind": "object",
+                "name": "TrafficIncidentProvider",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "register_url_template_raster_tile_source",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "source",
+              "type": {
+                "kind": "record",
+                "name": "UrlTemplateRasterTileSource"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "register_vector_tile_provider_from_foreign",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "vector_tile_provider",
+              "type": {
+                "kind": "object",
+                "name": "VectorTileProvider",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "reverse_geocode",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "coordinate",
+              "type": {
+                "kind": "record",
+                "name": "GeographicCoordinate"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "Place"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "route_capabilities",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "record",
+            "name": "RouteCapabilities"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "search",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "query_text",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "search_boundary",
+              "type": {
+                "kind": "optional",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "BoundingBox"
+                }
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "Place"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_provider_base_url",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "provider_key",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "base_url",
+              "type": {
+                "kind": "optional",
+                "inner_type": {
+                  "kind": "string"
+                }
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_provider_credential_with_tile_cache",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "provider_key",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "credential",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "tile_cache_database_path",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "tile_cache_absolute_maximum_bytes",
+              "type": {
+                "kind": "uint64"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_raster_tile_cache_time_to_live",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "time_to_live_seconds",
+              "type": {
+                "kind": "uint64"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_response_excerpt_capture",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "enabled",
+              "type": {
+                "kind": "boolean"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "subscribe_to_diagnostic_events",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "listener",
+              "type": {
+                "kind": "object",
+                "name": "SdkDiagnosticEventListener",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            },
+            {
+              "name": "minimum_severity",
+              "type": {
+                "kind": "enum",
+                "name": "SdkLogSeverity"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "subscribe_to_diagnostic_events_with_subscription",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "listener",
+              "type": {
+                "kind": "object",
+                "name": "SdkDiagnosticEventListener",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            },
+            {
+              "name": "minimum_severity",
+              "type": {
+                "kind": "enum",
+                "name": "SdkLogSeverity"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "object",
+            "name": "DiagnosticSubscription",
+            "implementation": "struct"
+          },
+          "throws": null
+        },
+        {
+          "name": "suggest",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "query_text",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "search_boundary",
+              "type": {
+                "kind": "optional",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "BoundingBox"
+                }
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "Place"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "tile_cache_statistics",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "TileCacheStatistics"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "traffic_flow_cache_statistics",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "TrafficFlowCacheStatistics"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "vector_tile_provider_is_registered",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "boolean"
+          },
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "MapView",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "map_sdk",
+              "type": {
+                "kind": "object",
+                "name": "MapSdk",
+                "implementation": "struct"
+              },
+              "default": null
+            }
+          ],
+          "throws": null
+        }
+      ],
+      "methods": [
+        {
+          "name": "add_overlay",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "overlay",
+              "type": {
+                "kind": "record",
+                "name": "MapOverlay"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "string"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "attach",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "surface_handle",
+              "type": {
+                "kind": "record",
+                "name": "SurfaceHandle"
+              },
+              "default": null
+            },
+            {
+              "name": "width_pixels",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            },
+            {
+              "name": "height_pixels",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "camera",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "object",
+            "name": "MapCamera",
+            "implementation": "struct"
+          },
+          "throws": null
+        },
+        {
+          "name": "camera_geographic_bounds",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "BoundingBox"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "clear_location_indicator",
+          "is_async": false,
+          "arguments": [],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "clear_overlays",
+          "is_async": false,
+          "arguments": [],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "clear_vector_tile_source",
+          "is_async": false,
+          "arguments": [],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "detach",
+          "is_async": false,
+          "arguments": [],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "draw",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "camera",
+              "type": {
+                "kind": "object",
+                "name": "MapCamera",
+                "implementation": "struct"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "FrameStatistics"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "fit_bounds",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "bounding_box",
+              "type": {
+                "kind": "record",
+                "name": "BoundingBox"
+              },
+              "default": null
+            },
+            {
+              "name": "edge_insets",
+              "type": {
+                "kind": "record",
+                "name": "EdgeInsets"
+              },
+              "default": null
+            },
+            {
+              "name": "maximum_zoom_level",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "object",
+              "name": "MapCamera",
+              "implementation": "struct"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "is_frame_settled",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "camera",
+              "type": {
+                "kind": "object",
+                "name": "MapCamera",
+                "implementation": "struct"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "boolean"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "reload_tile_source",
+          "is_async": false,
+          "arguments": [],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "remove_overlay",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "overlay_identifier",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "boolean"
+          },
+          "throws": null
+        },
+        {
+          "name": "resize",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "width_pixels",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            },
+            {
+              "name": "height_pixels",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_camera",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "camera",
+              "type": {
+                "kind": "object",
+                "name": "MapCamera",
+                "implementation": "struct"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "set_device_pixel_ratio",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "device_pixel_ratio",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_location_indicator",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "state",
+              "type": {
+                "kind": "record",
+                "name": "LocationIndicatorState"
+              },
+              "default": null
+            },
+            {
+              "name": "style",
+              "type": {
+                "kind": "record",
+                "name": "LocationIndicatorStyle"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_overlays",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "overlay_descriptors",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "MapOverlay"
+                }
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_provider_vector_tile_source",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "source",
+              "type": {
+                "kind": "record",
+                "name": "ProviderVectorTileSource"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_provider_vector_tile_source_from_document",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "source",
+              "type": {
+                "kind": "record",
+                "name": "ProviderVectorTileSource"
+              },
+              "default": null
+            },
+            {
+              "name": "style_document_url",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_vector_tile_source",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "source",
+              "type": {
+                "kind": "record",
+                "name": "UrlTemplateVectorTileSource"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "update_overlay",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "overlay_identifier",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "overlay",
+              "type": {
+                "kind": "record",
+                "name": "MapOverlay"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "vector_tile_source_status",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "record",
+            "name": "VectorTileSourceStatus"
+          },
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "NavigationListener",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "on_deviation_status_change",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "deviation_status_change",
+              "type": {
+                "kind": "record",
+                "name": "DeviationStatusChange"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "on_navigation_instruction",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "instruction",
+              "type": {
+                "kind": "record",
+                "name": "NavigationInstruction"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "on_navigation_phase_change",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "navigation_phase_change",
+              "type": {
+                "kind": "enum",
+                "name": "NavigationPhaseChange"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "on_speech_instruction",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "speech_instruction",
+              "type": {
+                "kind": "record",
+                "name": "SpeechInstruction"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "Navigator",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [],
+          "throws": null
+        }
+      ],
+      "methods": [
+        {
+          "name": "add_navigation_listener",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "listener",
+              "type": {
+                "kind": "object",
+                "name": "NavigationListener",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "object",
+            "name": "Subscription",
+            "implementation": "struct"
+          },
+          "throws": null
+        },
+        {
+          "name": "apply_reroute",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "route",
+              "type": {
+                "kind": "record",
+                "name": "Route"
+              },
+              "default": null
+            },
+            {
+              "name": "step_advance_policy",
+              "type": {
+                "kind": "record",
+                "name": "StepAdvancePolicy"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "begin_reroute_calculation",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "boolean"
+          },
+          "throws": null
+        },
+        {
+          "name": "cancel_reroute_calculation",
+          "is_async": false,
+          "arguments": [],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "configure_reroute_policy",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "reroute_policy",
+              "type": {
+                "kind": "record",
+                "name": "ReroutePolicy"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "current_instructions",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "NavigationInstruction"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "current_trip_state",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "TripNavigationState"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "start_navigation",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "route",
+              "type": {
+                "kind": "record",
+                "name": "Route"
+              },
+              "default": null
+            },
+            {
+              "name": "unit_system",
+              "type": {
+                "kind": "enum",
+                "name": "UnitSystem"
+              },
+              "default": null
+            },
+            {
+              "name": "step_advance_policy",
+              "type": {
+                "kind": "record",
+                "name": "StepAdvancePolicy"
+              },
+              "default": null
+            },
+            {
+              "name": "deviation_policy",
+              "type": {
+                "kind": "record",
+                "name": "DeviationPolicy"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "stop_navigation",
+          "is_async": false,
+          "arguments": [],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "subscribe_to_deviation_status",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "listener",
+              "type": {
+                "kind": "object",
+                "name": "NavigationListener",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "object",
+            "name": "Subscription",
+            "implementation": "struct"
+          },
+          "throws": null
+        },
+        {
+          "name": "subscribe_to_navigation_instructions",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "listener",
+              "type": {
+                "kind": "object",
+                "name": "NavigationListener",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "object",
+            "name": "Subscription",
+            "implementation": "struct"
+          },
+          "throws": null
+        },
+        {
+          "name": "subscribe_to_phase_changes",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "listener",
+              "type": {
+                "kind": "object",
+                "name": "NavigationListener",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "object",
+            "name": "Subscription",
+            "implementation": "struct"
+          },
+          "throws": null
+        },
+        {
+          "name": "subscribe_to_speech_instructions",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "listener",
+              "type": {
+                "kind": "object",
+                "name": "NavigationListener",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "object",
+            "name": "Subscription",
+            "implementation": "struct"
+          },
+          "throws": null
+        },
+        {
+          "name": "update_location",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "location_update",
+              "type": {
+                "kind": "record",
+                "name": "NavigationLocationUpdate"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "OfflineManager",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "map_sdk",
+              "type": {
+                "kind": "object",
+                "name": "MapSdk",
+                "implementation": "struct"
+              },
+              "default": null
+            }
+          ],
+          "throws": null
+        }
+      ],
+      "methods": [
+        {
+          "name": "cancel_region_download",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "region_id",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "delete_region",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "region_id",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "RegionRemovalReport"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "download_region",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "region",
+              "type": {
+                "kind": "record",
+                "name": "RegionDefinition"
+              },
+              "default": null
+            },
+            {
+              "name": "progress_listener",
+              "type": {
+                "kind": "object",
+                "name": "RegionDownloadProgressListener",
+                "implementation": "callback_trait"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "RegionRecord"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "region_record",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "region_id",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "RegionRecord"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "region_records",
+          "is_async": true,
+          "arguments": [],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "RegionRecord"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "region_tile_count",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "region",
+              "type": {
+                "kind": "record",
+                "name": "RegionDefinition"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "uint64"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_tile_pack_byte_budget",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "byte_budget",
+              "type": {
+                "kind": "uint64"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "set_tile_time_to_live",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "time_to_live_seconds",
+              "type": {
+                "kind": "uint64"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "tile_cache_terms",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "record",
+            "name": "TileCacheTerms"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "tile_pack_byte_budget",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "uint64"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "PositionController",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [],
+          "throws": null
+        }
+      ],
+      "methods": [
+        {
+          "name": "feed_fix",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "fix",
+              "type": {
+                "kind": "record",
+                "name": "PositionFix"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "is_stale",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "now_seconds",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "boolean"
+          },
+          "throws": null
+        },
+        {
+          "name": "latest_fix",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "PositionFix"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "smoothed_course_degrees",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "source_failed",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "error",
+              "type": {
+                "kind": "enum",
+                "name": "PositionSourceError"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "source_status",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "enum",
+              "name": "PositionSourceError"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "stale_after_seconds",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "float64"
+          },
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "RasterTileProvider",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "fetch_raster_tile",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "tile_x",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            },
+            {
+              "name": "tile_y",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            },
+            {
+              "name": "zoom_level",
+              "type": {
+                "kind": "uint8"
+              },
+              "default": null
+            },
+            {
+              "name": "image_format",
+              "type": {
+                "kind": "enum",
+                "name": "RasterImageFormat"
+              },
+              "default": null
+            },
+            {
+              "name": "tile_resolution",
+              "type": {
+                "kind": "enum",
+                "name": "RasterTileResolution"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "RasterTileData"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RegionDownloadProgressListener",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "on_region_download_progress",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "progress",
+              "type": {
+                "kind": "record",
+                "name": "RegionDownloadProgress"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "RouteSimulator",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "route",
+              "type": {
+                "kind": "record",
+                "name": "Route"
+              },
+              "default": null
+            },
+            {
+              "name": "pace",
+              "type": {
+                "kind": "record",
+                "name": "SimulatedTripPace"
+              },
+              "default": null
+            }
+          ],
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ],
+      "methods": [
+        {
+          "name": "fix_at_elapsed_seconds",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "elapsed_seconds",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "SimulatedTripFix"
+          },
+          "throws": null
+        },
+        {
+          "name": "fix_at_travelled_meters",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "travelled_meters",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "SimulatedTripFix"
+          },
+          "throws": null
+        },
+        {
+          "name": "total_distance_meters",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "float64"
+          },
+          "throws": null
+        },
+        {
+          "name": "total_duration_seconds",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "float64"
+          },
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "RoutingEngine",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "map_sdk",
+              "type": {
+                "kind": "object",
+                "name": "MapSdk",
+                "implementation": "struct"
+              },
+              "default": null
+            }
+          ],
+          "throws": null
+        }
+      ],
+      "methods": [
+        {
+          "name": "calculate_distance_matrix",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "origins",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "GeographicCoordinate"
+                }
+              },
+              "default": null
+            },
+            {
+              "name": "destinations",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "GeographicCoordinate"
+                }
+              },
+              "default": null
+            },
+            {
+              "name": "transportation_mode",
+              "type": {
+                "kind": "enum",
+                "name": "TransportationMode"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "DistanceMatrix"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "calculate_route",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "waypoints",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "GeographicCoordinate"
+                }
+              },
+              "default": null
+            },
+            {
+              "name": "route_options",
+              "type": {
+                "kind": "record",
+                "name": "RouteOptions"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "Route"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "route_capabilities",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "record",
+            "name": "RouteCapabilities"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "RoutingProvider",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "calculate_route",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "waypoints",
+              "type": {
+                "kind": "sequence",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "GeographicCoordinate"
+                }
+              },
+              "default": null
+            },
+            {
+              "name": "route_options",
+              "type": {
+                "kind": "record",
+                "name": "RouteOptions"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "Route"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "SdkDiagnosticEventListener",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "on_diagnostic_event",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "event",
+              "type": {
+                "kind": "record",
+                "name": "LogEvent"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "SearchEngine",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "map_sdk",
+              "type": {
+                "kind": "object",
+                "name": "MapSdk",
+                "implementation": "struct"
+              },
+              "default": null
+            }
+          ],
+          "throws": null
+        }
+      ],
+      "methods": [
+        {
+          "name": "reverse_geocode",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "coordinate",
+              "type": {
+                "kind": "record",
+                "name": "GeographicCoordinate"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "Place"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "search",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "query_text",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "search_boundary",
+              "type": {
+                "kind": "optional",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "BoundingBox"
+                }
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "Place"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "suggest",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "query_text",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "search_boundary",
+              "type": {
+                "kind": "optional",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "BoundingBox"
+                }
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "Place"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "SearchPlaceProvider",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "search_autocomplete",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "query_text",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "search_boundary",
+              "type": {
+                "kind": "optional",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "BoundingBox"
+                }
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "Place"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "search_places",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "query_text",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            },
+            {
+              "name": "search_boundary",
+              "type": {
+                "kind": "optional",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "BoundingBox"
+                }
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "Place"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Subscription",
+      "implementation": "struct",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "cancel",
+          "is_async": false,
+          "arguments": [],
+          "returns": null,
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "TrafficFlowProvider",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "fetch_traffic_flow",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "bounding_box",
+              "type": {
+                "kind": "record",
+                "name": "BoundingBox"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "TrafficFlowData"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "TrafficIncidentProvider",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "fetch_traffic_incidents",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "bounding_box",
+              "type": {
+                "kind": "record",
+                "name": "BoundingBox"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "TrafficIncident"
+            }
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
+      "name": "VectorTileProvider",
+      "implementation": "callback_trait",
+      "constructors": [],
+      "methods": [
+        {
+          "name": "fetch_vector_tile",
+          "is_async": true,
+          "arguments": [
+            {
+              "name": "tile_x",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            },
+            {
+              "name": "tile_y",
+              "type": {
+                "kind": "uint32"
+              },
+              "default": null
+            },
+            {
+              "name": "zoom_level",
+              "type": {
+                "kind": "uint8"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "VectorTileData"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "source_descriptor",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "record",
+            "name": "VectorTileSourceDescriptor"
+          },
+          "throws": null
+        }
+      ]
+    }
+  ],
+  "dictionaries": [
+    {
+      "name": "ActiveManeuverInstruction",
+      "fields": [
+        {
+          "name": "instruction",
+          "type": {
+            "kind": "record",
+            "name": "ManeuverInstructionText"
+          },
+          "default": null
+        },
+        {
+          "name": "distance_phrase",
+          "type": {
+            "kind": "record",
+            "name": "DistancePhrase"
+          },
+          "default": null
+        },
+        {
+          "name": "roundabout_exit_index",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint8"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "AvoidOptions",
+      "fields": [
+        {
+          "name": "toll_roads",
+          "type": {
+            "kind": "boolean"
+          },
+          "default": null
+        },
+        {
+          "name": "limited_access_highways",
+          "type": {
+            "kind": "boolean"
+          },
+          "default": null
+        },
+        {
+          "name": "ferries",
+          "type": {
+            "kind": "boolean"
+          },
+          "default": null
+        },
+        {
+          "name": "unpaved_roads",
+          "type": {
+            "kind": "boolean"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "BoundingBox",
+      "fields": [
+        {
+          "name": "south_west",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        },
+        {
+          "name": "north_east",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "DeviationInfo",
+      "fields": [
+        {
+          "name": "grade_kind",
+          "type": {
+            "kind": "enum",
+            "name": "DeviationGradeKind"
+          },
+          "default": null
+        },
+        {
+          "name": "deviation_from_route_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "DeviationPolicy",
+      "fields": [
+        {
+          "name": "policy_kind",
+          "type": {
+            "kind": "enum",
+            "name": "DeviationPolicyKind"
+          },
+          "default": null
+        },
+        {
+          "name": "deviation_threshold_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "DeviationStatusChange",
+      "fields": [
+        {
+          "name": "status_change_kind",
+          "type": {
+            "kind": "enum",
+            "name": "DeviationStatusChangeKind"
+          },
+          "default": null
+        },
+        {
+          "name": "deviation_info",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "DeviationInfo"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "DistanceMatrix",
+      "fields": [
+        {
+          "name": "entries",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "DistanceMatrixEntry"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "DistanceMatrixEntry",
+      "fields": [
+        {
+          "name": "origin_index",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "destination_index",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "distance_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "duration_seconds",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "DistancePhrase",
+      "fields": [
+        {
+          "name": "phrase_kind",
+          "type": {
+            "kind": "enum",
+            "name": "DistancePhraseKind"
+          },
+          "default": null
+        },
+        {
+          "name": "magnitude",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "magnitude_unit",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "enum",
+              "name": "DistanceUnit"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "EdgeInsets",
+      "fields": [
+        {
+          "name": "left",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "top",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "right",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "bottom",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "ElevationPoint",
+      "fields": [
+        {
+          "name": "coordinate",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        },
+        {
+          "name": "elevation_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "FrameStatistics",
+      "fields": [
+        {
+          "name": "requested_tile_count",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "present_tile_count",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "fallback_tile_count",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "deferred_tile_count",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "unavailable_tile_count",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "overlay_triangle_count",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "GeographicCoordinate",
+      "fields": [
+        {
+          "name": "latitude",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "longitude",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "LocationIndicatorState",
+      "fields": [
+        {
+          "name": "coordinate",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        },
+        {
+          "name": "course_heading_degrees",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "horizontal_accuracy_meters",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "LocationIndicatorStyle",
+      "fields": [
+        {
+          "name": "visual_kind",
+          "type": {
+            "kind": "enum",
+            "name": "LocationIndicatorVisualKind"
+          },
+          "default": null
+        },
+        {
+          "name": "radius_pixels",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "rgba_color",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "OverlayColor"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "ring_rgba_color",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "OverlayColor"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "halo_rgba_color",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "OverlayColor"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "show_accuracy_ring",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "boolean"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "LogEvent",
+      "fields": [
+        {
+          "name": "timestamp_milliseconds_since_epoch",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "severity",
+          "type": {
+            "kind": "enum",
+            "name": "SdkLogSeverity"
+          },
+          "default": null
+        },
+        {
+          "name": "subsystem_target",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "message_line",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "provider_request_trace",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "ProviderRequestTrace"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "ManeuverInstructionText",
+      "fields": [
+        {
+          "name": "text_kind",
+          "type": {
+            "kind": "enum",
+            "name": "ManeuverInstructionTextKind"
+          },
+          "default": null
+        },
+        {
+          "name": "provider_display_text",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "provider_speech_text",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "composed_display_text",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "composed_speech_text",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "MapOverlay",
+      "fields": [
+        {
+          "name": "kind",
+          "type": {
+            "kind": "enum",
+            "name": "MapOverlayKind"
+          },
+          "default": null
+        },
+        {
+          "name": "coordinates",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "sequence",
+              "inner_type": {
+                "kind": "record",
+                "name": "GeographicCoordinate"
+              }
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "rgba_color",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "OverlayColor"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "width_pixels",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "ring_coordinates",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "sequence",
+              "inner_type": {
+                "kind": "record",
+                "name": "GeographicCoordinate"
+              }
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "point_marker_positions",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "sequence",
+              "inner_type": {
+                "kind": "record",
+                "name": "GeographicCoordinate"
+              }
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "point_marker_radius_pixels",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "traffic_flow_segments",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "sequence",
+              "inner_type": {
+                "kind": "record",
+                "name": "TrafficFlowData"
+              }
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "NavigationInstruction",
+      "fields": [
+        {
+          "name": "active_maneuver",
+          "type": {
+            "kind": "record",
+            "name": "ActiveManeuverInstruction"
+          },
+          "default": null
+        },
+        {
+          "name": "upcoming_maneuver",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "UpcomingManeuverInstruction"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "is_arrival",
+          "type": {
+            "kind": "boolean"
+          },
+          "default": null
+        },
+        {
+          "name": "is_rerouting_required",
+          "type": {
+            "kind": "boolean"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "NavigationLocationUpdate",
+      "fields": [
+        {
+          "name": "coordinate",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        },
+        {
+          "name": "horizontal_accuracy_meters",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "course_heading_degrees",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "timestamp_seconds",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "NormalizedWorldCoordinate",
+      "fields": [
+        {
+          "name": "x",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "y",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "OverlayColor",
+      "fields": [
+        {
+          "name": "red",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "green",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "blue",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "alpha",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "Place",
+      "fields": [
+        {
+          "name": "structured_address_text",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "coordinate",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        },
+        {
+          "name": "geocode_quality",
+          "type": {
+            "kind": "enum",
+            "name": "GeocodeQuality"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "PositionFix",
+      "fields": [
+        {
+          "name": "coordinate",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        },
+        {
+          "name": "horizontal_accuracy_meters",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "course_heading_degrees",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "timestamp_seconds",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "ProviderFailureDiagnostic",
+      "fields": [
+        {
+          "name": "timestamp_milliseconds_since_epoch",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "failure_classification",
+          "type": {
+            "kind": "enum",
+            "name": "ProviderFailureClassification"
+          },
+          "default": null
+        },
+        {
+          "name": "provider_contract_name",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "provider_method_name",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "failure_detail",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "ProviderRegistration",
+      "fields": [
+        {
+          "name": "contract",
+          "type": {
+            "kind": "enum",
+            "name": "ProviderContract"
+          },
+          "default": null
+        },
+        {
+          "name": "provider_key",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "display_name",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "registered",
+          "type": {
+            "kind": "boolean"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "ProviderRequestTrace",
+      "fields": [
+        {
+          "name": "provider_key",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "provider_contract",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "http_method",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "request_path",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "status_class",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "outcome",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "duration_milliseconds",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "response_bytes",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "response_excerpt",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": {
+            "kind": "null"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ProviderVectorTileSource",
+      "fields": [
+        {
+          "name": "provider_key",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "style_id",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RasterTileData",
+      "fields": [
+        {
+          "name": "tile_x",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "tile_y",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "image_format",
+          "type": {
+            "kind": "enum",
+            "name": "RasterImageFormat"
+          },
+          "default": null
+        },
+        {
+          "name": "tile_resolution",
+          "type": {
+            "kind": "enum",
+            "name": "RasterTileResolution"
+          },
+          "default": null
+        },
+        {
+          "name": "image_bytes",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "uint8"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RegionDefinition",
+      "fields": [
+        {
+          "name": "region_id",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "display_name",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "bounding_box",
+          "type": {
+            "kind": "record",
+            "name": "BoundingBox"
+          },
+          "default": null
+        },
+        {
+          "name": "minimum_zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "maximum_zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "image_format",
+          "type": {
+            "kind": "enum",
+            "name": "RasterImageFormat"
+          },
+          "default": null
+        },
+        {
+          "name": "tile_resolution",
+          "type": {
+            "kind": "enum",
+            "name": "RasterTileResolution"
+          },
+          "default": null
+        },
+        {
+          "name": "time_to_live_seconds",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint64"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RegionDownloadProgress",
+      "fields": [
+        {
+          "name": "region_id",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "total_tile_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "completed_tile_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "network_fetched_tile_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "disk_served_tile_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "phase",
+          "type": {
+            "kind": "enum",
+            "name": "RegionDownloadPhase"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RegionRecord",
+      "fields": [
+        {
+          "name": "region_id",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "display_name",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "bounding_box",
+          "type": {
+            "kind": "record",
+            "name": "BoundingBox"
+          },
+          "default": null
+        },
+        {
+          "name": "minimum_zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "maximum_zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "image_format",
+          "type": {
+            "kind": "enum",
+            "name": "RasterImageFormat"
+          },
+          "default": null
+        },
+        {
+          "name": "tile_resolution",
+          "type": {
+            "kind": "enum",
+            "name": "RasterTileResolution"
+          },
+          "default": null
+        },
+        {
+          "name": "effective_time_to_live_seconds",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "member_tile_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "present_tile_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "present_payload_bytes",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RegionRemovalReport",
+      "fields": [
+        {
+          "name": "removed_entry_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "removed_payload_bytes",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "ReroutePolicy",
+      "fields": [
+        {
+          "name": "recalculation_cooldown_seconds",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "recalculation_movement_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "Route",
+      "fields": [
+        {
+          "name": "distance_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "duration_seconds",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "bounding_box",
+          "type": {
+            "kind": "record",
+            "name": "BoundingBox"
+          },
+          "default": null
+        },
+        {
+          "name": "geometry",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "GeographicCoordinate"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "legs",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "RouteLeg"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RouteCapabilities",
+      "fields": [
+        {
+          "name": "supported_transportation_modes",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "enum",
+              "name": "TransportationMode"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "supports_shortest_route_strategy",
+          "type": {
+            "kind": "boolean"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RouteLeg",
+      "fields": [
+        {
+          "name": "distance_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "duration_seconds",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "steps",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "RouteStep"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RouteOptions",
+      "fields": [
+        {
+          "name": "transportation_mode",
+          "type": {
+            "kind": "enum",
+            "name": "TransportationMode"
+          },
+          "default": null
+        },
+        {
+          "name": "route_strategy",
+          "type": {
+            "kind": "enum",
+            "name": "RouteStrategy"
+          },
+          "default": null
+        },
+        {
+          "name": "unit_system",
+          "type": {
+            "kind": "enum",
+            "name": "UnitSystem"
+          },
+          "default": null
+        },
+        {
+          "name": "avoid_options",
+          "type": {
+            "kind": "record",
+            "name": "AvoidOptions"
+          },
+          "default": null
+        },
+        {
+          "name": "departure_timestamp_seconds",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint64"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RouteStep",
+      "fields": [
+        {
+          "name": "distance_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "duration_seconds",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "maneuver_type",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "instruction_display_text",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "instruction_speech_text",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "shape",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "GeographicCoordinate"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RouteStepPosition",
+      "fields": [
+        {
+          "name": "leg_index",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "step_index",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "ScreenPoint",
+      "fields": [
+        {
+          "name": "x",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "y",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "SimulatedTripFix",
+      "fields": [
+        {
+          "name": "coordinate",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        },
+        {
+          "name": "course_heading_degrees",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "travelled_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "remaining_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "elapsed_seconds",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "is_arrived",
+          "type": {
+            "kind": "boolean"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "SimulatedTripPace",
+      "fields": [
+        {
+          "name": "speed_meters_per_second",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "speed_multiplier",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "SourceHeader",
+      "fields": [
+        {
+          "name": "name",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "value",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "SpeechInstruction",
+      "fields": [
+        {
+          "name": "utterance_speech_text",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "trigger_distance_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "utterance_id",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "instruction_kind",
+          "type": {
+            "kind": "enum",
+            "name": "SpeechInstructionKind"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "StepAdvancePolicy",
+      "fields": [
+        {
+          "name": "policy_kind",
+          "type": {
+            "kind": "enum",
+            "name": "StepAdvancePolicyKind"
+          },
+          "default": null
+        },
+        {
+          "name": "advance_threshold_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "minimum_horizontal_accuracy_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "SurfaceHandle",
+      "fields": [
+        {
+          "name": "appkit_view_pointer",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "ios_view_pointer",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "android_native_window_pointer",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint64"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "TileCacheStatistics",
+      "fields": [
+        {
+          "name": "hit_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "miss_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "stored_byte_count",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint64"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "TileCacheTerms",
+      "fields": [
+        {
+          "name": "effective_time_to_live_seconds",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "provider_terms_ceiling_seconds",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "default_time_to_live_seconds",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "TileKey",
+      "fields": [
+        {
+          "name": "tile_x",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "tile_y",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "TrafficFlowCacheStatistics",
+      "fields": [
+        {
+          "name": "hit_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "miss_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "entry_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "eviction_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "segment_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "grid_zoom_level",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "maximum_entry_count",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "time_to_live_seconds",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "TrafficFlowData",
+      "fields": [
+        {
+          "name": "shape_coordinates",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "GeographicCoordinate"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "current_speed_kilometers_per_hour",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "free_flow_speed_kilometers_per_hour",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "congestion_level",
+          "type": {
+            "kind": "enum",
+            "name": "TrafficFlowCongestionLevel"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "TrafficIncident",
+      "fields": [
+        {
+          "name": "identifier",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "incident_type",
+          "type": {
+            "kind": "enum",
+            "name": "TrafficIncidentType"
+          },
+          "default": null
+        },
+        {
+          "name": "severity",
+          "type": {
+            "kind": "enum",
+            "name": "TrafficIncidentSeverity"
+          },
+          "default": null
+        },
+        {
+          "name": "short_description_text",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "start_coordinate",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        },
+        {
+          "name": "end_coordinate",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "GeographicCoordinate"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "TripNavigationState",
+      "fields": [
+        {
+          "name": "phase",
+          "type": {
+            "kind": "enum",
+            "name": "NavigationPhase"
+          },
+          "default": null
+        },
+        {
+          "name": "route",
+          "type": {
+            "kind": "record",
+            "name": "Route"
+          },
+          "default": null
+        },
+        {
+          "name": "step_positions",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "RouteStepPosition"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "current_step_position",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "progress",
+          "type": {
+            "kind": "record",
+            "name": "TripProgress"
+          },
+          "default": null
+        },
+        {
+          "name": "snapped_coordinate",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "GeographicCoordinate"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "deviation",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "DeviationInfo"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "is_calculating_new_route",
+          "type": {
+            "kind": "boolean"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "TripProgress",
+      "fields": [
+        {
+          "name": "distance_to_next_maneuver_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "distance_remaining_meters",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "duration_remaining_seconds",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "UpcomingManeuverInstruction",
+      "fields": [
+        {
+          "name": "instruction",
+          "type": {
+            "kind": "record",
+            "name": "ManeuverInstructionText"
+          },
+          "default": null
+        },
+        {
+          "name": "roundabout_exit_index",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint8"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "UrlTemplateRasterTileSource",
+      "fields": [
+        {
+          "name": "url_template",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "source_name",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "minimum_zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "maximum_zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "image_format",
+          "type": {
+            "kind": "enum",
+            "name": "RasterImageFormat"
+          },
+          "default": null
+        },
+        {
+          "name": "tile_resolution",
+          "type": {
+            "kind": "enum",
+            "name": "RasterTileResolution"
+          },
+          "default": null
+        },
+        {
+          "name": "user_agent",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "token_bucket_capacity_tokens",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": {
+            "kind": "null"
+          }
+        },
+        {
+          "name": "refill_tokens_per_second",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": {
+            "kind": "null"
+          }
+        }
+      ]
+    },
+    {
+      "name": "UrlTemplateVectorTileSource",
+      "fields": [
+        {
+          "name": "url_template",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "source_name",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "attribution_text",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "style_id",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "minimum_zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "maximum_zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "token_bucket_capacity_tokens",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": {
+            "kind": "null"
+          }
+        },
+        {
+          "name": "refill_tokens_per_second",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": {
+            "kind": "null"
+          }
+        },
+        {
+          "name": "terms_text",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": {
+            "kind": "null"
+          }
+        },
+        {
+          "name": "subdomains",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "sequence",
+              "inner_type": {
+                "kind": "string"
+              }
+            }
+          },
+          "default": {
+            "kind": "null"
+          }
+        },
+        {
+          "name": "headers",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "sequence",
+              "inner_type": {
+                "kind": "record",
+                "name": "SourceHeader"
+              }
+            }
+          },
+          "default": {
+            "kind": "null"
+          }
+        },
+        {
+          "name": "style_hints",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "sequence",
+              "inner_type": {
+                "kind": "string"
+              }
+            }
+          },
+          "default": {
+            "kind": "null"
+          }
+        }
+      ]
+    },
+    {
+      "name": "VectorTileData",
+      "fields": [
+        {
+          "name": "tile_x",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "tile_y",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "tile_encoding",
+          "type": {
+            "kind": "enum",
+            "name": "VectorTileEncoding"
+          },
+          "default": null
+        },
+        {
+          "name": "tile_bytes",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "uint8"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "VectorTileSourceDescriptor",
+      "fields": [
+        {
+          "name": "source_name",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "attribution_text",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "minimum_zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "maximum_zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "tile_encoding",
+          "type": {
+            "kind": "enum",
+            "name": "VectorTileEncoding"
+          },
+          "default": null
+        },
+        {
+          "name": "style_hints",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "VectorTileSourceLayerCount",
+      "fields": [
+        {
+          "name": "source_id",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "matched_layer_count",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "drawn_layer_count",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "VectorTileSourceStatus",
+      "fields": [
+        {
+          "name": "is_configured",
+          "type": {
+            "kind": "boolean"
+          },
+          "default": null
+        },
+        {
+          "name": "style_id",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "source_name",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "attribution_text",
+          "type": {
+            "kind": "string"
+          },
+          "default": null
+        },
+        {
+          "name": "maximum_zoom_level",
+          "type": {
+            "kind": "uint8"
+          },
+          "default": null
+        },
+        {
+          "name": "drawn_tile_count",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "failed_tile_count",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "last_failure_detail",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "unsupported_property_count",
+          "type": {
+            "kind": "uint32"
+          },
+          "default": null
+        },
+        {
+          "name": "unsupported_property_names",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "degraded_asset_names",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "string"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "source_layer_counts",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "VectorTileSourceLayerCount"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "ViewportSize",
+      "fields": [
+        {
+          "name": "width_pixels",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "height_pixels",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    }
+  ],
+  "enums": [
+    {
+      "name": "DeviationGradeKind",
+      "variants": [
+        {
+          "name": "FullyOffRoute",
+          "fields": []
+        },
+        {
+          "name": "OffStepOnRoute",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "DeviationPolicyKind",
+      "variants": [
+        {
+          "name": "DistanceThreshold",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "DeviationStatusChangeKind",
+      "variants": [
+        {
+          "name": "OffRoute",
+          "fields": []
+        },
+        {
+          "name": "OnRoute",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "DistancePhraseKind",
+      "variants": [
+        {
+          "name": "Immediate",
+          "fields": []
+        },
+        {
+          "name": "Quantity",
+          "fields": []
+        },
+        {
+          "name": "Suppressed",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "DistanceUnit",
+      "variants": [
+        {
+          "name": "Meters",
+          "fields": []
+        },
+        {
+          "name": "Kilometers",
+          "fields": []
+        },
+        {
+          "name": "Feet",
+          "fields": []
+        },
+        {
+          "name": "Miles",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "GeocodeQuality",
+      "variants": [
+        {
+          "name": "Point",
+          "fields": []
+        },
+        {
+          "name": "StreetAddress",
+          "fields": []
+        },
+        {
+          "name": "Intersection",
+          "fields": []
+        },
+        {
+          "name": "Street",
+          "fields": []
+        },
+        {
+          "name": "PostalCode",
+          "fields": []
+        },
+        {
+          "name": "City",
+          "fields": []
+        },
+        {
+          "name": "County",
+          "fields": []
+        },
+        {
+          "name": "State",
+          "fields": []
+        },
+        {
+          "name": "Country",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "LocationIndicatorVisualKind",
+      "variants": [
+        {
+          "name": "TrackingDot",
+          "fields": []
+        },
+        {
+          "name": "GuidedCourseArrow",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "ManeuverInstructionTextKind",
+      "variants": [
+        {
+          "name": "Composed",
+          "fields": []
+        },
+        {
+          "name": "Unavailable",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "MapOverlayKind",
+      "variants": [
+        {
+          "name": "RoutePolyline",
+          "fields": []
+        },
+        {
+          "name": "FilledPolygon",
+          "fields": []
+        },
+        {
+          "name": "PointMarkers",
+          "fields": []
+        },
+        {
+          "name": "TrafficFlow",
+          "fields": []
+        },
+        {
+          "name": "PointPins",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "NavigationPhase",
+      "variants": [
+        {
+          "name": "Navigating",
+          "fields": []
+        },
+        {
+          "name": "OffRoute",
+          "fields": []
+        },
+        {
+          "name": "Arrived",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "NavigationPhaseChange",
+      "variants": [
+        {
+          "name": "OffRouteEntered",
+          "fields": []
+        },
+        {
+          "name": "OffRouteCleared",
+          "fields": []
+        },
+        {
+          "name": "RerouteApplied",
+          "fields": []
+        },
+        {
+          "name": "Arrived",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "PositionSourceError",
+      "variants": [
+        {
+          "name": "PermissionDenied",
+          "fields": []
+        },
+        {
+          "name": "ServiceDisabled",
+          "fields": []
+        },
+        {
+          "name": "Unavailable",
+          "fields": []
+        },
+        {
+          "name": "Timeout",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "ProviderContract",
+      "variants": [
+        {
+          "name": "Geocoding",
+          "fields": []
+        },
+        {
+          "name": "Routing",
+          "fields": []
+        },
+        {
+          "name": "DistanceMatrix",
+          "fields": []
+        },
+        {
+          "name": "PlaceSearch",
+          "fields": []
+        },
+        {
+          "name": "TrafficIncidents",
+          "fields": []
+        },
+        {
+          "name": "TrafficFlow",
+          "fields": []
+        },
+        {
+          "name": "Elevation",
+          "fields": []
+        },
+        {
+          "name": "RasterTiles",
+          "fields": []
+        },
+        {
+          "name": "VectorTiles",
+          "fields": []
+        },
+        {
+          "name": "OfflineRouting",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "ProviderFailureClassification",
+      "variants": [
+        {
+          "name": "UnclassifiedCallbackFailure",
+          "fields": []
+        },
+        {
+          "name": "MappedContractError",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "RasterImageFormat",
+      "variants": [
+        {
+          "name": "Png",
+          "fields": []
+        },
+        {
+          "name": "Jpeg",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "RasterTileResolution",
+      "variants": [
+        {
+          "name": "Standard",
+          "fields": []
+        },
+        {
+          "name": "Retina",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "RegionDownloadPhase",
+      "variants": [
+        {
+          "name": "Downloading",
+          "fields": []
+        },
+        {
+          "name": "Completed",
+          "fields": []
+        },
+        {
+          "name": "Cancelled",
+          "fields": []
+        },
+        {
+          "name": "Failed",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "RouteStrategy",
+      "variants": [
+        {
+          "name": "Fastest",
+          "fields": []
+        },
+        {
+          "name": "Shortest",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "SdkLogSeverity",
+      "variants": [
+        {
+          "name": "Trace",
+          "fields": []
+        },
+        {
+          "name": "Debug",
+          "fields": []
+        },
+        {
+          "name": "Info",
+          "fields": []
+        },
+        {
+          "name": "Warn",
+          "fields": []
+        },
+        {
+          "name": "Error",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "SpeechInstructionKind",
+      "variants": [
+        {
+          "name": "ManeuverApproach",
+          "fields": []
+        },
+        {
+          "name": "ImmediateManeuver",
+          "fields": []
+        },
+        {
+          "name": "OffRouteRecovery",
+          "fields": []
+        },
+        {
+          "name": "Arrival",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "StepAdvancePolicyKind",
+      "variants": [
+        {
+          "name": "Manual",
+          "fields": []
+        },
+        {
+          "name": "DistanceToEndOfStep",
+          "fields": []
+        },
+        {
+          "name": "DistanceFromStep",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "TrafficFlowCongestionLevel",
+      "variants": [
+        {
+          "name": "FreeFlow",
+          "fields": []
+        },
+        {
+          "name": "Slow",
+          "fields": []
+        },
+        {
+          "name": "Congested",
+          "fields": []
+        },
+        {
+          "name": "Blocked",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "TrafficIncidentSeverity",
+      "variants": [
+        {
+          "name": "Low",
+          "fields": []
+        },
+        {
+          "name": "Medium",
+          "fields": []
+        },
+        {
+          "name": "High",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "TrafficIncidentType",
+      "variants": [
+        {
+          "name": "Construction",
+          "fields": []
+        },
+        {
+          "name": "Event",
+          "fields": []
+        },
+        {
+          "name": "Accident",
+          "fields": []
+        },
+        {
+          "name": "Weather",
+          "fields": []
+        },
+        {
+          "name": "Closure",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "TransportationMode",
+      "variants": [
+        {
+          "name": "Automobile",
+          "fields": []
+        },
+        {
+          "name": "Bicycle",
+          "fields": []
+        },
+        {
+          "name": "Pedestrian",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "UnitSystem",
+      "variants": [
+        {
+          "name": "Metric",
+          "fields": []
+        },
+        {
+          "name": "Imperial",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "VectorTileEncoding",
+      "variants": [
+        {
+          "name": "MapboxVectorTile",
+          "fields": []
+        },
+        {
+          "name": "GzippedMapboxVectorTile",
+          "fields": []
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "name": "SdkError",
+      "variants": [
+        {
+          "name": "InvalidCoordinateInput",
+          "fields": [
+            {
+              "name": "detail",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ]
+        },
+        {
+          "name": "NetworkRequestFailed",
+          "fields": [
+            {
+              "name": "detail",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ]
+        },
+        {
+          "name": "ResponseParsingFailure",
+          "fields": [
+            {
+              "name": "detail",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ]
+        },
+        {
+          "name": "ProviderRequestRejected",
+          "fields": [
+            {
+              "name": "detail",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ]
+        },
+        {
+          "name": "RateLimitExhausted",
+          "fields": []
+        },
+        {
+          "name": "ProviderNotConfigured",
+          "fields": [
+            {
+              "name": "contract_name",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ]
+        },
+        {
+          "name": "InvalidNavigationInput",
+          "fields": [
+            {
+              "name": "detail",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ]
+        },
+        {
+          "name": "InvalidRenderInput",
+          "fields": [
+            {
+              "name": "detail",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ]
+        },
+        {
+          "name": "RenderingSurfaceUnavailable",
+          "fields": [
+            {
+              "name": "detail",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ]
+        },
+        {
+          "name": "CacheOperationFailure",
+          "fields": [
+            {
+              "name": "detail",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ]
+        },
+        {
+          "name": "OfflineRoutingFailure",
+          "fields": [
+            {
+              "name": "detail",
+              "type": {
+                "kind": "string"
+              },
+              "default": null
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

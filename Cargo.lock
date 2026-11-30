@@ -2594,6 +2594,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "rustic-maps-contract-dump"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "serde",
+ "serde_json",
+ "uniffi_meta",
+ "uniffi_udl",
+]
+
+[[package]]
 name = "rustic-maps-core"
 version = "0.1.0"
 dependencies = [
@@ -2645,6 +2656,7 @@ dependencies = [
  "ndk-sys",
  "raw-window-handle",
  "rustic-maps-cache",
+ "rustic-maps-contract-dump",
  "rustic-maps-core",
  "rustic-maps-navigation",
  "rustic-maps-positioning",
