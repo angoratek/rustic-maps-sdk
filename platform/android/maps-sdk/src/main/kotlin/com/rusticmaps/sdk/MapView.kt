@@ -357,9 +357,13 @@ class MapView @JvmOverloads constructor(
     // Overlay and location state
     // ------------------------------------------------------------------
 
-    private var overlayDescriptors: List<MapOverlay> = emptyList()
-    /** The identifier-addressed overlay bookkeeping; every mutation rolls back a refused push. */
-    private val overlayIdBookkeeping: OverlayIdBookkeeping = OverlayIdBookkeeping()
+    /**
+     * Translates caller-supplied overlay identifiers onto the contract's
+     * generated ones. The contract owns the drawn list, draw order and refusal
+     * rules; this book only remembers the overlay behind each caller identifier
+     * so it can replay them onto a rebuilt native view.
+     */
+    private val overlayAddressBook: OverlayAddressBook = OverlayAddressBook()
     private var locationIndicatorState: LocationIndicatorState? = null
     private var locationIndicatorStyle: LocationIndicatorStyle? = null
 
@@ -641,60 +645,82 @@ class MapView @JvmOverloads constructor(
     // ------------------------------------------------------------------
 
     /**
-     * Adds or replaces the overlay held under [id]; answers whether it was
-     * accepted. A refusal restores the bookkeeping exactly as it was.
+     * Adds or replaces the overlay held under [id]; answers whether the
+     * contract accepted it. A refusal leaves the previous overlay in force.
      */
-    fun addOverlay(id: String, overlay: MapOverlay): Boolean =
-        overlayIdBookkeeping.add(id, overlay, ::replaceOverlays)
+    fun addOverlay(id: String, overlay: MapOverlay): Boolean = try {
+        overlayAddressBook.add(id, overlay, activeOverlayContract())
+        resumePumpAfterOverlayMutation()
+        true
+    } catch (failure: Throwable) {
+        if (failure is CancellationException) {
+            throw failure
+        }
+        reportFailure(MapViewFailurePhase.OVERLAY, failure)
+        false
+    }
 
     /**
-     * Replaces an existing overlay under [id] and answers whether it was
-     * accepted; an unknown id is a caller error. A refusal restores the
-     * bookkeeping exactly as it was.
+     * Replaces an existing overlay under [id] and answers whether the contract
+     * accepted it; an unknown id is a caller error. A refusal leaves the
+     * previous overlay in force.
      */
     fun updateOverlay(id: String, overlay: MapOverlay): Boolean {
-        require(overlayIdBookkeeping.contains(id)) {
+        require(overlayAddressBook.contains(id)) {
             "no overlay is registered under the id '$id'; use addOverlay for a new id"
         }
-        return overlayIdBookkeeping.update(id, overlay, ::replaceOverlays)
+        return try {
+            overlayAddressBook.update(id, overlay, activeOverlayContract())
+            resumePumpAfterOverlayMutation()
+            true
+        } catch (failure: Throwable) {
+            if (failure is CancellationException) {
+                throw failure
+            }
+            reportFailure(MapViewFailurePhase.OVERLAY, failure)
+            false
+        }
     }
 
     /**
      * Removes the overlay under [id] (an unknown id is a no-op); answers
-     * acceptance. A refusal keeps the overlay in the bookkeeping, matching
-     * the list the SDK still draws.
+     * whether the contract accepted the removal.
      */
-    fun removeOverlay(id: String): Boolean =
-        overlayIdBookkeeping.remove(id, ::replaceOverlays)
-
-    /**
-     * Replaces the whole overlay list and resets the id bookkeeping: later
-     * [addOverlay]/[updateOverlay]/[removeOverlay] calls start from an empty
-     * id map. Answers whether the SDK accepted the list; a refusal restores
-     * the previous bookkeeping.
-     */
-    fun setOverlays(overlays: List<MapOverlay>): Boolean {
-        val previousBookkeeping = overlayIdBookkeeping.snapshot()
-        overlayIdBookkeeping.clear()
-        if (replaceOverlays(overlays)) {
-            return true
+    fun removeOverlay(id: String): Boolean {
+        val wasTracked = overlayAddressBook.contains(id)
+        overlayAddressBook.remove(id, activeOverlayContract())
+        if (wasTracked) {
+            resumePumpAfterOverlayMutation()
         }
-        overlayIdBookkeeping.restore(previousBookkeeping)
-        return false
+        return true
     }
 
     /**
-     * Clears every overlay and the id bookkeeping; answers acceptance. A
-     * refusal restores the previous bookkeeping.
+     * Replaces the whole overlay list through the contract and resets the id
+     * bookkeeping: later [addOverlay]/[updateOverlay]/[removeOverlay] calls
+     * start from an empty id map. Answers whether the contract accepted the
+     * list; a refusal leaves the previous list and ids in force.
+     */
+    fun setOverlays(overlays: List<MapOverlay>): Boolean = try {
+        overlayAddressBook.setOverlays(overlays, activeOverlayContract())
+        resumePumpAfterOverlayMutation()
+        true
+    } catch (failure: Throwable) {
+        if (failure is CancellationException) {
+            throw failure
+        }
+        reportFailure(MapViewFailurePhase.OVERLAY, failure)
+        false
+    }
+
+    /**
+     * Clears every overlay and the id bookkeeping through the contract;
+     * answers acceptance.
      */
     fun clearOverlays(): Boolean {
-        val previousBookkeeping = overlayIdBookkeeping.snapshot()
-        overlayIdBookkeeping.clear()
-        if (replaceOverlays(emptyList())) {
-            return true
-        }
-        overlayIdBookkeeping.restore(previousBookkeeping)
-        return false
+        overlayAddressBook.clearOverlays(activeOverlayContract())
+        resumePumpAfterOverlayMutation()
+        return true
     }
 
     // ------------------------------------------------------------------
@@ -1359,23 +1385,40 @@ class MapView @JvmOverloads constructor(
     // Overlay internals
     // ------------------------------------------------------------------
 
-    private fun replaceOverlays(descriptors: List<MapOverlay>): Boolean {
-        val nativeView = nativeMapView
-        if (nativeView == null) {
-            overlayDescriptors = descriptors
-            return true
-        }
-        return try {
-            nativeView.setOverlays(descriptors)
-            overlayDescriptors = descriptors
-            resumePump(resetBackoff = true)
-            true
-        } catch (failure: Throwable) {
-            if (failure is CancellationException) {
-                throw failure
+    /**
+     * The contract seam for the current native view, or null while the view
+     * does not exist yet. Each call forwards one overlay operation to the
+     * generated `addOverlay`/`updateOverlay`/`removeOverlay`/`setOverlays`/
+     * `clearOverlays` members, which own the drawn list and its identities.
+     */
+    private fun activeOverlayContract(): OverlayContractSink? {
+        val nativeView = nativeMapView ?: return null
+        return object : OverlayContractSink {
+            override fun addOverlay(overlay: MapOverlay): String =
+                nativeView.addOverlay(overlay)
+
+            override fun updateOverlay(contractIdentifier: String, overlay: MapOverlay) {
+                nativeView.updateOverlay(contractIdentifier, overlay)
             }
-            reportFailure(MapViewFailurePhase.OVERLAY, failure)
-            false
+
+            override fun removeOverlay(contractIdentifier: String) {
+                nativeView.removeOverlay(contractIdentifier)
+            }
+
+            override fun setOverlays(overlays: List<MapOverlay>) {
+                nativeView.setOverlays(overlays)
+            }
+
+            override fun clearOverlays() {
+                nativeView.clearOverlays()
+            }
+        }
+    }
+
+    /** Resumes the pump after a contract overlay mutation on an existing native view. */
+    private fun resumePumpAfterOverlayMutation() {
+        if (nativeMapView != null) {
+            resumePump(resetBackoff = true)
         }
     }
 
@@ -1402,7 +1445,7 @@ class MapView @JvmOverloads constructor(
             }
             nativeMapView = builtNativeView
             if (builtNativeView != null) {
-                applyStoredStateToNativeView()
+                applyStoredStateToNativeView(replayOverlays = true)
                 if (availableSurface != null) {
                     requiresAttach = true
                     retryAttachRequested = true
@@ -1412,19 +1455,30 @@ class MapView @JvmOverloads constructor(
         }
     }
 
-    private fun applyStoredStateToNativeView() {
+    /**
+     * Re-applies the wrapper-held state to the native view. [replayOverlays]
+     * is true only for a freshly built native view, whose contract starts
+     * empty; an attach/detach cycle on the same view keeps the contract's
+     * overlay list and addressing, so it must not replay them.
+     */
+    private fun applyStoredStateToNativeView(replayOverlays: Boolean) {
         val nativeView = nativeMapView ?: return
         applyDevicePixelRatio(nativeView, MapViewFailurePhase.SURFACE)
         // The fresh native view starts at the contract default; hand it the
         // pose the wrapper holds so its readback and following frames match.
         storedCamera?.let(nativeView::setCamera)
-        try {
-            nativeView.setOverlays(overlayDescriptors)
-        } catch (failure: Throwable) {
-            if (failure is CancellationException) {
-                throw failure
+        if (replayOverlays) {
+            val sink = activeOverlayContract()
+            if (sink != null) {
+                try {
+                    overlayAddressBook.replay(sink)
+                } catch (failure: Throwable) {
+                    if (failure is CancellationException) {
+                        throw failure
+                    }
+                    reportFailure(MapViewFailurePhase.OVERLAY, failure)
+                }
             }
-            reportFailure(MapViewFailurePhase.OVERLAY, failure)
         }
         val state = locationIndicatorState
         val style = locationIndicatorStyle
@@ -1676,7 +1730,7 @@ class MapView @JvmOverloads constructor(
             attachedHeightPixels = renderHeightPixels
             requiresAttach = false
             isAttached = true
-            applyStoredStateToNativeView()
+            applyStoredStateToNativeView(replayOverlays = false)
             resumePump(resetBackoff = true)
         } catch (failure: Throwable) {
             if (failure is CancellationException) {

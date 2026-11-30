@@ -408,9 +408,11 @@ public final class MapsSdkRusticMapView: UIView {
 
     // MARK: Overlay and location state
 
-    private var overlayDescriptors: [MapOverlay] = []
-    private var overlayDescriptorsByIdentifier: [String: MapOverlay] = [:]
-    private var overlayIdentifierOrder: [String] = []
+    /// Translates caller-supplied overlay identifiers onto the contract's
+    /// generated ones. The contract owns the drawn list, draw order and
+    /// refusal rules; this book only remembers the overlay behind each caller
+    /// identifier so it can replay them onto a rebuilt native view.
+    private let overlayAddressBook = OverlayAddressBook()
     private var locationIndicatorState: LocationIndicatorState?
     private var locationIndicatorStyle: LocationIndicatorStyle?
 
@@ -612,72 +614,85 @@ public final class MapsSdkRusticMapView: UIView {
 
     // MARK: Overlay API (addressed by caller identifier)
 
-    /// Adds or replaces the overlay held under `identifier`; answers
-    /// whether the SDK accepted the list. A refusal leaves the previous
-    /// bookkeeping and list in force.
+    /// Adds or replaces the overlay held under `identifier`; answers whether
+    /// the contract accepted it. A refusal leaves the previous overlay in
+    /// force.
     @discardableResult
     public func addOverlay(identifier: String, overlay: MapOverlay) -> Bool {
-        var nextByIdentifier = overlayDescriptorsByIdentifier
-        var nextOrder = overlayIdentifierOrder
-        if nextByIdentifier[identifier] == nil {
-            nextOrder.append(identifier)
-        }
-        nextByIdentifier[identifier] = overlay
-        return replaceOverlayBookkeeping(byIdentifier: nextByIdentifier, order: nextOrder)
-    }
-
-    /// Replaces an existing overlay under `identifier`; an unknown
-    /// identifier answers false and changes nothing (use `addOverlay` for
-    /// a new identifier).
-    @discardableResult
-    public func updateOverlay(identifier: String, overlay: MapOverlay) -> Bool {
-        guard overlayDescriptorsByIdentifier[identifier] != nil else {
+        do {
+            try overlayAddressBook.add(
+                callerIdentifier: identifier,
+                overlay: overlay,
+                sink: activeOverlayContract
+            )
+            resumePumpAfterOverlayMutation()
+            return true
+        } catch {
+            reportFailure(phase: .overlay, cause: error)
             return false
         }
-        var nextByIdentifier = overlayDescriptorsByIdentifier
-        nextByIdentifier[identifier] = overlay
-        return replaceOverlayBookkeeping(
-            byIdentifier: nextByIdentifier,
-            order: overlayIdentifierOrder
-        )
+    }
+
+    /// Replaces an existing overlay under `identifier`; an unknown identifier
+    /// answers false and changes nothing (use `addOverlay` for a new
+    /// identifier). A refusal leaves the previous overlay in force.
+    @discardableResult
+    public func updateOverlay(identifier: String, overlay: MapOverlay) -> Bool {
+        guard overlayAddressBook.contains(identifier) else {
+            return false
+        }
+        do {
+            try overlayAddressBook.update(
+                callerIdentifier: identifier,
+                overlay: overlay,
+                sink: activeOverlayContract
+            )
+            resumePumpAfterOverlayMutation()
+            return true
+        } catch {
+            reportFailure(phase: .overlay, cause: error)
+            return false
+        }
     }
 
     /// Removes the overlay under `identifier` (an unknown identifier is a
-    /// no-op); answers whether the SDK accepted the list.
+    /// no-op); answers whether the contract accepted the removal.
     @discardableResult
     public func removeOverlay(identifier: String) -> Bool {
-        guard overlayDescriptorsByIdentifier[identifier] != nil else {
-            return true
+        let wasTracked = overlayAddressBook.contains(identifier)
+        overlayAddressBook.remove(
+            callerIdentifier: identifier,
+            sink: activeOverlayContract
+        )
+        if wasTracked {
+            resumePumpAfterOverlayMutation()
         }
-        var nextByIdentifier = overlayDescriptorsByIdentifier
-        nextByIdentifier.removeValue(forKey: identifier)
-        let nextOrder = overlayIdentifierOrder.filter { $0 != identifier }
-        return replaceOverlayBookkeeping(byIdentifier: nextByIdentifier, order: nextOrder)
+        return true
     }
 
-    /// Replaces the whole overlay list and resets the identifier
-    /// bookkeeping: later `addOverlay`/`updateOverlay`/`removeOverlay`
-    /// calls start from an empty identifier map. A refusal restores the
-    /// previous list and bookkeeping.
+    /// Replaces the whole overlay list through the contract and resets the
+    /// identifier bookkeeping: later `addOverlay`/`updateOverlay`/
+    /// `removeOverlay` calls start from an empty identifier map. A refusal
+    /// leaves the previous list and identifiers in force.
     @discardableResult
     public func setOverlays(_ overlays: [MapOverlay]) -> Bool {
-        let previousByIdentifier = overlayDescriptorsByIdentifier
-        let previousOrder = overlayIdentifierOrder
-        overlayDescriptorsByIdentifier.removeAll()
-        overlayIdentifierOrder.removeAll()
-        if pushOverlays(overlays) {
+        do {
+            try overlayAddressBook.setOverlays(overlays, sink: activeOverlayContract)
+            resumePumpAfterOverlayMutation()
             return true
+        } catch {
+            reportFailure(phase: .overlay, cause: error)
+            return false
         }
-        overlayDescriptorsByIdentifier = previousByIdentifier
-        overlayIdentifierOrder = previousOrder
-        return false
     }
 
-    /// Clears every overlay and the identifier bookkeeping; answers
-    /// whether the SDK accepted the list. A refusal restores both.
+    /// Clears every overlay and the identifier bookkeeping through the
+    /// contract; answers acceptance.
     @discardableResult
     public func clearOverlays() -> Bool {
-        setOverlays([])
+        overlayAddressBook.clearOverlays(sink: activeOverlayContract)
+        resumePumpAfterOverlayMutation()
+        return true
     }
 
     // MARK: Location layer API
@@ -1173,7 +1188,7 @@ public final class MapsSdkRusticMapView: UIView {
             requiresAttach = false
             isAttached = true
             invalidateInFlightDraw()
-            applyStoredStateToNativeView()
+            applyStoredStateToNativeView(replayOverlays: false)
             resumePump(resetBackoff: true)
         } catch {
             // A failed attach reports, then waits for the watchdog's next
@@ -1244,14 +1259,16 @@ public final class MapsSdkRusticMapView: UIView {
         guard let sdk, !isTornDown else { return }
         nativeMapView = MapView(mapSdk: sdk)
         requiresAttach = true
-        applyStoredStateToNativeView()
+        applyStoredStateToNativeView(replayOverlays: true)
         resumePump(resetBackoff: true)
     }
 
-    /// Re-pushes the stored camera, overlays and location layer onto a fresh
-    /// native view (the SDK state outlives the view's attach cycles, but a
-    /// rebuilt native view starts empty).
-    private func applyStoredStateToNativeView() {
+    /// Re-applies the wrapper-held camera and location state to the native
+    /// view. `replayOverlays` is true only for a freshly built native view,
+    /// whose contract starts empty; an attach/detach cycle on the same view
+    /// keeps the contract's overlay list and addressing, so it must not replay
+    /// them.
+    private func applyStoredStateToNativeView(replayOverlays: Bool) {
         guard let nativeMapView else { return }
         applyDevicePixelRatio(to: nativeMapView, failurePhase: .surface)
         // The fresh native view starts at the contract default; hand it the
@@ -1259,10 +1276,14 @@ public final class MapsSdkRusticMapView: UIView {
         if let storedCamera {
             nativeMapView.setCamera(camera: storedCamera)
         }
-        do {
-            try nativeMapView.setOverlays(overlayDescriptors: overlayDescriptors)
-        } catch {
-            reportFailure(phase: .overlay, cause: error)
+        if replayOverlays {
+            do {
+                try overlayAddressBook.replay(
+                    sink: NativeOverlayContractSink(mapView: nativeMapView)
+                )
+            } catch {
+                reportFailure(phase: .overlay, cause: error)
+            }
         }
         if let state = locationIndicatorState,
            let style = locationIndicatorStyle {
@@ -1489,43 +1510,22 @@ public final class MapsSdkRusticMapView: UIView {
 
     // MARK: Overlay internals
 
-    private var orderedOverlayDescriptors: [MapOverlay] {
-        overlayIdentifierOrder.compactMap { overlayDescriptorsByIdentifier[$0] }
-    }
-
-    /// Installs one identifier bookkeeping snapshot, rolling it back when the
-    /// SDK refuses the resulting list (a refused overlay is never cached as
-    /// accepted).
-    private func replaceOverlayBookkeeping(
-        byIdentifier: [String: MapOverlay],
-        order: [String]
-    ) -> Bool {
-        let previousByIdentifier = overlayDescriptorsByIdentifier
-        let previousOrder = overlayIdentifierOrder
-        overlayDescriptorsByIdentifier = byIdentifier
-        overlayIdentifierOrder = order
-        if pushOverlays(orderedOverlayDescriptors) {
-            return true
-        }
-        overlayDescriptorsByIdentifier = previousByIdentifier
-        overlayIdentifierOrder = previousOrder
-        return false
-    }
-
-    private func pushOverlays(_ descriptors: [MapOverlay]) -> Bool {
+    /// The contract seam for the current native view, or nil while the view
+    /// does not exist yet.
+    private var activeOverlayContract: OverlayContractSink? {
         guard let nativeMapView else {
-            overlayDescriptors = descriptors
-            return true
+            return nil
         }
-        do {
-            try nativeMapView.setOverlays(overlayDescriptors: descriptors)
-            overlayDescriptors = descriptors
-            resumePump(resetBackoff: true)
-            return true
-        } catch {
-            reportFailure(phase: .overlay, cause: error)
-            return false
+        return NativeOverlayContractSink(mapView: nativeMapView)
+    }
+
+    /// Resumes the pump after a contract overlay mutation on an existing
+    /// native view.
+    private func resumePumpAfterOverlayMutation() {
+        guard nativeMapView != nil else {
+            return
         }
+        resumePump(resetBackoff: true)
     }
 
     // MARK: Gestures
@@ -1762,5 +1762,215 @@ struct RenderGenerationGate: Equatable {
     /// Whether a result captured under `generation` is still current.
     func isCurrent(_ generation: UInt64) -> Bool {
         generation == currentGeneration
+    }
+}
+
+// MARK: - Overlay identifier translation
+
+/// The seam between the wrapper's caller-addressed overlay API and the
+/// contract's generated-identifier overlay members.
+///
+/// An implementation forwards each call to the native view's `addOverlay`,
+/// `updateOverlay`, `removeOverlay`, `setOverlays` and `clearOverlays`, which
+/// own the drawn list and its identities. A descriptor the contract refuses
+/// throws the contract's failure.
+protocol OverlayContractSink: AnyObject {
+    /// Adds one overlay and answers the contract's generated identifier.
+    func addOverlay(_ overlay: MapOverlay) throws -> String
+
+    /// Replaces the overlay the contract identifier addresses.
+    func updateOverlay(contractIdentifier: String, overlay: MapOverlay) throws
+
+    /// Removes the overlay the contract identifier addresses.
+    func removeOverlay(contractIdentifier: String)
+
+    /// Replaces the whole drawn list, dropping the contract's addressing.
+    func setOverlays(_ overlays: [MapOverlay]) throws
+
+    /// Clears the whole drawn list.
+    func clearOverlays()
+}
+
+/// Forwards overlay mutations to the generated contract view.
+final class NativeOverlayContractSink: OverlayContractSink {
+    private let mapView: MapView
+
+    init(mapView: MapView) {
+        self.mapView = mapView
+    }
+
+    func addOverlay(_ overlay: MapOverlay) throws -> String {
+        try mapView.addOverlay(overlay: overlay)
+    }
+
+    func updateOverlay(contractIdentifier: String, overlay: MapOverlay) throws {
+        try mapView.updateOverlay(overlayIdentifier: contractIdentifier, overlay: overlay)
+    }
+
+    func removeOverlay(contractIdentifier: String) {
+        _ = mapView.removeOverlay(overlayIdentifier: contractIdentifier)
+    }
+
+    func setOverlays(_ overlays: [MapOverlay]) throws {
+        try mapView.setOverlays(overlayDescriptors: overlays)
+    }
+
+    func clearOverlays() {
+        mapView.clearOverlays()
+    }
+}
+
+/// Maps the wrapper's caller-supplied overlay identifiers onto the identifiers
+/// the contract generates.
+///
+/// The contract owns the drawn list, its draw order, identifier generation and
+/// the refusal rules; this book remembers only which contract identifier a
+/// caller identifier addresses, and the overlays the wrapper asked for so it
+/// can replay them onto a freshly built native view. A native view is rebuilt
+/// when the host swaps the SDK, and the new contract starts empty, so
+/// `replay(sink:)` first replaces the bulk list and then adds each
+/// caller-addressed overlay in insertion order.
+///
+/// `sink` is nil while no native view exists. Operations staged in that state
+/// record the requested overlays only; the next replay hands them to the
+/// contract. A contract refusal throws and leaves the book unchanged, so a
+/// caller identifier never addresses an overlay the contract refused.
+final class OverlayAddressBook {
+    private struct TrackedOverlay {
+        let callerIdentifier: String
+        var overlay: MapOverlay
+        var contractIdentifier: String?
+    }
+
+    private var trackedOverlays: [TrackedOverlay] = []
+    private var bulkOverlays: [MapOverlay] = []
+
+    /// Whether `callerIdentifier` currently addresses an overlay.
+    func contains(_ callerIdentifier: String) -> Bool {
+        trackedIndex(for: callerIdentifier) != nil
+    }
+
+    /// Adds or replaces the overlay under `callerIdentifier`.
+    ///
+    /// A known identifier replaces its overlay in the contract, keeping its
+    /// draw position; a new one is appended and its generated identifier
+    /// recorded. With no `sink` the overlay is staged for the next replay.
+    func add(
+        callerIdentifier: String,
+        overlay: MapOverlay,
+        sink: OverlayContractSink?
+    ) throws {
+        guard let index = trackedIndex(for: callerIdentifier) else {
+            let contractIdentifier = try sink?.addOverlay(overlay)
+            trackedOverlays.append(
+                TrackedOverlay(
+                    callerIdentifier: callerIdentifier,
+                    overlay: overlay,
+                    contractIdentifier: contractIdentifier
+                )
+            )
+            return
+        }
+        if let sink {
+            trackedOverlays[index].contractIdentifier = try resolveAddressedOverlay(
+                existing: trackedOverlays[index],
+                overlay: overlay,
+                sink: sink
+            )
+        }
+        trackedOverlays[index].overlay = overlay
+    }
+
+    /// Replaces the overlay under a known `callerIdentifier` and answers
+    /// whether it was tracked. An untracked identifier changes nothing and
+    /// answers false. With no `sink` the replacement is staged for replay.
+    @discardableResult
+    func update(
+        callerIdentifier: String,
+        overlay: MapOverlay,
+        sink: OverlayContractSink?
+    ) throws -> Bool {
+        guard let index = trackedIndex(for: callerIdentifier) else {
+            return false
+        }
+        if let sink {
+            trackedOverlays[index].contractIdentifier = try resolveAddressedOverlay(
+                existing: trackedOverlays[index],
+                overlay: overlay,
+                sink: sink
+            )
+        }
+        trackedOverlays[index].overlay = overlay
+        return true
+    }
+
+    /// Removes the overlay under `callerIdentifier` and answers whether the
+    /// identifier was tracked. An untracked identifier is a no-op that answers
+    /// true, matching the wrapper's remove semantics.
+    @discardableResult
+    func remove(callerIdentifier: String, sink: OverlayContractSink?) -> Bool {
+        guard let index = trackedIndex(for: callerIdentifier) else {
+            return true
+        }
+        let trackedOverlay = trackedOverlays[index]
+        if let sink, let contractIdentifier = trackedOverlay.contractIdentifier {
+            sink.removeOverlay(contractIdentifier: contractIdentifier)
+        }
+        trackedOverlays.remove(at: index)
+        return true
+    }
+
+    /// Replaces the whole drawn list through the contract and forgets every
+    /// caller identifier, because the contract drops its addressing.
+    func setOverlays(_ overlays: [MapOverlay], sink: OverlayContractSink?) throws {
+        try sink?.setOverlays(overlays)
+        bulkOverlays = overlays
+        trackedOverlays.removeAll()
+    }
+
+    /// Clears the whole drawn list through the contract and forgets every
+    /// identifier.
+    func clearOverlays(sink: OverlayContractSink?) {
+        sink?.clearOverlays()
+        bulkOverlays.removeAll()
+        trackedOverlays.removeAll()
+    }
+
+    /// Replays the tracked state onto a freshly built native view, replacing
+    /// the bulk list first and then adding each caller-addressed overlay in
+    /// insertion order. The regenerated contract identifiers replace the
+    /// previous ones.
+    func replay(sink: OverlayContractSink) throws {
+        for index in trackedOverlays.indices {
+            trackedOverlays[index].contractIdentifier = nil
+        }
+        if !bulkOverlays.isEmpty {
+            try sink.setOverlays(bulkOverlays)
+        }
+        for index in trackedOverlays.indices {
+            trackedOverlays[index].contractIdentifier =
+                try sink.addOverlay(trackedOverlays[index].overlay)
+        }
+    }
+
+    /// The position of `callerIdentifier` in insertion order, or nil.
+    private func trackedIndex(for callerIdentifier: String) -> Int? {
+        trackedOverlays.firstIndex { $0.callerIdentifier == callerIdentifier }
+    }
+
+    /// Sends the overlay to the contract and answers the identifier that
+    /// addresses it afterwards. A tracked contract identifier updates in
+    /// place; a missing one (a staged overlay, or one whose replay was
+    /// refused) is added so the caller identifier starts addressing it.
+    private func resolveAddressedOverlay(
+        existing: TrackedOverlay,
+        overlay: MapOverlay,
+        sink: OverlayContractSink
+    ) throws -> String {
+        guard let contractIdentifier = existing.contractIdentifier else {
+            return try sink.addOverlay(overlay)
+        }
+        try sink.updateOverlay(contractIdentifier: contractIdentifier, overlay: overlay)
+        return contractIdentifier
     }
 }
