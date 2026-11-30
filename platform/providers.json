@@ -110,7 +110,8 @@
       },
       "attribution_text": "© 20XX HERE, XXX",
       "attribution_note": "Replace 20XX with the current year and XXX with the licensee, and refresh the notice within 24 hours.",
-      "terms_note": "HERE terms apply: per-plan transaction limits and a caching policy that bounds stored results.",
+      "terms_note": "HERE terms apply: per-plan transaction limits and a caching policy that bounds stored results; stored raster tiles are capped at 30 days.",
+      "raster_tile_cache_ceiling_days": 30,
       "settings_hint": "Create a key in the HERE developer console.",
       "wasm_registration": "here",
       "fixture_routes": [
@@ -148,6 +149,14 @@
           "method": "GET",
           "path_pattern": "^flow$",
           "fixture": "fixtures/here/traffic_flow_berlin.json"
+        },
+        {
+          "purpose": "raster_tiles",
+          "contract": "raster_tiles",
+          "method": "GET",
+          "path_pattern": "^(?<tile_zoom_level>\\d+)/(?<tile_x>\\d+)/(?<tile_y>\\d+)/(?<size_segment>256|512)/png$",
+          "fixture": "fixtures/here/raster_tile_z6_x18_y27.png",
+          "note": "One neutral authored PNG replayed for the Raster Tile API's {z}/{x}/{y}/{size}/{format} path; one tile is not a demo tile set, so the base row stays credential-gated."
         },
         {
           "purpose": "vector_tiles",
@@ -199,6 +208,7 @@
         }
       ],
       "maximum_zoom_level": 17,
+      "raster_maximum_zoom_level": 20,
       "vector_styles": [
         {
           "style_id": "omv-light",
@@ -218,6 +228,7 @@
         "routing",
         "traffic_incidents",
         "traffic_flow",
+        "raster_tiles",
         "vector_tiles"
       ]
     },

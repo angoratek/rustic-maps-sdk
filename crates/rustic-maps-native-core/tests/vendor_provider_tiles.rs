@@ -13,8 +13,12 @@ use common::{LoopbackFixtureServer, ScriptedResponse};
 use everymap_core::auth::{ApiKeyProvider, AuthProvider};
 use geospatial_traits::{RasterTileProvider, VectorTileProvider};
 use geospatial_types::{RasterImageFormat, RasterTileResolution};
+use rustic_maps::{MapSdk, ProviderContract};
 use rustic_maps_core::everymap_bridge::{EveryMapRasterTileProvider, EveryMapVectorTileProvider};
-use std::sync::Arc;
+use rustic_maps_core::provider_observation::{
+    ProviderRequestObservation, ProviderRequestObserver, install_provider_request_observer,
+};
+use std::sync::{Arc, Mutex};
 
 /// HTTP status the scripted server returns for a payload.
 const HTTP_OK_STATUS: u16 = 200;
@@ -50,6 +54,55 @@ const MAPBOX_VECTOR_TILE_X: u32 = 2661;
 const MAPBOX_VECTOR_TILE_Y: u32 = 6286;
 /// The zoom the Mapbox payload carries.
 const MAPBOX_VECTOR_ZOOM_LEVEL: u8 = 14;
+
+/// The neutral committed PNG the HERE raster request serves.
+const HERE_RASTER_FIXTURE: &str = "fixtures/here/raster_tile_z6_x18_y27.png";
+/// The tile address the HERE raster request asks for.
+const HERE_RASTER_TILE_X: u32 = 18;
+/// The tile row the HERE raster request asks for.
+const HERE_RASTER_TILE_Y: u32 = 27;
+/// The zoom the HERE raster request asks at.
+const HERE_RASTER_ZOOM_LEVEL: u8 = 6;
+/// The path the HERE Raster Tile API request appends to its base.
+const HERE_RASTER_REQUEST_PATH: &str = "/6/18/27/256/png";
+/// The credential the catalog registration carries. It reaches the vendor
+/// request and must never reach the provider observation.
+const HERE_RASTER_CREDENTIAL: &str = "placeholder-credential";
+
+/// Collects every provider observation the SDK delivers, so a test can assert
+/// on the redacted path one real request produced.
+#[derive(Default)]
+struct RecordingProviderRequestObserver {
+    observations: Mutex<Vec<ProviderRequestObservation>>,
+}
+
+impl RecordingProviderRequestObserver {
+    /// The first observation one provider contract produced.
+    fn recorded(
+        &self,
+        provider_contract: &str,
+        provider_key: &str,
+    ) -> Option<ProviderRequestObservation> {
+        self.observations
+            .lock()
+            .expect("the recording observer's lock is healthy")
+            .iter()
+            .find(|observation| {
+                observation.provider_contract == provider_contract
+                    && observation.provider_key == provider_key
+            })
+            .cloned()
+    }
+}
+
+impl ProviderRequestObserver for RecordingProviderRequestObserver {
+    fn on_provider_request(&self, observation: ProviderRequestObservation) {
+        self.observations
+            .lock()
+            .expect("the recording observer's lock is healthy")
+            .push(observation);
+    }
+}
 
 /// A server answering every request with one committed tile payload.
 fn fixture_server(payload: Vec<u8>) -> LoopbackFixtureServer {
@@ -188,4 +241,87 @@ async fn mapbox_vector_tiles_carry_the_recorded_tile() {
     assert_eq!(tile.tile_y, MAPBOX_VECTOR_TILE_Y);
     assert_eq!(tile.zoom_level, MAPBOX_VECTOR_ZOOM_LEVEL);
     assert_eq!(server.request_count(), 1);
+}
+
+#[tokio::test]
+async fn here_raster_tiles_register_through_the_catalog_and_redact_the_credential() {
+    let recorded_png = fixture_bytes(HERE_RASTER_FIXTURE);
+    let server = fixture_server(recorded_png.clone());
+
+    // The catalog is the seam under test: `configure_provider` consults the
+    // shared row's served contracts and the raster construction arm. The
+    // loopback origin stands in for the vendor host.
+    let map_sdk = MapSdk::new();
+    let recording_observer = Arc::new(RecordingProviderRequestObserver::default());
+    install_provider_request_observer(Some(recording_observer.clone()));
+    map_sdk
+        .set_provider_base_url("here".to_string(), Some(server.base_url().to_string()))
+        .expect("the loopback origin is a valid base URL");
+    map_sdk
+        .configure_provider(
+            ProviderContract::RasterTiles,
+            "here".to_string(),
+            HERE_RASTER_CREDENTIAL.to_string(),
+        )
+        .expect("HERE's catalog row serves raster tiles");
+
+    let registration = map_sdk
+        .provider_registrations()
+        .into_iter()
+        .find(|registration| registration.contract == ProviderContract::RasterTiles)
+        .expect("every capability is reported");
+    assert!(
+        registration.registered,
+        "the catalog fills the raster slot for HERE"
+    );
+    assert_eq!(registration.provider_key, "here");
+
+    let tile = map_sdk
+        .fetch_raster_tile(
+            HERE_RASTER_TILE_X,
+            HERE_RASTER_TILE_Y,
+            HERE_RASTER_ZOOM_LEVEL,
+            rustic_maps::RasterImageFormat::Png,
+            rustic_maps::RasterTileResolution::Standard,
+        )
+        .await
+        .expect("the vendor provider answers the committed tile");
+    assert_eq!(
+        tile.image_bytes, recorded_png,
+        "the committed neutral PNG's bytes survive the bridge"
+    );
+    assert_eq!(tile.tile_x, HERE_RASTER_TILE_X);
+    assert_eq!(tile.tile_y, HERE_RASTER_TILE_Y);
+    assert_eq!(tile.zoom_level, HERE_RASTER_ZOOM_LEVEL);
+    assert_eq!(server.request_count(), 1);
+
+    // The credential reached the vendor request, so the redaction below is
+    // not vacuous, and the observation the SDK publishes carries the path
+    // with the query value removed.
+    assert!(
+        server
+            .received_requests_text()
+            .contains(HERE_RASTER_CREDENTIAL),
+        "the vendor request carried the registered credential"
+    );
+    let observation = recording_observer
+        .recorded("RasterTileProvider", "here")
+        .expect("the raster request produces one provider observation");
+    assert!(
+        observation.request_path.contains(HERE_RASTER_REQUEST_PATH),
+        "the observation names the Raster Tile API path: {}",
+        observation.request_path
+    );
+    assert!(
+        observation.request_path.contains("apiKey=<redacted>"),
+        "the observation drops the credential value: {}",
+        observation.request_path
+    );
+    assert!(
+        !observation.request_path.contains(HERE_RASTER_CREDENTIAL),
+        "the observation never carries the credential: {}",
+        observation.request_path
+    );
+
+    install_provider_request_observer(None);
 }

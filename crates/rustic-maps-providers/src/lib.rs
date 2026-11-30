@@ -81,6 +81,7 @@ pub const PROVIDER_ENTRIES: &[ProviderEntry] = &[
             Contract::Routing,
             Contract::TrafficIncidents,
             Contract::TrafficFlow,
+            Contract::RasterTiles,
             Contract::VectorTiles,
         ],
     },
@@ -417,6 +418,13 @@ fn here_implementations(
         ),
         None => everymap_providers_here::HereTraffic::new(Arc::clone(&client)),
     };
+    let raster_tiles = match base_url {
+        Some(url) => everymap_providers_here::HereRasterTileProvider::with_base_url(
+            Arc::clone(&client),
+            url.to_string(),
+        ),
+        None => everymap_providers_here::HereRasterTileProvider::new(Arc::clone(&client)),
+    };
     let vector_tiles = match base_url {
         Some(url) => everymap_providers_here::HereTileProvider::with_base_url(
             Arc::clone(&client),
@@ -429,7 +437,7 @@ fn here_implementations(
         geocoder: Some(Arc::new(geocoder)),
         router: Some(Arc::new(router)),
         traffic: Some(Arc::new(traffic)),
-        raster_tiles: None,
+        raster_tiles: Some(Arc::new(raster_tiles)),
         vector_tiles: Some(Arc::new(vector_tiles)),
         style_resources: Some(style_resources),
         style_resource_hosts: HERE_STYLE_RESOURCE_HOSTS,
@@ -625,6 +633,15 @@ mod tests {
             let resolved = entry_for_key(entry.provider_key).expect("the row resolves");
             assert_eq!(resolved.display_name, entry.display_name);
         }
+    }
+
+    #[test]
+    fn the_here_row_declares_raster_tiles() {
+        let entry = entry_for_key("here").expect("the HERE provider is catalogued");
+        assert!(
+            entry.served_contracts.contains(&Contract::RasterTiles),
+            "HERE serves raster tiles through the registry's raster slot"
+        );
     }
 
     #[test]

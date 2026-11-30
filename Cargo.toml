@@ -34,18 +34,18 @@ geospatial-traits = { path = "crates/geospatial-traits" }
 # The provider layer (M66): vendor-neutral contracts, the transport seam and
 # the vendor provider crates. Published crates, not path dependencies, so the
 # SDK consumes exactly what a third party would.
-everymap-core = "0.5"
-everymap-providers-mapquest = "0.5"
-everymap-providers-photon = "0.5"
-everymap-providers-osrm = "0.5"
-everymap-providers-valhalla = "0.5"
-everymap-providers-here = "0.5"
-everymap-providers-google = "0.5"
-everymap-providers-tomtom = "0.5"
-everymap-providers-mapbox = "0.5"
-everymap-providers-radar = "0.5"
-everymap-providers-url-template-raster = "0.5"
-everymap-providers-url-template-vector = "0.5"
+everymap-core = "0.6"
+everymap-providers-mapquest = "0.6"
+everymap-providers-photon = "0.6"
+everymap-providers-osrm = "0.6"
+everymap-providers-valhalla = "0.6"
+everymap-providers-here = "0.6"
+everymap-providers-google = "0.6"
+everymap-providers-tomtom = "0.6"
+everymap-providers-mapbox = "0.6"
+everymap-providers-radar = "0.6"
+everymap-providers-url-template-raster = "0.6"
+everymap-providers-url-template-vector = "0.6"
 rustic-maps-core = { path = "crates/rustic-maps-core" }
 rustic-maps-navigation = { path = "crates/rustic-maps-navigation" }
 rustic-maps-positioning = { path = "crates/rustic-maps-positioning" }
