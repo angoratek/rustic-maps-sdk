@@ -13,5 +13,5 @@ serde.workspace = true
 serde_json.workspace = true
 # The real UniFFI UDL reader; the same release the binding crate compiles the
 # contract with, so the dump cannot describe a different grammar.
-uniffi_meta = "0.31.2"
+uniffi_meta = "0.33.0"
 uniffi_udl = "0.31.2"
