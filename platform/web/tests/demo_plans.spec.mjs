@@ -5,7 +5,7 @@
 // recorded-trace path. Every fixture is same-origin: the dev server derives
 // its trace allowlist from the artifact, so the tests reach no external
 // network.
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import { expect, skip_without_gpu_renderer, test, waitForMapTestReady } from './network_guard.mjs';
 
 // The three committed scenarios the artifact declares.
 const CLEAN_WALK_SCENARIO = 'sacramento_clean_walk';
@@ -26,6 +26,10 @@ test.beforeEach(async ({ page }) => {
   // readiness promise gates every assertion.
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
+  await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the recorded plan replay needs the GPU renderer',
+  );
 });
 
 test('selecting the clean walk frames its route and the replay arrives', async ({

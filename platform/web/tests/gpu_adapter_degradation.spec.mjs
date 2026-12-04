@@ -96,6 +96,22 @@ const UNCONFIGURABLE_CANVAS_SHIM_SOURCE = `
 `;
 
 /**
+ * A canvas that accepts configuration and textures but composites no
+ * presented frame: reading it through `drawImage` yields a transparent image.
+ * This is the software-adapter state the hosted runner reports, where frames
+ * draw reported tiles while the canvas stays blank.
+ */
+const NON_COMPOSITING_CANVAS_SHIM_SOURCE = `
+  const original_draw_image = CanvasRenderingContext2D.prototype.drawImage;
+  CanvasRenderingContext2D.prototype.drawImage = function (image, ...rest) {
+    if (image instanceof HTMLCanvasElement && image.id === 'map-canvas') {
+      return undefined;
+    }
+    return original_draw_image.call(this, image, ...rest);
+  };
+`;
+
+/**
  * Waits for the page's documented renderer-mode resolution and returns it.
  *
  * @param {import('@playwright/test').Page} page The served playground.
@@ -238,5 +254,18 @@ test.describe('a browser whose canvas cannot be configured', () => {
     await expect_overlay_degradation(page);
     const probe = await probe_initialize(page);
     expect(probe.rejected).toBe(true);
+  });
+});
+
+test.describe('a canvas that composites no presented frame', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(RENDERER_OBSERVER_SOURCE);
+    await page.addInitScript(NON_COMPOSITING_CANVAS_SHIM_SOURCE);
+  });
+
+  test('the presented-frame probe degrades before any frame is reported', async ({
+    page,
+  }) => {
+    await expect_overlay_degradation(page);
   });
 });

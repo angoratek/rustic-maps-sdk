@@ -2,13 +2,19 @@
 // places, selects a destination, plans the recorded route and starts the
 // simulated trip without a provider key, while the camera/scene/debug controls
 // stay folded under Advanced.
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import { expect, skip_without_gpu_renderer, test, waitForMapTestReady } from './network_guard.mjs';
 
 test('a keyless visitor plans any demo pair and starts the recorded trip', async ({
   page,
 }) => {
   await page.goto('/');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the recorded trip needs the GPU renderer',
+  )) {
+    return;
+  }
 
   // The consumer surface is the trip planner; the expert controls start
   // folded away.

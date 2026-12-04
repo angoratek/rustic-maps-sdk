@@ -12,12 +12,28 @@ const RECORDED_ROUTE_DISTANCE_METERS = 1400;
 const OFFLINE_ROUTE_DISTANCE_METERS = 222;
 /** The probe canvas the example owns (CSS pixels). */
 const PROBE_CANVAS_EDGE_PIXELS = 320;
+/** The renderer-readiness budget (a slow first WebGPU init). */
+const RENDERER_READINESS_TIMEOUT_MILLISECONDS = 30_000;
 
 test('the WebAssembly worked example runs search, route, navigate and offline', async ({
   page,
 }) => {
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
+  await page.waitForFunction(
+    () =>
+      window.mapRendererMode?.() === 'gpu' ||
+      window.mapRendererMode?.() === 'overlay',
+    null,
+    { timeout: RENDERER_READINESS_TIMEOUT_MILLISECONDS },
+  );
+  if (await page.evaluate(() => window.mapRendererMode?.()) !== 'gpu') {
+    test.skip(
+      true,
+      'headless WebGPU unavailable; the worked example needs the GPU renderer',
+    );
+    return;
+  }
 
   const result = await page.evaluate(async (canvas_edge) => {
     const canvas = document.createElement('canvas');

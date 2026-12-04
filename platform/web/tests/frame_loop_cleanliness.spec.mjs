@@ -4,7 +4,7 @@
 // ("still mapped", "already mapped", "map is pending") and the map stops
 // presenting. This drives the page through a live trip and pans the camera
 // while capturing the console, and asserts no such error was reported.
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import { expect, skip_without_gpu_renderer, test, waitForMapTestReady } from './network_guard.mjs';
 
 /** Console patterns that indicate the GPU buffer lifecycle broke. */
 const GPU_VALIDATION_ERROR_PATTERN =
@@ -34,6 +34,12 @@ test('the frame loop emits no WebGPU validation errors during a trip and a pan',
 
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the frame-loop probe needs the GPU renderer',
+  )) {
+    return;
+  }
   await expect
     .poll(
       () => page.evaluate(

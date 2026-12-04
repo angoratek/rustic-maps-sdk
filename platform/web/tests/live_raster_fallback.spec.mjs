@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import { expect, skip_without_gpu_renderer, test, waitForMapTestReady } from './network_guard.mjs';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(TEST_DIRECTORY, '..', '..', '..');
@@ -44,8 +44,6 @@ const SYNTHETIC_TILE_BYTES = Buffer.from(SYNTHETIC_TILE_BASE64, 'base64');
 // A zoom level whose whole world fits in a handful of tiles, so the demo's
 // launch camera is outside the recorded fixture area at every address.
 const WORLD_ZOOM_LEVEL = 3;
-/** GPU initialization and first-frame budget, as in the other page suites. */
-const RENDERER_READINESS_TIMEOUT_MILLISECONDS = 30_000;
 /** Frames and fetches the fallback may need after the camera moves. */
 const FALLBACK_SETTLE_TIMEOUT_MILLISECONDS = 20_000;
 
@@ -71,11 +69,12 @@ test('a local page keeps tile traffic same-origin and reports the uncovered tile
   });
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
-  await expect
-    .poll(() => page.evaluate(() => (typeof window.mapRendererMode === 'function' ? window.mapRendererMode() : null)), {
-      timeout: RENDERER_READINESS_TIMEOUT_MILLISECONDS,
-    })
-    .toBe('gpu');
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the raster fallback needs the GPU renderer',
+  )) {
+    return;
+  }
   await zoom_to(page, WORLD_ZOOM_LEVEL);
   // A settled world camera has no recorded fixture, and the page is local,
   // so the frame must report the missing tiles rather than phone home.
@@ -100,11 +99,12 @@ test('the live fallback draws tiles anywhere when a local page opts in', async (
   });
   await page.goto('/?advanced&liveTiles');
   await waitForMapTestReady(page);
-  await expect
-    .poll(() => page.evaluate(() => (typeof window.mapRendererMode === 'function' ? window.mapRendererMode() : null)), {
-      timeout: RENDERER_READINESS_TIMEOUT_MILLISECONDS,
-    })
-    .toBe('gpu');
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the raster fallback needs the GPU renderer',
+  )) {
+    return;
+  }
   await zoom_to(page, WORLD_ZOOM_LEVEL);
   await expect
     .poll(() => served_tile_urls.length, { timeout: FALLBACK_SETTLE_TIMEOUT_MILLISECONDS })

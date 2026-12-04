@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import { expect, skip_without_gpu_renderer, test, waitForMapTestReady } from './network_guard.mjs';
 
 /** Closes the layers panel (Escape, the panel's own dismiss). */
 async function close_map_layers_panel(page) {
@@ -83,6 +83,12 @@ test('the base-map switch hides the raster layer and paints the decoded vector b
   }));
   await page.goto('/?advanced&useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the vector-base paint needs the GPU renderer',
+  )) {
+    return;
+  }
 
   await open_map_layers_panel(page);
   const raster_row = base_row(page, 'raster');
@@ -142,6 +148,12 @@ test('a second vector provider paints with its own committed style', async ({
   }));
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the vector-base paint needs the GPU renderer',
+  )) {
+    return;
+  }
 
   await open_map_layers_panel(page);
   const second_provider_button = page
@@ -204,6 +216,12 @@ test('the layers panel lists every committed style and a pick repaints the base'
   }));
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the vector-base paint needs the GPU renderer',
+  )) {
+    return;
+  }
   await open_map_layers_panel(page);
 
   // Every committed style has its own row, labeled with provider and style.
@@ -259,6 +277,12 @@ test('a vector style change drops the previous style before the new one draws', 
   }));
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the vector-base paint needs the GPU renderer',
+  )) {
+    return;
+  }
   // The vector base needs the GPU renderer; wait for the ladder to reach it
   // before opening the sheet so the base rows are built enabled.
   await expect
@@ -333,6 +357,12 @@ test('scene overlays stay available and draw over the vector base', async ({
   }));
   await page.goto('/?advanced&useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the vector-base paint needs the GPU renderer',
+  )) {
+    return;
+  }
 
   await open_map_layers_panel(page);
   await base_row(page, 'vector').click();
@@ -393,6 +423,12 @@ test('switching back to raster while a vector load is in flight paints no vector
 
   await page.goto('/?advanced&useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the vector-base paint needs the GPU renderer',
+  )) {
+    return;
+  }
   await expect
     .poll(async () => page.evaluate(
       () => window.mapLastFrameStats()?.drawnTiles ?? 0), { timeout: 15_000 })

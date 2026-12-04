@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import { expect, skip_without_gpu_renderer, test, waitForMapTestReady } from './network_guard.mjs';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(TEST_DIRECTORY, '..', '..', '..');
@@ -52,7 +52,6 @@ const PROVIDER_FIXTURE_PREFIX =
   `${PROVIDERS_REGISTRY.fixture_base_path}/${HOSTED_VECTOR_DESCRIPTOR.provider_key}`;
 
 /** Renderer and settle budgets shared with the other GPU page suites. */
-const RENDERER_READINESS_TIMEOUT_MILLISECONDS = 30_000;
 const FRAME_SETTLE_TIMEOUT_MILLISECONDS = 30_000;
 /** The placeholder credential the page's own settings seam accepts. */
 const PLACEHOLDER_CREDENTIAL = 'test-placeholder-vector-key';
@@ -108,15 +107,12 @@ test('a raster selection cancels an in-flight hosted style document install', as
 
   await page.goto('/?advanced&useProviderFixtures');
   await waitForMapTestReady(page);
-  await expect
-    .poll(
-      () => page.evaluate(
-        () => (typeof window.mapRendererMode === 'function'
-          ? window.mapRendererMode()
-          : null)),
-      { timeout: RENDERER_READINESS_TIMEOUT_MILLISECONDS },
-    )
-    .toBe('gpu');
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the hosted style install needs the GPU renderer',
+  )) {
+    return;
+  }
 
   // Apply the hosted provider's credential through the page's own settings
   // seam, so its style rows become selectable and the fixture base URL is set.

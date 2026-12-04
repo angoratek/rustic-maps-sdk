@@ -298,6 +298,14 @@ const SURFACE_ACQUISITION_ATTEMPTS: usize = 2;
 /// asks for another backend and an adapter from one is refused.
 const BROWSER_GPU_BACKENDS: wgpu::Backends = wgpu::Backends::BROWSER_WEBGPU;
 
+/// Edge of the canvas the presentation probe reads back, in pixels. The probe
+/// scales the whole map canvas into this one pixel, so the readback answers
+/// whether the canvas carries any opaque presented frame at all.
+const PRESENTED_FRAME_PROBE_EDGE_PIXELS: u32 = 1;
+
+/// Byte offset of the alpha channel in one RGBA probe pixel.
+const PRESENTED_FRAME_ALPHA_BYTE_INDEX: usize = 3;
+
 /// Name of the JavaScript field carrying point markers' anchor positions.
 pub(crate) const OVERLAY_FIELD_POSITIONS: &str = "positions";
 /// Name of the JavaScript field carrying a traffic-flow overlay's segments.
@@ -1358,13 +1366,68 @@ impl BrowserMapView {
         .into())
     }
 
+    /// Reports whether the canvas carries an opaque presented frame after one
+    /// animation frame.
+    ///
+    /// A WebGPU canvas exposes its just-presented frame to `drawImage` for
+    /// one frame only, so the probe scales the whole map canvas into a 1x1
+    /// 2D context immediately after that frame and reads the alpha channel.
+    /// A canvas the browser never composites (a software adapter selected
+    /// without a presenting surface, for example) reads fully transparent,
+    /// which is what separates a working renderer from one whose frames
+    /// report statistics but paint nothing.
+    async fn presented_a_frame(&self) -> Result<bool, String> {
+        let window = web_sys::window().ok_or_else(|| "the page has no window".to_string())?;
+        let animation_frame = js_sys::Promise::new(&mut |resolve, _reject| {
+            let _ = window.request_animation_frame(&resolve);
+        });
+        JsFuture::from(animation_frame)
+            .await
+            .map_err(|_| "the animation frame request failed".to_string())?;
+        let document = window
+            .document()
+            .ok_or_else(|| "the page has no document".to_string())?;
+        let probe_canvas = document
+            .create_element("canvas")
+            .map_err(|_| "the presentation probe canvas could not be created".to_string())?
+            .dyn_into::<HtmlCanvasElement>()
+            .map_err(|_| "the presentation probe element is not a canvas".to_string())?;
+        probe_canvas.set_width(PRESENTED_FRAME_PROBE_EDGE_PIXELS);
+        probe_canvas.set_height(PRESENTED_FRAME_PROBE_EDGE_PIXELS);
+        let probe_context = probe_canvas
+            .get_context("2d")
+            .map_err(|_| "the presentation probe canvas has no 2D context".to_string())?
+            .ok_or_else(|| "the presentation probe canvas has no 2D context".to_string())?
+            .dyn_into::<web_sys::CanvasRenderingContext2d>()
+            .map_err(|_| "the presentation probe context is not 2D".to_string())?;
+        let probe_edge = f64::from(PRESENTED_FRAME_PROBE_EDGE_PIXELS);
+        probe_context
+            .draw_image_with_html_canvas_element_and_dw_and_dh(
+                &self.canvas,
+                0.0,
+                0.0,
+                probe_edge,
+                probe_edge,
+            )
+            .map_err(|_| "the canvas could not be drawn into the probe".to_string())?;
+        let pixels = probe_context
+            .get_image_data(0.0, 0.0, probe_edge, probe_edge)
+            .map_err(|_| "the presented frame could not be read back".to_string())?;
+        Ok(pixels
+            .data()
+            .get(PRESENTED_FRAME_ALPHA_BYTE_INDEX)
+            .is_some_and(|alpha| *alpha > 0))
+    }
+
     /// Acquires the WebGPU adapter and device, picks the pass-through surface
-    /// format, builds the tile pipeline, and proves the canvas can take a
-    /// frame by configuring the surface and acquiring one texture. Resolves
-    /// to the adapter description (graphics backend and adapter name) for the
-    /// page's status line, or fails when no WebGPU adapter supports this
-    /// canvas or the surface cannot present — the page then degrades to the
-    /// 2D tile grid overlay. Never callable twice on the same canvas.
+    /// format, builds the tile pipeline, and proves the canvas can take and
+    /// present a frame by configuring the surface, acquiring one texture,
+    /// presenting an opaque clear probe frame and reading the canvas back.
+    /// Resolves to the adapter description (graphics backend and adapter name)
+    /// for the page's status line, or fails when no WebGPU adapter supports
+    /// this canvas or the canvas composites no presented frame — the page then
+    /// degrades to the 2D tile grid overlay. Never callable twice on the same
+    /// canvas.
     pub async fn initialize(&self) -> Result<String, JsValue> {
         if self.initialization_claimed.replace(true) {
             return Err(failure_with_code(
@@ -1557,13 +1620,68 @@ impl BrowserMapView {
         // extent and acquiring one texture here makes that failure reject
         // `initialize` (the documented 2D tile-grid degradation) instead of
         // reporting a GPU renderer whose frames draw nothing.
-        self.acquire_surface_texture(&mut draw_state)
-            .map_err(|failure_message| {
-                failure_with_code(
-                    ERROR_CODE_RENDERING_SURFACE_UNAVAILABLE,
-                    &format!("the canvas surface cannot take a frame: {failure_message}"),
-                )
-            })?;
+        let probe_texture =
+            self.acquire_surface_texture(&mut draw_state)
+                .map_err(|failure_message| {
+                    failure_with_code(
+                        ERROR_CODE_RENDERING_SURFACE_UNAVAILABLE,
+                        &format!("the canvas surface cannot take a frame: {failure_message}"),
+                    )
+                })?;
+        // Acquisition alone still proves nothing on a software WebGPU adapter
+        // that hands out textures while the browser composites none of them:
+        // it reports drawn tiles whose pixels never reach the canvas.
+        // Present one opaque clear frame and read the canvas back after its
+        // animation frame; a canvas that carries no opaque pixel is not a
+        // usable drawing surface and takes the documented 2D fallback.
+        let presentation_probe_view = probe_texture
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        let mut presentation_probe_encoder =
+            draw_state
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("rustic-maps-web-bindings-presentation-probe"),
+                });
+        {
+            let clear_color = self.clear_color.get();
+            let _presentation_probe_pass =
+                presentation_probe_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                    label: Some("rustic-maps-web-bindings-presentation-probe-pass"),
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &presentation_probe_view,
+                        resolve_target: None,
+                        depth_slice: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color {
+                                r: clear_color[0],
+                                g: clear_color[1],
+                                b: clear_color[2],
+                                a: clear_color[3],
+                            }),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
+                    depth_stencil_attachment: None,
+                    timestamp_writes: None,
+                    occlusion_query_set: None,
+                    multiview_mask: None,
+                });
+        }
+        draw_state
+            .queue
+            .submit([presentation_probe_encoder.finish()]);
+        draw_state.queue.present(probe_texture);
+        let presented_a_frame = self.presented_a_frame().await.map_err(|failure_message| {
+            failure_with_code(ERROR_CODE_RENDERING_SURFACE_UNAVAILABLE, &failure_message)
+        })?;
+        if !presented_a_frame {
+            return Err(failure_with_code(
+                ERROR_CODE_RENDERING_SURFACE_UNAVAILABLE,
+                "the browser reports a WebGPU adapter but the canvas composites no \
+                 presented frame; the documented fallback is the 2D tile grid",
+            ));
+        }
         *self.draw_state.borrow_mut() = Some(draw_state);
         Ok(format!(
             "{} ({:?})",

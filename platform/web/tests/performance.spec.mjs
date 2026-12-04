@@ -2,13 +2,19 @@
 // own GPU frame cost and names the cause when a frame is too slow. The spec
 // drives a few settled frames and asserts the readout shape; the warning
 // verdict itself needs real load, so it is asserted only structurally.
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import { expect, skip_without_gpu_renderer, test, waitForMapTestReady } from './network_guard.mjs';
 
 test('the performance readout reports the frame budget after settled frames', async ({
   page,
 }) => {
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the frame-budget readout needs the GPU renderer',
+  )) {
+    return;
+  }
 
   // The demo renders on demand; a couple of zoom steps settle new frames.
   await page.locator('#zoom-in-control').click();
