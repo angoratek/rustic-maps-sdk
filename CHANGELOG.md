@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-12-07 — an explicitly selected keyless provider resolves plan text and routes)
+
+- The browser, Android and iOS reference applications resolve arbitrary plan-field text through a keyless place-search or geocoding provider once the visitor selects it, and plan through a keyless routing provider selected the same way. With no selection they keep the shared artifact's demo places and recorded routes; a provider registered only for type-ahead never resolves an endpoint, and no public demo server becomes an implicit plan or route default. The browser suite covers the explicit search, routing and no-selection cases against committed same-origin fixtures, and the Android and iOS capability-provider unit suites distinguish an explicit selection from the automatic type-ahead registration.
+
 ### Changed (2026-12-07 — the React Native Android shell resolves its SDK through one project and sizes the surface from the window)
 
 - The React Native Android shell no longer includes the package's `android` module twice. React Native autolinking already supplies it as `:angoratek_rustic-maps-sdk`, while the shell's own `:rustic-maps-sdk` include pointed a second Gradle project at the same directory; the app declares no SDK project or prebuilt-file dependency of its own, and `build.gradle` configures the autolinked project and exposes its prebuilt AAR as `api`. The shell's Kotlin Gradle plugin moves to 2.4.21 to read the generated bindings' Kotlin 2.4 metadata, and the AAR's flatDir repository is declared for the classpaths that resolve the transitive edge. The generated module still reads the prebuilt AAR rather than the source module (the source module's versioned AGP plugin request is rejected in the React Native host and the host disables AGP 9's built-in Kotlin), and the debug APK packages one `librustic_maps.so` per packaged ABI.

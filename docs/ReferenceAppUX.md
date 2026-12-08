@@ -345,11 +345,13 @@ component present on both behaves identically regardless of where it docks.
   both resolved places. Each field owns its own search and result list (the list belongs
   to the field that was searched last); the demo-place suggestion rows fill whichever
   field is focused. Plan route resolves each field from an assigned result, an exact
-  demo-place name or the provider's first result, so typed text is a valid input on
-  every platform. Result rows are the §6.3 provider results (name + secondary detail +
-  quality), never invented; a provider failure reports itself in the error strip. **Plan
-  route** is the explicit action on every platform: it stays disabled with a reason
-  naming the missing field until both fields hold text, and it is the only
+  demo-place name or the first result of the provider serving this session — a
+  credentialed provider or an explicitly selected keyless one — so typed text is a valid
+  input on every platform; a keyless session with no explicit selection stays on the
+  demo places and the recorded routes. Result rows are the §6.3 provider results (name +
+  secondary detail + quality), never invented; a provider failure reports itself in the
+  error strip. **Plan route** is the explicit action on every platform: it stays disabled
+  with a reason naming the missing field until both fields hold text, and it is the only
   assignment-triggered path that plans. Planning draws the route's step-shape polyline
   plus **A/B teardrop pins** (origin green A, destination red B, anchored at their
   tips), frames the route's bounding box with edge margins that keep both pins and the
@@ -578,9 +580,13 @@ rule: three characters (`autocomplete-minimum-query-characters`), a 250 ms quiet
 a newer query supersedes it, and a chosen row that fills the field, closes the list and
 holds the place for Plan route. The provider comes from the settings surface's
 credential state: the credentialed provider in a keyed session, the registry's keyless
-search descriptor otherwise; no shell names a provider. Fewer than three characters
-clears the list without a request, no matches shows one row, and a provider failure
-keeps the text with one inline sentence.
+search descriptor otherwise; no shell names a provider. A settled search and the Plan
+route endpoint resolution ask that provider only when the session is credentialed or the
+visitor explicitly selected a keyless place-search or geocoding provider. With no
+explicit selection the result list and Plan route stay on the artifact's demo places,
+and a provider installed for type-ahead alone never resolves a route endpoint. Fewer
+than three characters clears the list without a request, no matches shows one row, and a
+provider failure keeps the text with one inline sentence.
 
 ### 5.6 The location puck's motion
 
@@ -710,6 +716,14 @@ chip:
   declares the public demo address the application passes as its deployment address; no
   reference application hardcodes that address, and an unreachable server is reported
   verbatim with the descriptor's terms and a retry or own-deployment next step.
+- **Explicit keyless selection resolves text and plans.** A keyless place-search or
+  geocoding provider selected in a capability row resolves arbitrary field text in the
+  plan search and on Plan route; a keyless routing provider selected there plans through
+  its declared deployment. Until the visitor selects one, the plan search filters the
+  artifact's demo places and Plan route replays the recorded route. No public demo
+  server becomes an implicit plan or route default: selection is what installs a
+  provider for text resolution and routing, while the demo places and recorded routes
+  remain the answer without one.
 - **Masked entry, explicit apply.** The credential field is a secure text field; Apply
   registers the providers through the SDK and retries initialization; a refusal is shown
   verbatim. The value is never echoed in logs, diagnostics, error text, screenshots or
