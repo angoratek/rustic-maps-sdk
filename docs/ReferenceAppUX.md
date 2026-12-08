@@ -735,10 +735,12 @@ chip:
   never a blank or a renderer failure.
 - **Automation injection is runtime-only.** Local/CI UI automation may supply a
   credential through the `providerApiKey` launch-intent extra (Android/RN) or the
-  `PROVIDER_API_KEY` launch environment (iOS/RN), optionally paired with a provider key
-  (`providerKey` / `PROVIDER_KEY`); the value goes through the public registration path,
-  is never persisted by the injection and is never logged. Tests that need
-  provider/surface data skip when it is absent.
+  `PROVIDER_API_KEY` launch environment (iOS/RN) together with the explicit provider
+  key it belongs to (`providerKey` / `PROVIDER_KEY`). The key is required: an absent or
+  blank key applies no credential, and registry availability never supplies a default
+  target. The value goes through the public registration path, is never persisted by
+  the injection and is never logged. Tests that need provider/surface data skip when it
+  is absent.
 - **Browser caveat.** A key entered in the browser page is visible to that page and its
   network panel by construction; the rule there is only that no key ships by default.
 - **Base map.** The map layers panel's **Base map** section carries every descriptor

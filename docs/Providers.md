@@ -99,17 +99,21 @@ secure store, and automation injection is never persisted.
 ### Automation injection
 
 Android accepts a launch-intent extra `providerApiKey` (`adb shell am start -e
-providerApiKey …`, or `ActivityScenario`) through the settings registration path;
-optional `providerKey` defaults to MapQuest. iOS applies `PROVIDER_API_KEY` only
-together with `PROVIDER_KEY`: a credential without an explicit provider key is not
-applied, so a run that supplies only the credential stays keyless. React Native
-reads both. The value is never persisted, logged or compiled; without it the run is
-keyless and provider-dependent cases skip. CI supplies it only to the UI-test job.
+providerApiKey …`, or `ActivityScenario`) through the settings registration path,
+together with an explicit `providerKey` that names the provider it belongs to. iOS
+applies `PROVIDER_API_KEY` only together with `PROVIDER_KEY`. On both platforms a
+credential without an explicit provider key is not applied, so a run that supplies
+only the credential stays keyless; registry availability never supplies a default.
+React Native reads both. The value is never persisted, logged or compiled; without
+it the run is keyless and provider-dependent cases skip. CI supplies it only to the
+UI-test job.
 
 ```bash
-# Android: the intent extra is forwarded from the host environment.
-PROVIDER_API_KEY=<credential> ./gradlew :reference-application:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.providerApiKey="$PROVIDER_API_KEY"
+# Android: the intent extras are forwarded from the host environment.
+PROVIDER_API_KEY=<credential> PROVIDER_KEY=mapquest \
+./gradlew :reference-application:connectedDebugAndroidTest \
+  -Pandroid.testInstrumentationRunnerArguments.providerApiKey="$PROVIDER_API_KEY" \
+  -Pandroid.testInstrumentationRunnerArguments.providerKey="$PROVIDER_KEY"
 
 # iOS: TEST_RUNNER_ is required, because xcodebuild does not forward the
 # shell environment to the UI-test runner; a bare PROVIDER_API_KEY, or a
