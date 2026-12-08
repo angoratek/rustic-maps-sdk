@@ -2649,6 +2649,32 @@ extension Double {
 // MARK: - Plan flow (§4.1: search → route → confirm)
 
 extension ReferenceApplicationModel {
+    /// Whether plan text may be resolved by a provider: a credentialed
+    /// session, or a keyless one whose visitor explicitly selected a
+    /// place-search or geocoding provider. The keyless type-ahead
+    /// registration alone is not a selection, so the plan search and Plan
+    /// route keep the shared artifact's demo places until the visitor
+    /// chooses one.
+    var usesProviderForPlanText: Bool {
+        hasAppliedProviderCredential
+            || capabilityProviderState.hasExplicitlySelectedTextSearchProvider
+    }
+
+    /// The places the serving text provider answers for one query. A
+    /// credentialed provider serves both text contracts; an explicitly
+    /// selected keyless search provider registers place search alone, so the
+    /// settled search falls back to `search` when geocoding does not serve.
+    private func providerPlaceResults(queryText: String) async throws -> [Place]? {
+        guard let mapSdk else { return nil }
+        let geocodingProviderIsRegistered = mapSdk.providerRegistrations().contains { registration in
+            registration.contract == .geocoding && registration.registered
+        }
+        if geocodingProviderIsRegistered {
+            return try await mapSdk.forwardGeocode(addressText: queryText)
+        }
+        return try await mapSdk.search(queryText: queryText, searchBoundary: nil)
+    }
+
     /// The origin field's display text when untouched (the demo position
     /// is its §4.1 placeholder, resolved at load time).
     var originFieldPlaceholderText: String? {
@@ -2656,11 +2682,12 @@ extension ReferenceApplicationModel {
     }
 
     /// The plan search, run for the assignment target's field (the one
-    /// shared result list under both fields). A keyless session filters the
-    /// shared artifact's demo places by the typed text — never a provider
-    /// call, never an invented result — and the list says it is demo
-    /// content. A keyed session asks the provider; failures echo verbatim
-    /// (§6.3).
+    /// shared result list under both fields). A keyless session with no
+    /// explicit provider selection filters the shared artifact's demo places
+    /// by the typed text — never a provider call, never an invented result —
+    /// and the list says it is demo content. A keyed session, or a keyless
+    /// one whose visitor selected a place-search or geocoding provider, asks
+    /// that provider; failures echo verbatim (§6.3).
     func runSearch() async {
         let searchQueryText = searchFieldAssignmentTarget == .destination
             ? destinationSearchText
@@ -2674,7 +2701,7 @@ extension ReferenceApplicationModel {
         }
         lastSearchQueryText = searchQueryText
         persistRememberedChoices()
-        if !hasAppliedProviderCredential {
+        if !usesProviderForPlanText {
             searchDemoPlaces(queryText: searchQueryText)
             return
         }
@@ -2700,8 +2727,8 @@ extension ReferenceApplicationModel {
         await searchTask.value
     }
 
-    /// Runs one provider geocode request and publishes its result only if the
-    /// task was not superseded (cancelled) while it awaited the SDK.
+    /// Runs one provider text-search request and publishes its result only if
+    /// the task was not superseded (cancelled) while it awaited the SDK.
     private func performProviderSearch(queryText: String) async {
         guard let mapSdk else {
             reportLocalError(
@@ -2715,7 +2742,14 @@ extension ReferenceApplicationModel {
         keylessSearchNoMatchText = nil
         defer { isSearchRunning = false }
         do {
-            let foundPlaces = try await mapSdk.forwardGeocode(addressText: queryText)
+            guard let foundPlaces = try await providerPlaceResults(queryText: queryText)
+            else {
+                reportLocalError(
+                    origin: "search",
+                    detail: "the SDK is not running; the readiness ladder states why"
+                )
+                return
+            }
             guard !Task.isCancelled else { return }
             searchResults = foundPlaces
             clearErrorReport()
@@ -2735,8 +2769,9 @@ extension ReferenceApplicationModel {
     }
 
     /// Filters the artifact's demo places by the typed text (the keyless
-    /// search): the matched rows are demo places, and a query the artifact
-    /// cannot answer says so honestly instead of failing silently.
+    /// search with no explicit provider selection): the matched rows are demo
+    /// places, and a query the artifact cannot answer says so honestly
+    /// instead of failing silently.
     private func searchDemoPlaces(queryText: String) {
         guard let catalog else {
             reportLocalError(
@@ -2944,9 +2979,9 @@ extension ReferenceApplicationModel {
             )
             return true
         }
-        guard hasAppliedProviderCredential, let mapSdk else { return false }
-        let results = try await mapSdk.forwardGeocode(addressText: queryText)
-        guard let firstResult = results.first else { return false }
+        guard usesProviderForPlanText else { return false }
+        guard let firstResult = try await providerPlaceResults(queryText: queryText)?.first
+        else { return false }
         assignResolvedPlanField(
             target,
             coordinate: firstResult.coordinate,
@@ -2960,7 +2995,7 @@ extension ReferenceApplicationModel {
     /// claiming a provider looked and found nothing.
     private func reportUnresolvedPlanField(_ target: SearchFieldAssignmentTarget) {
         let fieldLabel = searchFieldLabel(for: target)
-        let detailText = hasAppliedProviderCredential
+        let detailText = usesProviderForPlanText
             ? "the provider found no place for the \(fieldLabel)"
             : String(
                 format: ReferenceApplicationConfiguration.demoNoMatchHintFormat,

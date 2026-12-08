@@ -282,6 +282,32 @@ class CapabilityProviderState(
         get() = rows.any { row -> row.contract == ProviderContract.ROUTING && row.isRegistered }
 
     /**
+     * Whether one capability is served by the provider the visitor explicitly
+     * selected, either this session or through the remembered record. A
+     * provider the keyless type-ahead registration installed on its own is
+     * not an explicit selection: the plan search and resolution stay on the
+     * artifact's demo places until the visitor chooses a provider.
+     */
+    fun hasExplicitlySelectedProvider(contract: ProviderContract): Boolean {
+        val rememberedProviderKey =
+            rememberedProviderKeys[recordStorageNameOf(contract)] ?: return false
+        return rows.any { row ->
+            row.contract == contract &&
+                row.isRegistered &&
+                row.servingProviderKey == rememberedProviderKey
+        }
+    }
+
+    /**
+     * Whether an explicitly selected provider serves plan text: the place
+     * search or geocoding capability the settings surface chose. This is the
+     * gate for asking the provider to resolve arbitrary field text.
+     */
+    val hasExplicitlySelectedTextSearchProvider: Boolean
+        get() = hasExplicitlySelectedProvider(ProviderContract.PLACE_SEARCH) ||
+            hasExplicitlySelectedProvider(ProviderContract.GEOCODING)
+
+    /**
      * Records that a route plan's provider was unreachable: the routing row
      * adds the artifact's retry-or-own-deployment next step while the error
      * strip carries the provider's typed failure verbatim. The previous

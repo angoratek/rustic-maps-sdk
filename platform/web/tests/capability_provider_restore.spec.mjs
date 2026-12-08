@@ -95,6 +95,16 @@ function recorded_route_facts(request_path) {
 
 /** Opens the settings sheet when it is closed. */
 async function open_settings(page) {
+  // The capability rows are populated after the readiness ladder settles;
+  // opening the modal first pauses the map surface's first frame on a
+  // software renderer, so the rows would stay empty.
+  await page.waitForFunction(
+    () => ['ready', 'degraded'].includes(
+      document.getElementById('status-line')?.dataset.readiness ?? '',
+    ),
+    null,
+    { timeout: 60_000 },
+  );
   const settings_dialog = page.locator('#settings-dialog');
   if (!(await settings_dialog.evaluate((element) => element.open))) {
     await page.locator('#settings-control').click();
