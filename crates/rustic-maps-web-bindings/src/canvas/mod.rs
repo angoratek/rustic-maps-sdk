@@ -306,6 +306,13 @@ const PRESENTED_FRAME_PROBE_EDGE_PIXELS: u32 = 1;
 /// Byte offset of the alpha channel in one RGBA probe pixel.
 const PRESENTED_FRAME_ALPHA_BYTE_INDEX: usize = 3;
 
+/// Deadline for the presentation probe's animation frame, in milliseconds.
+/// A working browser presents within a frame; a canvas the browser never
+/// composites may never request an animation frame at all, so the probe
+/// answers "no presented frame" at this deadline instead of stalling
+/// initialization.
+const PRESENTED_FRAME_WAIT_MILLISECONDS: u32 = 1_000;
+
 /// Name of the JavaScript field carrying point markers' anchor positions.
 pub(crate) const OVERLAY_FIELD_POSITIONS: &str = "positions";
 /// Name of the JavaScript field carrying a traffic-flow overlay's segments.
@@ -1366,24 +1373,52 @@ impl BrowserMapView {
         .into())
     }
 
-    /// Reports whether the canvas carries an opaque presented frame after one
-    /// animation frame.
+    /// Reports whether the canvas carries an opaque presented frame within
+    /// the presentation deadline.
     ///
     /// A WebGPU canvas exposes its just-presented frame to `drawImage` for
     /// one frame only, so the probe scales the whole map canvas into a 1x1
     /// 2D context immediately after that frame and reads the alpha channel.
-    /// A canvas the browser never composites (a software adapter selected
-    /// without a presenting surface, for example) reads fully transparent,
-    /// which is what separates a working renderer from one whose frames
-    /// report statistics but paint nothing.
+    /// The frame request is raced against a deadline: a canvas the browser
+    /// never composites may never request an animation frame at all, and the
+    /// probe then answers "no presented frame" instead of stalling. A canvas
+    /// the browser never composites (a software adapter selected without a
+    /// presenting surface, for example) reads fully transparent, which is
+    /// what separates a working renderer from one whose frames report
+    /// statistics but paint nothing.
     async fn presented_a_frame(&self) -> Result<bool, String> {
         let window = web_sys::window().ok_or_else(|| "the page has no window".to_string())?;
         let animation_frame = js_sys::Promise::new(&mut |resolve, _reject| {
-            let _ = window.request_animation_frame(&resolve);
+            let resolve = resolve.clone();
+            let frame_callback = Closure::once(move || {
+                let _ = resolve.call1(&JsValue::NULL, &JsValue::TRUE);
+            });
+            let _ = window.request_animation_frame(frame_callback.as_ref().unchecked_ref());
+            frame_callback.forget();
         });
-        JsFuture::from(animation_frame)
-            .await
-            .map_err(|_| "the animation frame request failed".to_string())?;
+        let frame_deadline = js_sys::Promise::new(&mut |resolve, _reject| {
+            let resolve = resolve.clone();
+            let deadline_callback = Closure::once(move || {
+                let _ = resolve.call1(&JsValue::NULL, &JsValue::FALSE);
+            });
+            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
+                deadline_callback.as_ref().unchecked_ref(),
+                PRESENTED_FRAME_WAIT_MILLISECONDS as i32,
+            );
+            deadline_callback.forget();
+        });
+        let frame_or_deadline = js_sys::Array::new();
+        frame_or_deadline.push(animation_frame.as_ref());
+        frame_or_deadline.push(frame_deadline.as_ref());
+        let presented_within_deadline =
+            JsFuture::from(js_sys::Promise::race(frame_or_deadline.as_ref()))
+                .await
+                .map_err(|_| "the presentation frame wait failed".to_string())?
+                .as_bool()
+                .unwrap_or(false);
+        if !presented_within_deadline {
+            return Ok(false);
+        }
         let document = window
             .document()
             .ok_or_else(|| "the page has no document".to_string())?;
