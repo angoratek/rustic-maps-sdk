@@ -32,7 +32,7 @@ allow = [
 [advisories]
 version = 2
 yanked = "warn"
-# Three advisories are upstream-pinned and cannot be fixed from this
+# Two advisories are upstream-pinned and cannot be fixed from this
 # workspace. Each is ignored by ID only (never by category or severity), so
 # any other advisory still fails the gate, and each entry names the upgrade
 # that retires it.
@@ -48,11 +48,6 @@ ignore = [
     # unsound API is not reachable from the SDK libraries, reference apps, the
     # wasm package or release binaries. Re-evaluate on the next osmpbf release.
     { id = "RUSTSEC-2026-0186", reason = "memmap2 0.5.10 is pinned by the latest osmpbf 0.3.8; the mmap reader is compiler-only and never linked into a distributed build" },
-    # chrono 0.4.45 is the latest release (jiff/time are not drop-in for the
-    # upstream crates). It is transitive through the published everymap
-    # provider crates 0.4.x, which take no untrusted date input from this
-    # workspace. Re-evaluate when everymap drops chrono.
-    { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.45 is the latest release, transitive through everymap-providers-google/here 0.4.x; retire when everymap drops it" },
 ]
 
 [sources]
