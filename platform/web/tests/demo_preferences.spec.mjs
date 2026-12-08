@@ -8,7 +8,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 import { HOST, PORT } from '../serve.mjs';
 
 /** The origin the harness serves and the browser permission grants name. */
@@ -105,6 +110,12 @@ test('explicit choices survive a reload', async ({ page }) => {
   await serve_vector_tiles(page);
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the preferences cases drive the vector base',
+  )) {
+    return;
+  }
   await expect
     .poll(() => page.evaluate(() => window.mapCameraState()), { timeout: 20_000 })
     .not.toBeNull();
@@ -236,6 +247,12 @@ test('the style, traffic layer and centered device fix survive a reload', async 
   });
   await page.goto('/?advanced&useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the preferences cases drive the vector base',
+  )) {
+    return;
+  }
   await expect
     .poll(() => page.evaluate(() => window.mapCameraState()), { timeout: 20_000 })
     .not.toBeNull();
@@ -359,6 +376,12 @@ test('the reset row clears the record and a route result is never restored', asy
 }) => {
   await page.goto('/?useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the preferences cases drive the vector base',
+  )) {
+    return;
+  }
 
   // Plan a recorded demo route: its result is transient page state.
   await page.locator('#trip-origin-input').fill('Capitol Park');
@@ -419,6 +442,12 @@ test('the settings sheet fits a small viewport and scrolls to its last row', asy
   await page.setViewportSize(viewport);
   await page.goto('/?settings');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the preferences cases drive the vector base',
+  )) {
+    return;
+  }
 
   const dialog = page.locator('#settings-dialog');
   await expect(dialog).toBeVisible();

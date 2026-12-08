@@ -3,7 +3,12 @@
 // keeps the turn banner advancing instead of freezing on one distance.
 // The endpoints are recorded-trip places, not suggestion chips, so the
 // plan resolves from their own recorded coordinates and route.
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 
 /** The guidance settle budget, matching the other navigation specs. */
 const GUIDANCE_SETTLE_TIMEOUT_MILLISECONDS = 20_000;
@@ -34,6 +39,12 @@ test('a keyless visitor plans the recorded Paris to Dijon trip and the banner ad
 }) => {
   await page.goto('/');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the recorded trip runs on the GPU renderer',
+  )) {
+    return;
+  }
 
   // Both endpoints are recorded-trip places: typing their exact names
   // resolves them keylessly, without applying a provider key.

@@ -8,7 +8,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 import { HOST, PORT } from '../serve.mjs';
 
 /** The origin the harness serves and the browser permission grants name. */
@@ -416,6 +421,12 @@ test('the traffic switch installs one overlay per settle and clears when off', a
   test.setTimeout(120_000);
   await page.goto('/?advanced&useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the traffic overlay paints on the GPU renderer',
+  )) {
+    return;
+  }
   await apply_traffic_credential(page);
 
   // Every traffic request must be the same-origin fixture route.
@@ -522,6 +533,12 @@ test('a session without a traffic provider reports the cache as unavailable', as
   test.setTimeout(120_000);
   await page.goto('/?advanced&useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the traffic cache state needs the GPU renderer',
+  )) {
+    return;
+  }
   // The frame statistics only exist once a GPU frame settled.
   await expect
     .poll(
@@ -548,6 +565,12 @@ test('a remembered traffic choice restores only while a provider serves it', asy
   test.setTimeout(120_000);
   await page.goto('/?advanced&useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the traffic layer paints on the GPU renderer',
+  )) {
+    return;
+  }
 
   // Remember the key so the reload's registration path can restore the layer.
   await page.locator('#settings-control').click();
@@ -645,6 +668,12 @@ test('a scene switch records its remembered choice', async ({
 }) => {
   await page.goto('/?advanced&useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the scene layers paint on the GPU renderer',
+  )) {
+    return;
+  }
   await open_map_layers_panel(page);
 
   const scene_switch = page.locator(
@@ -665,6 +694,12 @@ test('the clear action unchecks every scene and records the empty selection', as
 }) => {
   await page.goto('/?advanced&useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the scene layers paint on the GPU renderer',
+  )) {
+    return;
+  }
   await open_map_layers_panel(page);
 
   const scene_switch = page.locator(
@@ -685,6 +720,12 @@ test('the panel is keyboard operable and Escape returns focus to the button', as
 }) => {
   await page.goto('/?advanced&useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the vector rows need the GPU renderer',
+  )) {
+    return;
+  }
   // The vector rows become focusable once the GPU renderer answers; before
   // that only the raster row is enabled and one Tab would leave the panel.
   await expect

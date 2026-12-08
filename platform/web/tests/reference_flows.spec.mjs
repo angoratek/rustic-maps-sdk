@@ -13,7 +13,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 import { HOST, PORT } from '../serve.mjs';
 
 /** The origin the harness serves and the browser permission grants name. */
@@ -151,6 +156,12 @@ test('the plan-and-navigate flow drives the labelled fields, the route card and 
 }) => {
   await page.goto('/');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the plan-and-navigate flow drives the GPU renderer',
+  )) {
+    return;
+  }
 
   // Diagnostics are off before the visitor opens the Advanced pane.
   expect(await page.evaluate(() => window.mapDiagnosticsState().subscribed))

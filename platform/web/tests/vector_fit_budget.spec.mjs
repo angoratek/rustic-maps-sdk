@@ -35,7 +35,14 @@ test('the z7 fit paints the visible set inside the overlay triangle budget', asy
   await page.waitForFunction(() => window.perfReady !== undefined, null, {
     timeout: FIT_COMPLETION_TIMEOUT_MILLISECONDS,
   });
-  await page.evaluate(() => window.perfReady);
+  const perf_state = await page.evaluate(() => window.perfReady);
+  if (perf_state.rendererMode !== 'gpu') {
+    test.skip(
+      true,
+      'headless WebGPU unavailable; the fit budget needs a presenting GPU renderer',
+    );
+    return;
+  }
 
   const fit = await runFitBudgetScenario(page);
   expect(fit.timedOut, `the fit never completed: ${fit.lastFailureDetail ?? 'no failure detail'}`)

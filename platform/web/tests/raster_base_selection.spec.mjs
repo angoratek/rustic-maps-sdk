@@ -7,7 +7,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 import {
   MAP_LAYER_BASE_ROW_IDENTIFIER_PREFIX,
   MAP_LAYER_STYLE_ROW_IDENTIFIER_PREFIX,
@@ -344,6 +349,12 @@ test('the keyless live fallback is a named row and its attribution names it', as
   // fallback, the same registration a deployed host performs at startup.
   await page.goto('/?advanced&useProviderFixtures&liveTiles');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the raster base paints on the GPU renderer',
+  )) {
+    return;
+  }
   await open_map_layers_panel(page);
 
   const live_row = raster_row(page, live_raster_descriptor);

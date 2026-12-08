@@ -8,7 +8,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(TEST_DIRECTORY, '..', '..', '..');
@@ -41,6 +46,10 @@ async function waitForGpuRenderer(page) {
 test.beforeEach(async ({ page }) => {
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
+  await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the camera contract needs the GPU renderer',
+  );
   await waitForGpuRenderer(page);
 });
 

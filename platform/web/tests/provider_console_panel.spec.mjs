@@ -6,7 +6,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(TEST_DIRECTORY, '..', '..', '..');
@@ -149,6 +154,12 @@ test.beforeEach(async ({ page }) => {
 test('a provider request becomes one console row prefixed with the provider name', async ({
   page,
 }) => {
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the console records the GPU session requests',
+  )) {
+    return;
+  }
   const rows = await page.evaluate(() =>
     window.mapTest.forwardGeocode('Sacramento,California'),
   );
@@ -203,6 +214,12 @@ test('the console filters by provider and by outcome', async ({ page }) => {
 test('the console export downloads the visible rows without the credential', async ({
   page,
 }) => {
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the console export reads the GPU session',
+  )) {
+    return;
+  }
   await page.evaluate(() => window.mapTest.forwardGeocode('Sacramento,California'));
   await page.locator('#provider-console-control').click();
   await expect(page.locator('#provider-console-rows li').first()).toBeVisible();
