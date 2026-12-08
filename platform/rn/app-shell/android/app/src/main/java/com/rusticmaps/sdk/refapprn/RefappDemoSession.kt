@@ -395,14 +395,6 @@ class RefappDemoSession private constructor() : MapsSdkMapViewObserver {
      * the error channel; the credential itself is never logged. A future
      * provider adds one dispatch arm, never a view rewrite (§9).
      */
-    /**
-     * The provider key an automation-injected credential targets when the
-     * launch intent names none: the only provider the registration dispatch
-     * serves. Kept here (the dispatch arm) so callers never spell a vendor.
-     */
-    fun defaultRuntimeInjectionProviderKey(): String =
-        MapsSdkNativeRuntime.MAPQUEST_PROVIDER_KEY
-
     fun setProviderCredential(providerKey: String, credential: String): Pair<Boolean, String> {
         val (isApplied, detailText) = MapsSdkNativeRuntime.setProviderCredential(
             providerKey,

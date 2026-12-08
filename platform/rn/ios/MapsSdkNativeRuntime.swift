@@ -91,9 +91,12 @@ public final class MapsSdkNativeRuntime: NSObject {
     }
 
     /// The automation credential seam: launch-environment variables supply a
-    /// runtime credential and an optional provider key for local/CI UI
-    /// automation. The injection goes through the public registration path,
-    /// is never persisted by the injection and never logged.
+    /// runtime credential and the explicit provider key it belongs to for
+    /// local/CI UI automation. The key is required: an absent or blank
+    /// `PROVIDER_KEY` applies no credential, because availability never
+    /// supplies a default target. The injection goes through the public
+    /// registration path, is never persisted by the injection and never
+    /// logged.
     private func applyLaunchInjectedCredentialFromEnvironment() {
         guard !launchInjectedCredentialApplied else {
             return
@@ -104,9 +107,14 @@ public final class MapsSdkNativeRuntime: NSObject {
         else {
             return
         }
-        let runtimeProviderKey = environment["PROVIDER_KEY"].flatMap { providerKey in
-            providerKey.isEmpty ? nil : providerKey
-        } ?? Self.mapquestProviderKey
+        let requestedProviderKey = environment["PROVIDER_KEY"].flatMap { providerKey in
+            providerKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                ? nil
+                : providerKey
+        }
+        guard let runtimeProviderKey = requestedProviderKey else {
+            return
+        }
         let applicationResult = setProviderCredential(
             providerKey: runtimeProviderKey,
             credential: runtimeCredential,
@@ -262,7 +270,7 @@ public final class MapsSdkNativeRuntime: NSObject {
         )
     }
 
-    /// The provider key a launch-injected credential targets by default.
+    /// The provider key the registration dispatch serves.
     @objc public func defaultProviderKey() -> String {
         Self.mapquestProviderKey
     }

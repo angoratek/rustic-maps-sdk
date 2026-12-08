@@ -57,7 +57,7 @@ object MapsSdkNativeRuntime {
     /** The launch-intent extra that supplies a runtime credential. */
     private const val RUNTIME_CREDENTIAL_INTENT_EXTRA: String = "providerApiKey"
 
-    /** The optional launch-intent extra naming the credential's provider. */
+    /** The required launch-intent extra naming the credential's provider. */
     private const val RUNTIME_PROVIDER_KEY_INTENT_EXTRA: String = "providerKey"
 
     /** The tile cache's file inside the host app's caches directory. */
@@ -157,10 +157,12 @@ object MapsSdkNativeRuntime {
 
     /**
      * Applies the launch-intent automation credential seam: a launch extra
-     * supplies a runtime credential for local/CI UI automation; an optional
-     * second extra names its provider, defaulting to the provider the
-     * registration dispatch serves. The injection goes through the public
-     * registration path, is never persisted by the injection and never logged.
+     * supplies a runtime credential for local/CI UI automation; a second
+     * extra names the explicit provider it belongs to. Both are required:
+     * an absent or blank provider key applies no credential, because
+     * availability never supplies a default target. The injection goes
+     * through the public registration path, is never persisted by the
+     * injection and never logged.
      */
     @Volatile
     private var launchCredentialApplied: Boolean = false
@@ -177,9 +179,9 @@ object MapsSdkNativeRuntime {
         val intentProviderKey = launchIntent
             .getStringExtra(RUNTIME_PROVIDER_KEY_INTENT_EXTRA)
             ?.takeIf { providerKey -> providerKey.isNotBlank() }
-        val runtimeProviderKey = intentProviderKey ?: MAPQUEST_PROVIDER_KEY
+            ?: return
         val (wasApplied, _) =
-            setProviderCredential(runtimeProviderKey, intentCredential, withTileCache = true)
+            setProviderCredential(intentProviderKey, intentCredential, withTileCache = true)
         if (wasApplied) {
             launchCredentialApplied = true
         }

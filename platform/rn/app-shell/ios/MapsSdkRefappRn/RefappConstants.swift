@@ -205,8 +205,6 @@ enum RefappConstants {
 
     // --- Runtime provider credentials
     // (docs/Providers.md (Credentials through the coverage matrix)) ---
-    /// The provider key the registration dispatch serves today.
-    static let mapquestProviderKey = "mapquest"
     /// The refusal before the SDK objects were built.
     static let providerCredentialSdkNotStartedText = "the SDK has not started"
     /// The refusal when a provider has no registration arm yet.
