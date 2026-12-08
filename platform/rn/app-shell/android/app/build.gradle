@@ -119,16 +119,6 @@ android {
     }
 }
 
-repositories {
-   // The shipped SDK AAR — the generated bindings, the per-ABI Rust libraries
-    // and the `com.rusticmaps.sdk.MapView` widget in one artifact — consumed
-    // as a prebuilt file (see settings.gradle's note for why the shell reads
-    // the AAR rather than the source module).
-    flatDir {
-        dirs("../../../../android/maps-sdk/build/outputs/aar")
-    }
-}
-
 dependencies {
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
@@ -139,26 +129,20 @@ dependencies {
         implementation jscFlavor
     }
 
-    // The ubrn TurboModule library (TS + JSI glue over the frozen UDL) and
-    // the prebuilt uniffi Kotlin bindings + per-ABI Rust cdylib AAR the
-    // surface module drives (the Compose reference application's consumption
-    // shape; see settings.gradle's note for why it is an AAR and not a source
-    // module here).
-    implementation(project(":rustic-maps-sdk"))
+    // The SDK arrives through the single project React Native autolinking
+    // adds for the package (`:angoratek_rustic-maps-sdk`, see
+    // settings.gradle). It exposes the shipped AAR the app draws through, so
+    // the shell never consumes the prebuilt file itself and the module is
+    // built and packaged once.
 
-    // The shipped SDK AAR (the flatDir repository above): the generated
-    // bindings and the native map host the package draws through, in one
-    // artifact.
-    implementation(name: "maps-sdk-release", ext: "aar")
-
-    // The AAR's own dependencies, re-declared verbatim from the source
-    // module's build file (the flatDir artifact carries none of them).
+    // The UniFFI runtime the generated bindings drive. The AAR artifact is a
+    // flatDir input with no POM, so its runtime dependencies are declared by
+    // the consuming project.
     implementation("net.java.dev.jna:jna:5.19.1@aar")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
 
-    // kotlinx-coroutines-android ships `withFrameNanos`, the Choreographer-
-    // backed frame clock the serialized per-frame draw pump mirrors from the
-    // Compose reference application's frame pump.
+    // The module and the shell dispatch SDK calls on the main dispatcher, so
+    // the Android dispatcher artifact is required beside the core one.
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 }
 

@@ -4,6 +4,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-12-07 — the React Native Android shell resolves its SDK through one project and sizes the surface from the window)
+
+- The React Native Android shell no longer includes the package's `android` module twice. React Native autolinking already supplies it as `:angoratek_rustic-maps-sdk`, while the shell's own `:rustic-maps-sdk` include pointed a second Gradle project at the same directory; the app declares no SDK project or prebuilt-file dependency of its own, and `build.gradle` configures the autolinked project and exposes its prebuilt AAR as `api`. The shell's Kotlin Gradle plugin moves to 2.4.21 to read the generated bindings' Kotlin 2.4 metadata, and the AAR's flatDir repository is declared for the classpaths that resolve the transitive edge. The generated module still reads the prebuilt AAR rather than the source module (the source module's versioned AGP plugin request is rejected in the React Native host and the host disables AGP 9's built-in Kotlin), and the debug APK packages one `librustic_maps.so` per packaged ABI.
+- The React Native Android map host sizes the surface from the window's system-bar insets (`WindowInsets.Type.systemBars()` on API 30 and later, the legacy window insets below) and still honours the four JavaScript inset props, taking the larger value per edge. Under edge-to-edge drawing the surface height is inset-aware without a host-supplied fixed height, and a consumer that passes the same system-bar values is not inset twice. A JVM unit test covers the per-edge merge and the vertical inset.
+
 ### Security (2026-12-07 — serde_json moves to 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650)
 
 - `serde_json` moves from 1.0.154 to 1.0.157, the first release carrying the fixes for RUSTSEC-2026-0649 (a `RawValue` deserialized from a `Map` could hold content that is not one valid JSON value) and RUSTSEC-2026-0650 (parsing an untrusted `Value` could overflow the stack). No SDK source changed; the advisory gate passes again.

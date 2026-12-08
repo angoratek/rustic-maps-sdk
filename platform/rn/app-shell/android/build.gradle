@@ -5,10 +5,12 @@ buildscript {
         compileSdkVersion = 37
         targetSdkVersion = 36
         // The installed NDK revision (scripts/build-android.sh's validated
-        // matrix); the `:rustic-maps-sdk` module reads it through its
+        // matrix); the autolinked package module reads it through its
         // `getExtOrDefault("ndkVersion")`.
         ndkVersion = "28.2.13676358"
-        kotlinVersion = "2.2.0"
+        // The Kotlin release the shipped AAR's generated bindings are
+        // compiled with; a Kotlin 2.2 compiler cannot read their 2.4 metadata.
+        kotlinVersion = "2.4.21"
     }
     repositories {
         google()
@@ -21,19 +23,38 @@ buildscript {
         // eachPlugin remap below), not split between classpath and requests.
         classpath("com.android.tools.build:gradle")
         classpath("com.facebook.react:react-native-gradle-plugin")
-        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
+        // Pinned to the shell's `kotlinVersion`: the React Native template
+        // leaves this unversioned, but the shipped AAR's generated bindings
+        // require the matching Kotlin metadata reader.
+        classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:${kotlinVersion}")
     }
 }
 
 apply plugin: "com.facebook.react.rootproject"
 
-// The RN package's native map module (com.angoratek.rusticmaps.MapsSdkMapHost) compiles
-// inside the generated `:rustic-maps-sdk` library and draws from the same AAR the
-// app consumes. The generated library's build file is a ubrn artifact, so the
-// two dependencies the package's Kotlin sources need are declared here, on the
+// The generated module exposes the shipped SDK AAR as `api`, and a flatDir
+// artifact has no repository metadata of its own: the app's compile and
+// runtime classpaths must be able to resolve that transitive edge from the
+// same directory. This adds the repository, not a second dependency.
+allprojects {
+    repositories {
+        flatDir {
+            dirs(rootProject.file("../../../android/maps-sdk/build/outputs/aar"))
+        }
+    }
+}
+
+// React Native autolinking includes the package's `android` module as
+// `:angoratek_rustic-maps-sdk`; it is the shell's single SDK project. The
+// generated module's native map host (com.angoratek.rusticmaps.MapsSdkMapHost)
+// compiles inside that library and draws through the shipped SDK AAR. The
+// generated library's build file is a ubrn artifact, so the AAR and the
+// runtime dependencies of that flatDir artifact are declared here, on the
 // consumer side, instead of being reapplied after every regeneration.
+// Exposing the AAR as `api` keeps the shell's Kotlin sources compiling against
+// the wrapper and generated binding types while the AAR is packaged once.
 subprojects { subproject ->
-    if (subproject.name == "rustic-maps-sdk") {
+    if (subproject.name == "angoratek_rustic-maps-sdk") {
         subproject.repositories {
             flatDir {
                 // The one shipped SDK AAR: bindings, native libraries and the
@@ -43,10 +64,17 @@ subprojects { subproject ->
         }
         subproject.afterEvaluate {
             subproject.dependencies {
-                implementation(name: "maps-sdk-release", ext: "aar")
+                // `api`, not `implementation`: the shell's Kotlin sources
+                // import the AAR's wrapper and generated binding types
+                // directly, so the artifact must be on the consumer's compile
+                // classpath while it is packaged exactly once.
+                api(name: "maps-sdk-release", ext: "aar")
                 implementation("net.java.dev.jna:jna:5.19.1@aar")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+                // The generated library carries the hand-written surface host,
+                // whose inset arithmetic is covered by a plain JVM unit test.
+                testImplementation("junit:junit:4.13.2")
             }
         }
     }

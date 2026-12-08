@@ -4,21 +4,24 @@ extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autoli
 rootProject.name = 'MapsSdkRefappRn'
 include ':app'
 
-// The ubrn TurboModule library: the generated Kotlin + JSI glue module that
-// `scripts/build-rn.sh` regenerates over the frozen UDL contract (the ubrn
-// app-integration flow consumes the library's own `android` module).
-include ':rustic-maps-sdk'
-project(':rustic-maps-sdk').projectDir = file('../../android')
-
-// NOTE: the SDK is consumed as its one prebuilt AAR from
-// `platform/android/maps-sdk/build/outputs/aar` (app/build.gradle's flatDir)
-// rather than as a source module: the module's build file requests AGP
+// NOTE: the ubrn TurboModule library (the generated Kotlin + JSI glue module
+// that `scripts/build-rn.sh` regenerates over the frozen UDL contract) is not
+// included here. React Native autolinking already includes the package's
+// `android` module as `:angoratek_rustic-maps-sdk`; including the same
+// directory a second time as `:rustic-maps-sdk` built and packaged the module
+// twice. Autolinking's project is the shell's single SDK dependency, and
+// build.gradle configures it.
+//
+// The generated module itself reads the one prebuilt AAR from
+// `platform/android/maps-sdk/build/outputs/aar` (build.gradle's flatDir)
+// rather than the source module: the source module's build file requests AGP
 // through the versioned plugins DSL, which Gradle rejects in a React Native
 // host build (the React Native gradle plugin's included build carries AGP on
-// the classpath with an unknown version). The AAR carries the generated
-// bindings, the per-ABI Rust libraries and the map widget; it is a build
-// output of `scripts/build-android.sh` — the same artifact the Compose
-// reference application consumes — so the shell must run that script (or
-// rely on the Compose app's build) before building.
+// the classpath with an unknown version), and it relies on AGP 9's built-in
+// Kotlin support, which this host disables (`android.builtInKotlin=false`).
+// The AAR carries the generated bindings, the per-ABI Rust libraries and the
+// map widget; it is a build output of `scripts/build-android.sh` — the same
+// artifact the Compose reference application consumes — so the shell must run
+// that script (or rely on the Compose app's build) before building.
 
 includeBuild('../node_modules/@react-native/gradle-plugin')

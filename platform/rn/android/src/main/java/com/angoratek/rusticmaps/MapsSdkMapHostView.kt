@@ -1,6 +1,8 @@
 package com.angoratek.rusticmaps
 
 import android.content.Context
+import android.os.Build
+import android.view.WindowInsets
 import android.widget.FrameLayout
 import com.rusticmaps.sdk.MapCameraPose
 import com.rusticmaps.sdk.MapView
@@ -48,8 +50,8 @@ interface MapsSdkMapViewObserver {
 
 /**
  * The React Native package's native map host: a [FrameLayout] wrapping the
- * AAR's lifecycle-aware [MapView], padded by the safe-area insets JavaScript
- * passes (the same surface-extent rule the reference shell's host used), and
+ * AAR's lifecycle-aware [MapView], padded by the window's system-bar insets
+ * and the content insets JavaScript passes (whichever is larger per edge), and
  * drawing from the package's one [MapsSdkNativeRuntime] SDK object.
  *
  * The host translates the SDK widget's listener into (a) the package's event
@@ -79,10 +81,11 @@ class MapsSdkMapHostView(context: Context) : FrameLayout(context), MapViewListen
 
     private val observers = mutableListOf<MapsSdkMapViewObserver>()
 
-    private var insetLeftPixels: Int = 0
-    private var insetTopPixels: Int = 0
-    private var insetRightPixels: Int = 0
-    private var insetBottomPixels: Int = 0
+    /** The surface insets JavaScript passes for the host's four edges. */
+    private var explicitInsets: SurfaceInsets = SurfaceInsets.NONE
+
+    /** The window's system-bar insets, updated on every window-insets dispatch. */
+    private var systemBarInsets: SurfaceInsets = SurfaceInsets.NONE
 
     /** The JavaScript-side identifier events and commands are keyed on. */
     var viewIdentifier: String? = null
@@ -116,7 +119,24 @@ class MapsSdkMapHostView(context: Context) : FrameLayout(context), MapViewListen
             LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT),
         )
         mapView.listener = this
+        // The window's system bars are the general answer for how far the map
+        // surface must stay clear of the screen edges; the JavaScript props
+        // can only enlarge an edge's inset, never reduce it (the reference
+        // shell passes the same system-bar values, so the per-edge maximum
+        // below never doubles them).
+        setOnApplyWindowInsetsListener { _, windowInsets ->
+            updateSystemBarInsets(windowInsets)
+            windowInsets
+        }
         MapsSdkNativeRuntime.registerHostView(this)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // Ask for a dispatch so a view attached after the window's last
+        // dispatch (a lazily mounted map, a re-created host) still learns the
+        // current system-bar insets.
+        requestApplyInsets()
     }
 
     /** Attaches the package-owned SDK the widget draws from. */
@@ -139,31 +159,80 @@ class MapsSdkMapHostView(context: Context) : FrameLayout(context), MapViewListen
     }
 
     // ------------------------------------------------------------------
-    // Safe-area insets (physical pixels)
+    // Surface insets (physical pixels)
     // ------------------------------------------------------------------
 
     fun setTopBarInsetPixels(value: Int) {
-        insetTopPixels = value
+        explicitInsets = explicitInsets.copy(topPixels = value)
         applyInsets()
     }
 
     fun setBottomBarInsetPixels(value: Int) {
-        insetBottomPixels = value
+        explicitInsets = explicitInsets.copy(bottomPixels = value)
         applyInsets()
     }
 
     fun setLeftBarInsetPixels(value: Int) {
-        insetLeftPixels = value
+        explicitInsets = explicitInsets.copy(leftPixels = value)
         applyInsets()
     }
 
     fun setRightBarInsetPixels(value: Int) {
-        insetRightPixels = value
+        explicitInsets = explicitInsets.copy(rightPixels = value)
         applyInsets()
     }
 
+    /**
+     * The window-insets dispatch: the system-bar answer changes on rotation,
+     * display-cutout changes and navigation-mode switches, so the padding is
+     * recomputed from the new dispatch rather than read once at attach.
+     */
+    private fun updateSystemBarInsets(windowInsets: WindowInsets) {
+        val updatedInsets = systemBarInsetsOf(windowInsets)
+        if (updatedInsets != systemBarInsets) {
+            systemBarInsets = updatedInsets
+            applyInsets()
+        }
+    }
+
+    /**
+     * The system bars (status and navigation), in physical pixels. API 30
+     * reports them through the typed inset query; the earlier platform
+     * exposes the same window insets through the legacy accessors.
+     */
+    @Suppress("DEPRECATION")
+    private fun systemBarInsetsOf(windowInsets: WindowInsets): SurfaceInsets =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val systemBars = windowInsets.getInsets(WindowInsets.Type.systemBars())
+            SurfaceInsets(
+                leftPixels = systemBars.left,
+                topPixels = systemBars.top,
+                rightPixels = systemBars.right,
+                bottomPixels = systemBars.bottom,
+            )
+        } else {
+            SurfaceInsets(
+                leftPixels = windowInsets.systemWindowInsetLeft,
+                topPixels = windowInsets.systemWindowInsetTop,
+                rightPixels = windowInsets.systemWindowInsetRight,
+                bottomPixels = windowInsets.systemWindowInsetBottom,
+            )
+        }
+
+    /**
+     * Applies the surface insets as padding: the host's laid-out extent minus
+     * this padding is the surface height the SDK's widget reports through its
+     * viewport readbacks. The padding is a maximum per edge, never a sum, so
+     * passing the system-bar values from JavaScript does not inset twice.
+     */
     private fun applyInsets() {
-        setPadding(insetLeftPixels, insetTopPixels, insetRightPixels, insetBottomPixels)
+        val effectiveInsets = SurfaceInsets.largerOf(explicitInsets, systemBarInsets)
+        setPadding(
+            effectiveInsets.leftPixels,
+            effectiveInsets.topPixels,
+            effectiveInsets.rightPixels,
+            effectiveInsets.bottomPixels,
+        )
     }
 
     // ------------------------------------------------------------------
