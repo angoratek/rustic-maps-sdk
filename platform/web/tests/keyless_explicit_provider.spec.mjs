@@ -8,7 +8,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(TEST_DIRECTORY, '..', '..', '..');
@@ -152,6 +157,10 @@ function recorded_route_for(request_path) {
 test.beforeEach(async ({ page }) => {
   await page.goto('/?useProviderFixtures');
   await waitForMapTestReady(page);
+  await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the plan search and route need the GPU renderer',
+  );
 });
 
 test('without a selection the demo stays on demo places and spends no provider call', async ({

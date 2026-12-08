@@ -9,7 +9,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(TEST_DIRECTORY, '..', '..', '..');
@@ -145,6 +150,12 @@ test('a keyless routing choice survives a reload and plans from the committed fi
 }) => {
   await page.goto('/?useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the keyless route needs the GPU renderer',
+  )) {
+    return;
+  }
   const request_paths = record_provider_fixture_requests(page);
 
   // The registry's keyless routing descriptor offers the row and its picker
