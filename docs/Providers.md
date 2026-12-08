@@ -101,12 +101,12 @@ secure store, and automation injection is never persisted.
 Android accepts a launch-intent extra `providerApiKey` (`adb shell am start -e
 providerApiKey …`, or `ActivityScenario`) through the settings registration path,
 together with an explicit `providerKey` that names the provider it belongs to. iOS
-applies `PROVIDER_API_KEY` only together with `PROVIDER_KEY`. On both platforms a
-credential without an explicit provider key is not applied, so a run that supplies
-only the credential stays keyless; registry availability never supplies a default.
-React Native reads both. The value is never persisted, logged or compiled; without
-it the run is keyless and provider-dependent cases skip. CI supplies it only to the
-UI-test job.
+applies `PROVIDER_API_KEY` only together with `PROVIDER_KEY`, and React Native
+requires the same explicit pair. On every platform a credential without an
+explicit provider key is not applied, so a run that supplies only the credential
+stays keyless; registry availability never supplies a default. The value is never
+persisted, logged or compiled; without it the run is keyless and provider-dependent
+cases skip. CI supplies it only to the UI-test job.
 
 ```bash
 # Android: the intent extras are forwarded from the host environment.

@@ -11,7 +11,7 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ### Changed (2026-12-04 — the launch credential needs an explicit provider key)
 
-- The Android and iOS reference applications apply a runtime-injected credential only when the launch intent or environment also names an explicit provider key (`providerKey` / `PROVIDER_KEY`). An absent or blank key applies nothing: the availability-derived defaults that once targeted the registry's only available provider are removed on both platforms, so a credential-only launch stays keyless instead of guessing a provider. The explicit-key path still registers the named provider, and both unit suites cover the decisions.
+- The Android and iOS reference applications and the React Native native runtimes apply a runtime-injected credential only when the launch intent or environment also names an explicit provider key (`providerKey` / `PROVIDER_KEY`). An absent or blank key applies nothing: the availability-derived defaults that once targeted the registry's only available provider are removed on every platform, so a credential-only launch stays keyless instead of guessing a provider. The explicit-key path still registers the named provider; the Android and iOS unit suites cover their decisions, and the React Native native runtimes carry no unit-test target.
 
 ### Changed (2026-11-30 — the wrappers address overlays through the contract)
 
