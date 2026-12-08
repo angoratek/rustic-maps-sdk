@@ -186,8 +186,9 @@ fires only when `MapView` fails to acquire an adapter or device.
 ### The 2D overlay fallback
 
 `BrowserMapView::initialize` fails cleanly when no adapter supports the canvas, the
-device request fails, the canvas surface cannot take a frame, or the canvas composites
-no presented frame: it returns a string error and never panics. To prove the last case,
+device request fails, the browser reports only a software adapter, the canvas surface
+cannot take a frame, or the canvas composites no presented frame: it returns a string
+error and never panics. To prove the last case,
 initialize configures the surface, acquires one texture, presents an opaque clear probe
 frame and reads the canvas back after one animation frame; a software adapter can hand
 out textures while the browser presents none of them, and a canvas that carries no
