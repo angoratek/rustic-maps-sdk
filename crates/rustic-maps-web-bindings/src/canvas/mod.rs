@@ -1517,9 +1517,22 @@ impl BrowserMapView {
             ));
         }
 
+        // A software rasterizer can hand out an adapter, a device and
+        // textures while its canvas composites nothing — the hosted CI
+        // runner's SwiftShader adapter is exactly this state. Such an
+        // adapter is not a usable drawing surface for this SDK, so it takes
+        // the documented 2D tile grid instead of reporting a GPU renderer
+        // whose frames never appear.
+        if adapter_information.device_type == wgpu::DeviceType::Cpu {
+            return Err(failure_with_code(
+                ERROR_CODE_RENDERING_SURFACE_UNAVAILABLE,
+                "the browser offers only a software WebGPU adapter; the \
+                 documented fallback is the 2D tile grid",
+            ));
+        }
+
         // GPU pass timestamps are optional: an adapter that does not
-        // advertise them, or that is a software rasterizer, is accepted
-        // exactly as before and simply reports no GPU time.
+        // advertise them is accepted and simply reports no GPU time.
         let gpu_pass_timestamps_supported = adapter_supports_gpu_pass_timestamps(&adapter);
         let (device, queue) = adapter
             .request_device(&wgpu::DeviceDescriptor {
