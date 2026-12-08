@@ -4,6 +4,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Security (2026-12-07 — serde_json moves to 1.0.157 for RUSTSEC-2026-0649 and RUSTSEC-2026-0650)
+
+- `serde_json` moves from 1.0.154 to 1.0.157, the first release carrying the fixes for RUSTSEC-2026-0649 (a `RawValue` deserialized from a `Map` could hold content that is not one valid JSON value) and RUSTSEC-2026-0650 (parsing an untrusted `Value` could overflow the stack). No SDK source changed; the advisory gate passes again.
+- `deny.toml` drops the chrono advisory ignore: chrono is no longer in the dependency graph, so that entry matched no crate and the gate reported it as stale.
+
 ### Changed (2026-11-30 — the wrappers address overlays through the contract)
 
 - The Android and iOS wrappers route add, update, remove, bulk replacement and clear through the contract's existing `add_overlay`, `update_overlay`, `remove_overlay`, `set_overlays` and `clear_overlays`, so the contract owns the drawn list, the draw order, the generated identifiers and the refusals. Each wrapper keeps only the contract identifier behind a caller identifier and replays the retained overlays onto a rebuilt native view; the React Native iOS widget mirrors the same change, and the wasm canvas already answered through those members.
