@@ -4,7 +4,12 @@
 // speech — when the canonical Voice guidance control is on. The test stubs
 // the browser speech engine (headless Chromium has no audio) and records the
 // utterances, so the assertion is about the text the page chose to speak.
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 
 /** The guidance settle budget (the trip dispatches fixes every 250 ms). */
 const GUIDANCE_SETTLE_TIMEOUT_MILLISECONDS = 20_000;
@@ -35,6 +40,10 @@ test.beforeEach(async ({ page }) => {
   });
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
+  await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; voice guidance drives the GPU renderer',
+  );
 });
 
 test('the voice control speaks the snapshot speech channel and cancels when off', async ({

@@ -3,7 +3,7 @@
 // the fetch path serves a cached payload without asking the fixture route
 // again. The default seam stores nothing, so every other suite keeps the
 // plain fetch behaviour; this file opts in with `?tileCache`.
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import { expect, skip_without_gpu_renderer, test, waitForMapTestReady } from './network_guard.mjs';
 
 /** Time the first frame and the cache fill may take under software rendering. */
 const CACHE_SETTLE_TIMEOUT_MILLISECONDS = 30_000;
@@ -31,6 +31,12 @@ test('a persisted tile payload is served from IndexedDB without a refetch', asyn
 
   await page.goto('/?tileCache');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the tile payload cache needs GPU tile fetches',
+  )) {
+    return;
+  }
   await expect
     .poll(() => page.evaluate(() => window.mapFramesDrawn()), {
       timeout: CACHE_SETTLE_TIMEOUT_MILLISECONDS,
@@ -72,6 +78,12 @@ test('a persisted tile payload is served from IndexedDB without a refetch', asyn
 test('clearing the cache drops the persisted payloads', async ({ page }) => {
   await page.goto('/?tileCache');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the tile payload cache needs GPU tile fetches',
+  )) {
+    return;
+  }
   await expect
     .poll(() => page.evaluate(() => window.tilePayloadCache.count()), {
       timeout: CACHE_SETTLE_TIMEOUT_MILLISECONDS,

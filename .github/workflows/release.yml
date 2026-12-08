@@ -180,21 +180,12 @@ jobs:
           echo "::warning::the Vulkan loader and Mesa ICD could not be installed; the browser suite runs its degradation path"
 
       - name: Browser e2e against the served harness
-        # The five pixel-reading specs stay out of this run for the same reason
-        # they stay out of the browser workflow's e2e job: the hosted runner
-        # reports no WebGPU adapter and frames draw nothing, so those
-        # assertions fail on a blank canvas rather than degrading. The
-        # environment variables below select the software launch flags and let
-        # the preflight pass without an adapter.
-        run: |
-          spec_files=()
-          for spec_file in tests/*.spec.mjs; do
-            case "$spec_file" in
-              *golden_compare*|*map_cluster_and_indicator*|*sdk_core*|*text_coverage_pixels*|*tile_source_reload*) ;;
-              *) spec_files+=("$spec_file") ;;
-            esac
-          done
-          npx playwright test "${spec_files[@]}"
+        # Every spec runs. On a hosted runner with no usable WebGPU adapter the
+        # page takes its documented 2D tile-grid path, so the rendering specs
+        # skip through their renderer-mode checks instead of failing on a blank
+        # canvas. The environment variables below select the software launch
+        # flags and let the preflight pass without an adapter.
+        run: npx playwright test
         working-directory: platform/web
         env:
           RUSTIC_MAPS_WEBGPU_SOFTWARE: "1"

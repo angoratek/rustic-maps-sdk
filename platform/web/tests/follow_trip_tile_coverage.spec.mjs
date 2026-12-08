@@ -8,7 +8,12 @@
 // grace period reports a tile its own or an ancestor's pooled imagery could
 // not cover, or when the guidance stops advancing. The measuring harness is
 // `perf/run-follow-trip-budget.mjs`, which records the readable numbers.
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 import {
   FOLLOW_TRIP_FIXTURE_GRACE_MILLISECONDS,
   FOLLOW_TRIP_SAMPLE_INTERVAL_MILLISECONDS,
@@ -24,6 +29,12 @@ const FOLLOW_TRIP_SAMPLE_WINDOW_MILLISECONDS = 8_000;
 test('a simulated trip keeps every requested tile covered', async ({ page }) => {
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the follow trip needs the GPU renderer',
+  )) {
+    return;
+  }
   await waitForFollowTripReady(page);
 
   await planAndStartFollowTrip(page);

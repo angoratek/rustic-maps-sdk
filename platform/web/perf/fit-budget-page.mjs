@@ -58,7 +58,21 @@ window.perfReady = (async () => {
   const canvas = document.getElementById('fit-budget-canvas');
   const MapView = window.mapTest.MapView;
   view = new MapView(canvas, window.mapTest.TileResolution.Standard);
-  const adapter_detail = await view.initialize();
+  let adapter_detail;
+  try {
+    adapter_detail = await view.initialize();
+  } catch (initialization_failure) {
+    // A browser without a presentable adapter degrades to the documented 2D
+    // path; the fit-budget spec skips rather than measuring a canvas that
+    // never presents. The detail is kept so a failure names the cause.
+    return {
+      adapterDetail: String(
+        initialization_failure?.message ?? initialization_failure),
+      rendererMode: 'overlay',
+      width: canvas.width,
+      height: canvas.height,
+    };
+  }
   // The harness reads the surface's status between frames; keep the one view
   // reachable without guessing a binding.
   window.fitBudgetView = view;

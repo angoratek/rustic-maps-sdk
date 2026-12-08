@@ -6,7 +6,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(TEST_DIRECTORY, '..', '..', '..');
@@ -44,6 +49,12 @@ test('the guidance banner and progress advance with the fixes', async ({ page })
   test.setTimeout(180_000);
   await page.goto('/?useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the follow demo needs the GPU renderer',
+  )) {
+    return;
+  }
   await apply_test_credential(page);
   await page.locator('#trip-origin-input').fill('Capitol Park');
   await page.locator('#trip-destination-input').fill('Tower Bridge');

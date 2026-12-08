@@ -7,7 +7,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(TEST_DIRECTORY, '..', '..', '..');
@@ -573,6 +578,12 @@ test('the empty console names the missing registration honestly', async ({
 }) => {
   await page.goto('/');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the console reports the GPU session',
+  )) {
+    return;
+  }
   await open_console(page);
 
   await expect(page.locator(CONSOLE_ROWS_SELECTOR)).toHaveCount(0);

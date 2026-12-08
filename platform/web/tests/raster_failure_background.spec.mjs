@@ -4,10 +4,9 @@
 // answers every same-origin tile request with a transient failure and asserts
 // the frame's own retry state, so the page can explain a black frame instead
 // of presenting it as settled.
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import { expect, skip_without_gpu_renderer, test, waitForMapTestReady } from './network_guard.mjs';
 
 /** Renderer and settle budgets shared with the other GPU page suites. */
-const RENDERER_READINESS_TIMEOUT_MILLISECONDS = 30_000;
 const RETRY_STATE_TIMEOUT_MILLISECONDS = 30_000;
 /** The status a transiently failing tile route answers with. */
 const TRANSIENT_FAILURE_STATUS = 500;
@@ -24,15 +23,12 @@ test('an all-tiles-fail raster frame reports that retries are in progress', asyn
 
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
-  await expect
-    .poll(
-      () => page.evaluate(
-        () => (typeof window.mapRendererMode === 'function'
-          ? window.mapRendererMode()
-          : null)),
-      { timeout: RENDERER_READINESS_TIMEOUT_MILLISECONDS },
-    )
-    .toBe('gpu');
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the raster retry state needs the GPU renderer',
+  )) {
+    return;
+  }
 
   // The first frames list tiles and draw none; the settled pump renders again
   // after the failed fetches record their retry schedules. The retry flag is

@@ -2,7 +2,12 @@
 // driven by the wasm `Navigator` — the same navigation reducer the native
 // controllers use — rather than the retired layout preview. The trip is the
 // keyless recorded route; every provider fact comes from the shared artifact.
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 
 /** The demo's fix cadence and the guidance settle budget. */
 const GUIDANCE_SETTLE_TIMEOUT_MILLISECONDS = 20_000;
@@ -12,6 +17,12 @@ test('the guidance card follows the simulated trip instead of a preview', async 
 }) => {
   await page.goto('/');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the guidance card follows a GPU-driven trip',
+  )) {
+    return;
+  }
 
   // Before a route is planned the card is idle and says so; the old preview
   // notice and its fixed samples are gone.

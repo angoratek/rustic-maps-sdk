@@ -185,16 +185,25 @@ fires only when `MapView` fails to acquire an adapter or device.
 
 ### The 2D overlay fallback
 
-`BrowserMapView::initialize` fails cleanly when no adapter supports the canvas or the
-device request fails: it returns a string error and never panics. The page catches that,
-abandons the GPU canvas, and reports `mode overlay (WebGPU unavailable: …)` in the
-status line and readout.
+`BrowserMapView::initialize` fails cleanly when no adapter supports the canvas, the
+device request fails, the browser reports only a software adapter, the canvas surface
+cannot take a frame, or the canvas composites no presented frame: it returns a string
+error and never panics. To prove the last case,
+initialize configures the surface, acquires one texture, presents an opaque clear probe
+frame and reads the canvas back after one animation frame; a software adapter can hand
+out textures while the browser presents none of them, and a canvas that carries no
+opaque pixel takes the fallback. The frame wait is bounded by a short deadline, so a
+canvas that never composites a presented frame degrades instead of stalling
+initialization. The page catches the error, abandons the GPU canvas,
+and reports `mode overlay (WebGPU unavailable: …)` in the status line and readout.
 
 In overlay mode `#map-overlay` is the scene: a background grid plus the projected tile
 grid from `visible_tile_keys`. In GPU mode it carries only the opt-in debug tile grid,
 so the WebGPU-locked canvas never needs a 2D context (claiming one would poison the
-surface). `wgpu` has both the `webgpu` and `webgl` features, but a WebGL2 path is
-neither implemented nor tested; the documented fallback is the 2D overlay.
+surface). The instance requests the WebGPU backend only: `wgpu` also compiles a WebGL2
+backend, which can answer an adapter request in a browser without `navigator.gpu`, but
+that path is neither implemented nor tested and an adapter from it is refused, so the
+documented fallback is the 2D overlay.
 
 ### The keyless raster fallback
 

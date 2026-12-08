@@ -37,6 +37,36 @@ export const test = base.extend({
 
 export { expect };
 
+/** Budget for the page's documented renderer-mode resolution. */
+const GPU_RENDERER_READINESS_TIMEOUT_MILLISECONDS = 30_000;
+
+/**
+ * Skips the running test when the page took its documented 2D tile-grid
+ * fallback. A GPU-dependent assertion then records a skip instead of failing
+ * on a canvas the browser does not composite.
+ *
+ * @param {import('@playwright/test').Page} page The served playground.
+ * @param {string} [reason] The skip reason shown in the report.
+ * @returns {Promise<boolean>} True when the test was skipped.
+ */
+export async function skip_without_gpu_renderer(page, reason) {
+  await page.waitForFunction(
+    () =>
+      window.mapRendererMode?.() === 'gpu' ||
+      window.mapRendererMode?.() === 'overlay',
+    null,
+    { timeout: GPU_RENDERER_READINESS_TIMEOUT_MILLISECONDS },
+  );
+  if ((await page.evaluate(() => window.mapRendererMode?.())) === 'gpu') {
+    return false;
+  }
+  test.skip(
+    true,
+    reason ?? 'headless WebGPU unavailable; this case needs the GPU renderer',
+  );
+  return true;
+}
+
 /**
  * Awaits the page's documented readiness promise after the module has
  * installed it. Evaluated too early, `window.mapTestReady` is `undefined` and

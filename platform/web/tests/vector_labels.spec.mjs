@@ -8,7 +8,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import { expect, skip_without_gpu_renderer, test, waitForMapTestReady } from './network_guard.mjs';
 import { HOST, PORT } from '../serve.mjs';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
@@ -87,11 +87,12 @@ test('the Bright vector base draws a place name at the demo zoom', async ({ page
 
   await page.goto('/?advanced');
   await waitForMapTestReady(page);
-  await expect
-    .poll(() => page.evaluate(() => (typeof window.mapRendererMode === 'function' ? window.mapRendererMode() : null)), {
-      timeout: RENDERER_READINESS_TIMEOUT_MILLISECONDS,
-    })
-    .toBe('gpu');
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the vector label base needs the GPU renderer',
+  )) {
+    return;
+  }
 
   // The glyphs are the SDK's embedded default font, drawn inside the canvas
   // (M31's renderer-internal label ruling): the page fetches no glyph range.
