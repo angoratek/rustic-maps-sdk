@@ -191,7 +191,9 @@ no presented frame: it returns a string error and never panics. To prove the las
 initialize configures the surface, acquires one texture, presents an opaque clear probe
 frame and reads the canvas back after one animation frame; a software adapter can hand
 out textures while the browser presents none of them, and a canvas that carries no
-opaque pixel takes the fallback. The page catches the error, abandons the GPU canvas,
+opaque pixel takes the fallback. The frame wait is bounded by a short deadline, so a
+canvas that never composites a presented frame degrades instead of stalling
+initialization. The page catches the error, abandons the GPU canvas,
 and reports `mode overlay (WebGPU unavailable: …)` in the status line and readout.
 
 In overlay mode `#map-overlay` is the scene: a background grid plus the projected tile
