@@ -422,9 +422,9 @@ object ReferenceApplicationConstants {
 
     /**
      * The launch-intent extra that names the provider the runtime credential
-     * belongs to (`adb shell am start -e providerKey …`). Absent, the
-     * injection targets the only provider the registry declares available on
-     * Android, so the vendor name stays in the registry descriptor.
+     * belongs to (`adb shell am start -e providerKey …`). It is required
+     * alongside the credential: an absent or blank key applies no credential,
+     * because availability never supplies a default target.
      */
     const val RUNTIME_PROVIDER_KEY_INTENT_EXTRA: String = "providerKey"
 

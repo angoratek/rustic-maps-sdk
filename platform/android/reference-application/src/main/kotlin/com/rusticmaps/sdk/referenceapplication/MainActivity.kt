@@ -178,25 +178,22 @@ private fun ReferenceApplicationRoot() {
             // supplies a provider key at runtime for local and CI UI
             // automation. It is applied through the public registration path,
             // never persisted by the injection and never logged; it is not a
-            // build-time key seam.
+            // build-time key seam. The provider key is required: an absent or
+            // blank extra applies nothing, and availability never supplies a
+            // default target.
             val runtimeIntent = (applicationContext as? MainActivity)?.intent
-            val runtimeCredential = runtimeIntent
-                ?.getStringExtra(ReferenceApplicationConstants.RUNTIME_CREDENTIAL_INTENT_EXTRA)
-            if (!runtimeCredential.isNullOrBlank()) {
-                // The provider key is generic: the launch intent may name one,
-                // otherwise the only provider the registry declares available
-                // on this platform is the target (never a vendor assumption).
-                val runtimeProviderKey = runtimeIntent
-                    .getStringExtra(ReferenceApplicationConstants.RUNTIME_PROVIDER_KEY_INTENT_EXTRA)
-                    ?.takeIf { providerKey -> providerKey.isNotBlank() }
-                    ?: applicationStateResult.defaultRuntimeInjectionProviderKey()
-                if (runtimeProviderKey != null) {
+            RuntimeCredentialInjection.applyFromIntent(
+                providerKey = runtimeIntent
+                    ?.getStringExtra(ReferenceApplicationConstants.RUNTIME_PROVIDER_KEY_INTENT_EXTRA),
+                credential = runtimeIntent
+                    ?.getStringExtra(ReferenceApplicationConstants.RUNTIME_CREDENTIAL_INTENT_EXTRA),
+                apply = { providerKey, credential ->
                     applicationStateResult.applyRuntimeInjectedCredential(
-                        runtimeProviderKey,
-                        runtimeCredential,
+                        providerKey,
+                        credential,
                     )
-                }
-            }
+                },
+            )
             // Type-ahead's provider slot (docs/ReferenceAppUX.md §5.5): a
             // credentialed session already holds the provider its credential
             // installed, so only a keyless one registers the registry's
