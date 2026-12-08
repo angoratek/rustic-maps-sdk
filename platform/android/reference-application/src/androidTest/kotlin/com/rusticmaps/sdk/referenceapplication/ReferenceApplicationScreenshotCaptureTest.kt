@@ -87,8 +87,16 @@ class ReferenceApplicationScreenshotCaptureTest {
             .getString(ReferenceApplicationConstants.RUNTIME_PROVIDER_KEY_INTENT_EXTRA)
             ?.trim()
             ?.takeIf { providerKey -> providerKey.isNotEmpty() }
+        assertTrue(
+            "the keyed capture needs a session provider key in the " +
+                ReferenceApplicationConstants.RUNTIME_PROVIDER_KEY_INTENT_EXTRA +
+                " runner argument",
+            requestedProviderKey != null,
+        )
+        val injectedProviderKey = requestedProviderKey
+            ?: throw AssertionError("the keyed capture needs an explicit provider key")
         clearRememberedChoices()
-        val activity = launchReferenceApplication(runtimeCredential, requestedProviderKey)
+        val activity = launchReferenceApplication(runtimeCredential, injectedProviderKey)
         val applicationState = awaitApplicationState(activity)
         awaitOrTimeout(
             timeoutMilliseconds = READY_TIMEOUT_MILLISECONDS,
@@ -100,9 +108,6 @@ class ReferenceApplicationScreenshotCaptureTest {
         // The launch-intent extra is applied through the public registration
         // path; the session then reads the provider serving every capability
         // it declares.
-        val injectedProviderKey = requestedProviderKey
-            ?: applicationState.defaultRuntimeInjectionProviderKey()
-            ?: throw AssertionError("the registry declares no injectable provider")
         awaitOrTimeout(
             timeoutMilliseconds = ROUTE_TIMEOUT_MILLISECONDS,
             timeoutDescription = "the injected credential's registration",
@@ -240,8 +245,16 @@ class ReferenceApplicationScreenshotCaptureTest {
             .getString(ReferenceApplicationConstants.RUNTIME_PROVIDER_KEY_INTENT_EXTRA)
             ?.trim()
             ?.takeIf { providerKey -> providerKey.isNotEmpty() }
+        assertTrue(
+            "the keyed capture needs a session provider key in the " +
+                ReferenceApplicationConstants.RUNTIME_PROVIDER_KEY_INTENT_EXTRA +
+                " runner argument",
+            requestedProviderKey != null,
+        )
+        val injectedProviderKey = requestedProviderKey
+            ?: throw AssertionError("the keyed capture needs an explicit provider key")
         clearRememberedChoices()
-        val activity = launchReferenceApplication(runtimeCredential, requestedProviderKey)
+        val activity = launchReferenceApplication(runtimeCredential, injectedProviderKey)
         val applicationState = awaitApplicationState(activity)
         awaitOrTimeout(
             timeoutMilliseconds = READY_TIMEOUT_MILLISECONDS,
@@ -250,9 +263,6 @@ class ReferenceApplicationScreenshotCaptureTest {
             applicationState.readinessState != ReadinessState.LOADING &&
                 applicationState.mapView != null
         }
-        val injectedProviderKey = requestedProviderKey
-            ?: applicationState.defaultRuntimeInjectionProviderKey()
-            ?: throw AssertionError("the registry declares no injectable provider")
         awaitOrTimeout(
             timeoutMilliseconds = ROUTE_TIMEOUT_MILLISECONDS,
             timeoutDescription = "the injected credential's registration",

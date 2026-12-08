@@ -223,9 +223,6 @@ object RefappConstants {
 
     // --- Runtime provider credentials
     // (docs/Providers.md (Credentials through the coverage matrix)) ---
-    /** The provider key the registration dispatch serves today. */
-    const val MAPQUEST_PROVIDER_KEY: String = "mapquest"
-
     /**
      * The launch-intent extra that supplies a runtime credential to UI
      * automation (`adb shell am start -e providerApiKey …`). It is applied
@@ -236,9 +233,9 @@ object RefappConstants {
 
     /**
      * The launch-intent extra that names the provider the runtime credential
-     * belongs to (`adb shell am start -e providerKey …`). Absent, the
-     * injection targets the only provider the registry declares available on
-     * this platform.
+     * belongs to (`adb shell am start -e providerKey …`). It is required
+     * alongside the credential: an absent or blank key applies no credential,
+     * because availability never supplies a default target.
      */
     const val RUNTIME_PROVIDER_KEY_INTENT_EXTRA: String = "providerKey"
     /** The refusal before the SDK objects were built. */

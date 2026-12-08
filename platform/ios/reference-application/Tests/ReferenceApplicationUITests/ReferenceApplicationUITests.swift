@@ -333,9 +333,6 @@ final class ReferenceApplicationUITests: XCTestCase {
     /// separate case and supplies its own session credential.
     private var runtimeInjectedApiKey: String? { nil }
 
-    /// The optional provider key paired with the automation credential; nil
-    /// lets the application target its registry's only iOS-available
-    /// provider.
     /// The optional provider key paired with the automation credential.
     ///
     /// The suite never injects a credential, so it never injects the key that

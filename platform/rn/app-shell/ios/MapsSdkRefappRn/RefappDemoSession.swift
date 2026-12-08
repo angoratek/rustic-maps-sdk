@@ -335,14 +335,6 @@ final class RefappDemoSession: NSObject, MapsSdkMapHostViewObserver, @unchecked 
     /// cache state. A refusal's verbatim detail is returned to the caller and
     /// published on the error channel; the credential itself is never logged.
     /// A future provider adds one dispatch arm, never a view rewrite (§9).
-    /// The provider key an automation-injected credential targets when the
-    /// launch environment names none: the only provider the registration
-    /// dispatch serves. Kept here (the dispatch arm) so callers never spell a
-    /// vendor.
-    @objc func defaultRuntimeInjectionProviderKey() -> String {
-        RefappConstants.mapquestProviderKey
-    }
-
     @objc func setProviderCredential(providerKey: String, credential: String) -> [String: Any] {
         dispatchPrecondition(condition: .onQueue(.main))
         let runtime = MapsSdkNativeRuntime.shared

@@ -20,8 +20,9 @@ enum ReferenceApplicationConfiguration {
     static let runtimeCredentialEnvironmentKey = "PROVIDER_API_KEY"
 
     /// The launch-environment variable that names the provider the automation
-    /// credential belongs to. Absent, the injection targets the only provider
-    /// the registry declares available on iOS.
+    /// credential belongs to. It is required alongside the credential: an
+    /// absent or blank key applies no credential, because availability never
+    /// supplies a default target.
     static let runtimeProviderKeyEnvironmentKey = "PROVIDER_KEY"
 
     /// The launch-environment variable that points the provider named by the

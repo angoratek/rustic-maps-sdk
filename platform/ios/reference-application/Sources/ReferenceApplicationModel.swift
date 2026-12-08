@@ -977,12 +977,17 @@ final class ReferenceApplicationModel: ObservableObject {
 
     /// The automation credential seam (§6.5): a launch-environment variable
     /// supplies a provider credential at runtime for local and CI UI
-    /// automation, optionally paired with a provider key and a base-URL
-    /// override that points that provider at a loopback fixture origin. It
-    /// goes through the public registration path, is never persisted by the
-    /// injection and is never logged; it is not a build-time key seam.
-    private func applyRuntimeInjectedCredentialIfPresent() {
-        let environment = ProcessInfo.processInfo.environment
+    /// automation, paired with the explicit provider key it belongs to and a
+    /// base-URL override that can point that provider at a loopback fixture
+    /// origin. It goes through the public registration path, is never
+    /// persisted by the injection and is never logged; it is not a
+    /// build-time key seam.
+    ///
+    /// The environment defaults to this process's own and is a parameter so a
+    /// test can supply a synthetic one without touching the process.
+    func applyRuntimeInjectedCredentialIfPresent(
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) {
         let environmentCredential = environment[
             ReferenceApplicationConfiguration.runtimeCredentialEnvironmentKey
         ].flatMap { value in value.isEmpty ? nil : value }
@@ -994,15 +999,11 @@ final class ReferenceApplicationModel: ObservableObject {
         ].flatMap { providerKey in
             providerKey.isEmpty ? nil : providerKey
         }
-        // Absent an explicit provider key, the only provider the registry
-        // declares available on iOS is the target (never a vendor guess).
-        let availableDescriptors = providerCredentialDescriptors.filter {
-            descriptor in descriptor.registrationAvailable.ios
-        }
-        let defaultProviderKey = availableDescriptors.count == 1
-            ? availableDescriptors[0].providerKey
-            : nil
-        guard let providerKey = requestedProviderKey ?? defaultProviderKey else {
+        // An absent explicit provider key applies nothing: the registry's
+        // availability never supplies a target (never a vendor guess, never
+        // an availability-derived default), so a credential alone leaves the
+        // session keyless and provider-dependent cases skip.
+        guard let providerKey = requestedProviderKey else {
             return
         }
         // The keyed automation seam: a loopback fixture origin replaces the

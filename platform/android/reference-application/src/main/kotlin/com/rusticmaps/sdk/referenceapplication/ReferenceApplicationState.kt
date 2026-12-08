@@ -1538,18 +1538,6 @@ class ReferenceApplicationState(
         }
     }
 
-    /**
-     * The provider key an automation-injected credential applies to when the
-     * launch intent names none: the only descriptor with a credential row
-     * whose registration arm exists on Android. Null when the registry
-     * declares zero or several such providers — the injection then has no
-     * unambiguous target.
-     */
-    fun defaultRuntimeInjectionProviderKey(): String? =
-        providerCredentialDescriptors
-            .singleOrNull { descriptor -> descriptor.isRegistrationAvailableOnAndroid }
-            ?.providerKey
-
     /** Whether the settings surface (the gear's act) is open. */
     var isSettingsOpen: Boolean by mutableStateOf(false)
         private set
