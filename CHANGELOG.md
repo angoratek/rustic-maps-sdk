@@ -4,6 +4,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-12-08 — the reference applications replay recorded traces through the contract)
+
+- The Android and iOS reference applications drive their recorded-trace replay through the contract's `TraceCursor` and `trace_dispatch_interval_milliseconds` instead of the refapp-only binding crate or a hand-rolled sample index. The Android demo driver creates the cursor over the decoded samples and asks it for each next index; the iOS journey model holds one cursor and computes the timer interval with the contract's cadence rule, keeping the app's own minimum poll interval. The decoded fixture stays platform-side.
+- `docs/Architecture.md` records why a shared application state machine and the native surface host stay in the reference-application crate rather than crossing into the contract.
+
 ### Added (2026-12-08 — the recorded-trace replay driver and cursor reach the contract)
 
 - `RecordedTrace` and `RecordedTraceSample` are the contract's plain-data shape for a recorded navigation trace: the recorded cadence and the fixes with their accuracy and timing offsets. The fixture JSON stays platform-side; a shell decodes it into these records.
