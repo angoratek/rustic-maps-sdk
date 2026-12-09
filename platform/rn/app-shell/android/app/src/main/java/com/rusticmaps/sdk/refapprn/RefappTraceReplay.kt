@@ -22,10 +22,12 @@ import uniffi.rustic_maps.SdkException
 import uniffi.rustic_maps.SimulatedTripPace
 import uniffi.rustic_maps.SpeechInstruction
 import uniffi.rustic_maps.StepAdvancePolicy
+import uniffi.rustic_maps.TraceCursor
 import uniffi.rustic_maps.TripNavigationState
 import uniffi.rustic_maps.UnitSystem
 import uniffi.rustic_maps.defaultDeviationPolicy
 import uniffi.rustic_maps.defaultStepAdvancePolicy
+import uniffi.rustic_maps.traceDispatchIntervalMilliseconds
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
@@ -295,7 +297,12 @@ class RefappTraceDriver(
 
     private var subscriptions: List<Subscription> = emptyList()
     private var activeTrace: RefappTrace? = null
-    private var sampleIndex: Int = 0
+
+    /**
+     * The forward-only cursor over the active recorded trace's samples; null
+     * on a route-following trip or with no active trace.
+     */
+    private var sampleCursor: TraceCursor? = null
     private val dispatchHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     /** The route walker of a route-following trip, or null for a recorded trace. */
@@ -351,7 +358,11 @@ class RefappTraceDriver(
         startFailure = null
         tripDeliveryFailure = null
         activeTrace = trace
-        sampleIndex = 0
+        sampleCursor = if (trace.followsRouteGeometry) {
+            null
+        } else {
+            TraceCursor(trace.samples.size.toULong())
+        }
         seekableDistanceMeters = routeSimulator?.totalDistanceMeters() ?: 0.0
         elapsedSimulatedSeconds = 0.0
         travelledDistanceMeters = 0.0
@@ -384,7 +395,7 @@ class RefappTraceDriver(
         tripDeliveryFailure = null
         latestTripState = null
         activeTrace = null
-        sampleIndex = 0
+        sampleCursor = null
         seekableDistanceMeters = 0.0
         elapsedSimulatedSeconds = 0.0
         travelledDistanceMeters = 0.0
@@ -570,7 +581,7 @@ class RefappTraceDriver(
         travelledDistanceMeters = 0.0
         seekableDistanceMeters = 0.0
         hasDeliveredRouteWalkStartFix = false
-        sampleIndex = 0
+        sampleCursor = null
     }
 
     private val dispatchRunnable = Runnable { advancePlayback() }
@@ -628,13 +639,14 @@ class RefappTraceDriver(
                 return
             }
         } else {
-            if (sampleIndex >= trace.samples.size) {
+            val nextSampleIndex = sampleCursor?.advance()
+            if (nextSampleIndex == null) {
                 // The samples ran out without arrival: the demo driver stops
                 // replaying but keeps the trip's state (the documented exit).
                 isTripActive = false
                 return
             }
-            deliverSample(trace)
+            deliverSample(trace, nextSampleIndex.toInt())
             if (tripDeliveryFailure != null) {
                 isTripActive = false
                 return
@@ -657,7 +669,7 @@ class RefappTraceDriver(
     }
 
     /** One recorded sample of the demo replay, with its planar course. */
-    private fun deliverSample(trace: RefappTrace) {
+    private fun deliverSample(trace: RefappTrace, sampleIndex: Int) {
         val sample = if (sampleIndex in trace.samples.indices) trace.samples[sampleIndex] else return
         val previousSample = trace.samples.getOrNull(sampleIndex - 1)
         val sampleCourseHeadingDegrees: Double? = previousSample?.let { previous ->
@@ -672,7 +684,6 @@ class RefappTraceDriver(
             horizontalAccuracyMeters = sample.horizontalAccuracyMeters,
             walkerDeclaredArrival = false,
         )
-        sampleIndex += 1
     }
 
     /**
@@ -733,10 +744,10 @@ class RefappTraceDriver(
         if (trace == null || trace.followsRouteGeometry) {
             return RefappConstants.ROUTE_WALK_TICK_INTERVAL_MILLISECONDS
         }
-        val demoDispatchSeconds = trace.sampleIntervalSeconds /
-            (RefappConstants.DEMO_PLAYBACK_TIME_ACCELERATION_FACTOR * speedMultiplier)
-        return (demoDispatchSeconds * MILLISECONDS_PER_SECOND).toLong()
-            .coerceAtLeast(MINIMUM_DISPATCH_INTERVAL_MILLISECONDS)
+        return traceDispatchIntervalMilliseconds(
+            trace.sampleIntervalSeconds,
+            RefappConstants.DEMO_PLAYBACK_TIME_ACCELERATION_FACTOR * speedMultiplier,
+        ).toLong().coerceAtLeast(MINIMUM_DISPATCH_INTERVAL_MILLISECONDS)
     }
 
     /**
@@ -781,8 +792,6 @@ class RefappTraceDriver(
     }
 
     private companion object {
-        const val MILLISECONDS_PER_SECOND: Double = 1000.0
-
         /**
          * One route-following walk tick, in seconds: the clock advances this
          * long (times the demo acceleration) per fix, so the position moves

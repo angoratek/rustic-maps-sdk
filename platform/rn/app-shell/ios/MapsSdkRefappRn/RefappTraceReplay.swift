@@ -342,7 +342,9 @@ final class RefappTraceDriver: @unchecked Sendable {
 
     private var subscriptions: [Subscription] = []
     private var activeTrace: RefappTrace?
-    private var sampleIndex = 0
+    /// The forward-only cursor over the active recorded trace's samples; nil
+    /// on a route-following trip or with no active trace.
+    private var sampleCursor: TraceCursor?
     private var dispatchTimer: Timer?
 
     /// The route walker of a route-following trip, or nil for a recorded trace.
@@ -419,7 +421,9 @@ final class RefappTraceDriver: @unchecked Sendable {
         startFailure = nil
         tripDeliveryFailure = nil
         activeTrace = trace
-        sampleIndex = 0
+        sampleCursor = trace.followsRouteGeometry
+            ? nil
+            : TraceCursor(sampleCount: UInt64(trace.samples.count))
         seekableDistanceMeters = routeSimulator?.totalDistanceMeters() ?? 0
         elapsedSimulatedSeconds = 0.0
         travelledDistanceMeters = 0.0
@@ -457,7 +461,7 @@ final class RefappTraceDriver: @unchecked Sendable {
         startFailure = nil
         tripDeliveryFailure = nil
         activeTrace = nil
-        sampleIndex = 0
+        sampleCursor = nil
         seekableDistanceMeters = 0
         elapsedSimulatedSeconds = 0.0
         travelledDistanceMeters = 0.0
@@ -639,7 +643,7 @@ final class RefappTraceDriver: @unchecked Sendable {
         travelledDistanceMeters = 0.0
         seekableDistanceMeters = 0.0
         hasDeliveredRouteWalkStartFix = false
-        sampleIndex = 0
+        sampleCursor = nil
     }
 
     /// Advances the playback one tick: a route-following trip asks its
@@ -688,13 +692,13 @@ final class RefappTraceDriver: @unchecked Sendable {
                 return
             }
         } else {
-            guard sampleIndex < trace.samples.count else {
+            guard let nextSampleIndex = sampleCursor?.advance() else {
                 // The samples ran out without arrival: the demo driver stops
                 // replaying but keeps the trip's state (the documented exit).
                 isTripActive = false
                 return
             }
-            deliverSample(trace: trace)
+            deliverSample(trace: trace, sampleIndex: Int(nextSampleIndex))
             if tripDeliveryFailure != nil {
                 isTripActive = false
                 return
@@ -723,7 +727,7 @@ final class RefappTraceDriver: @unchecked Sendable {
     }
 
     /// One recorded sample of the demo replay, with its planar course.
-    private func deliverSample(trace: RefappTrace) {
+    private func deliverSample(trace: RefappTrace, sampleIndex: Int) {
         let sample = trace.samples[sampleIndex]
         let previousSample = sampleIndex > 0 ? trace.samples[sampleIndex - 1] : nil
         let sampleCourseHeadingDegrees = previousSample.map { headingDegreesFrom($0, sample) }
@@ -736,7 +740,6 @@ final class RefappTraceDriver: @unchecked Sendable {
             horizontalAccuracyMeters: sample.horizontalAccuracyMeters,
             walkerDeclaredArrival: false
         )
-        sampleIndex += 1
     }
 
     /// Feeds one fix to the controller and reports its processed state. A
@@ -804,10 +807,16 @@ final class RefappTraceDriver: @unchecked Sendable {
         guard let trace = activeTrace, !trace.followsRouteGeometry else {
             return RefappConstants.routeWalkTickIntervalMilliseconds
         }
-        let demoDispatchSeconds = trace.sampleIntervalSeconds
-            / (RefappConstants.demoPlaybackTimeAccelerationFactor * speedMultiplier)
+        // The contract's cadence rule, in whole milliseconds: the recorded
+        // interval divided by the acceleration, floored at one millisecond,
+        // then held to the app's own minimum.
+        let demoDispatchMilliseconds = traceDispatchIntervalMilliseconds(
+            recordedSampleIntervalSeconds: trace.sampleIntervalSeconds,
+            playbackAccelerationFactor:
+                RefappConstants.demoPlaybackTimeAccelerationFactor * speedMultiplier
+        )
         return max(
-            Int(demoDispatchSeconds * GeometryConstants.millisecondsPerSecond),
+            Int(demoDispatchMilliseconds),
             RefappConstants.minimumDispatchIntervalMilliseconds
         )
     }
