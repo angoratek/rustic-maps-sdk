@@ -2652,7 +2652,7 @@ dependencies = [
  "everymap-providers-valhalla",
  "geospatial-traits",
  "geospatial-types",
- "jni-sys 0.3.1",
+ "jni-sys 0.4.1",
  "map-refapp-core",
  "ndk-sys",
  "raw-window-handle",
