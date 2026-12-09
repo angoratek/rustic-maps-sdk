@@ -429,6 +429,32 @@ final class CapabilityProviderState: ObservableObject {
         }
     }
 
+    /// Whether one capability is served by the provider the visitor
+    /// explicitly selected, either this session or through the remembered
+    /// record. A provider the keyless type-ahead registration installed on
+    /// its own is not an explicit selection: the plan search and resolution
+    /// stay on the artifact's demo places until the visitor chooses.
+    func hasExplicitlySelectedProvider(for contract: ProviderContract) -> Bool {
+        guard let rememberedProviderKey =
+            rememberedProviderKeys[contract.rememberedChoiceName]
+        else {
+            return false
+        }
+        return rows.contains { row in
+            row.contract == contract
+                && row.isRegistered
+                && row.providerKey == rememberedProviderKey
+        }
+    }
+
+    /// Whether an explicitly selected provider serves plan text: the place
+    /// search or geocoding capability the settings surface chose. This is
+    /// the gate for asking the provider to resolve arbitrary field text.
+    var hasExplicitlySelectedTextSearchProvider: Bool {
+        hasExplicitlySelectedProvider(for: .placeSearch)
+            || hasExplicitlySelectedProvider(for: .geocoding)
+    }
+
     /// The message under one capability row, or nil while it has none.
     func rowMessage(
         for contract: ProviderContract

@@ -1906,7 +1906,7 @@ export function installNavigationPhase10(runtime) {
       }
       runtime.services.set_provider_status(ui_label_text('plan.searching_in_flight'));
       try {
-        const place_rows = await window.mapTest.forwardGeocode(query_text);
+        const place_rows = await search_place_rows(query_text);
         render_trip_results(field_key, place_rows.map((place_row) => ({
           name: place_row.structuredAddressText,
           note: place_row.qualityText,
@@ -1942,20 +1942,56 @@ export function installNavigationPhase10(runtime) {
     const trip_suggestion_timers = { origin: null, destination: null };
     const trip_suggestion_generations = { origin: 0, destination: 0 };
 
-    /** Whether the SDK has a provider installed for place text: the
-     * capability readback is the truth, so a provider registered outside
-     * the settings surface (the test seam, or a keyless default) still
-     * serves the type-ahead. */
-    function search_provider_is_registered() {
+    /** Whether one capability has a registered provider in the SDK's
+     * readback. That readback is the truth: on the browser a provider is
+     * installed only by an explicit settings selection (or the test seam),
+     * never by an implicit default. */
+    function capability_provider_is_registered(contract_name) {
       try {
         return window.mapTest.providerRegistrations().some(
           (registration) =>
-            registration.registered
-            && (registration.contract === 'PlaceSearch'
-              || registration.contract === 'Geocoding'));
+            registration.registered && registration.contract === contract_name);
       } catch {
         return false;
       }
+    }
+
+    /** Whether any provider can resolve free-form place text. */
+    function search_provider_is_registered() {
+      return text_search_contract_name() !== null;
+    }
+
+    /** The contract that resolves free-form place text: geocoding when a
+     * provider serves it, otherwise place search. An explicitly selected
+     * keyless search provider registers place search alone, so its settled
+     * searches go through `search` instead of the geocoding contract. */
+    function text_search_contract_name() {
+      if (capability_provider_is_registered('Geocoding')) return 'Geocoding';
+      if (capability_provider_is_registered('PlaceSearch')) return 'PlaceSearch';
+      return null;
+    }
+
+    /** Resolves free-form text through the serving provider, whichever text
+     * contract it registered; throws when neither serves. */
+    async function search_place_rows(query_text) {
+      const contract_name = text_search_contract_name();
+      if (contract_name === 'Geocoding') {
+        return window.mapTest.forwardGeocode(query_text);
+      }
+      if (contract_name === 'PlaceSearch') {
+        return window.mapTest.searchPlaces(query_text);
+      }
+      throw new Error('no place provider is registered');
+    }
+
+    /** Type-ahead rows through the serving provider: the place-search
+     * contract's suggest call when it serves, otherwise the geocoding
+     * provider's forward search. */
+    async function suggest_place_rows(query_text) {
+      if (capability_provider_is_registered('PlaceSearch')) {
+        return window.mapTest.suggestPlaces(query_text);
+      }
+      return window.mapTest.forwardGeocode(query_text);
     }
 
     /** Suggestions for one field: the SDK's suggest call when a provider
@@ -1972,7 +2008,7 @@ export function installNavigationPhase10(runtime) {
           .slice(0, runtime.shared.AUTOCOMPLETE_MAXIMUM_RESULTS);
       }
       try {
-        const place_rows = await window.mapTest.suggestPlaces(query_text);
+        const place_rows = await suggest_place_rows(query_text);
         return place_rows.map((place_row) => ({
           name: place_row.structuredAddressText,
           note: place_row.qualityText,
@@ -2104,8 +2140,8 @@ export function installNavigationPhase10(runtime) {
       if (demo_place !== undefined) {
         return trip_place_from_demo_place(demo_place);
       }
-      if (runtime.shared.applied_provider_keys.size > 0) {
-        const place_rows = await window.mapTest.forwardGeocode(field_text);
+      if (search_provider_is_registered()) {
+        const place_rows = await search_place_rows(field_text);
         if (place_rows.length === 0) {
           throw new Error(`the provider found no place for the ${field_label} "${field_text}"`);
         }
@@ -2118,7 +2154,7 @@ export function installNavigationPhase10(runtime) {
       }
       throw new Error(
         `no demo place matches the ${field_label} "${field_text}"; ` +
-        'pick a demo place or apply a provider key');
+        'pick a demo place or select a search provider in Settings');
     }
 
     /** The recorded route between two demo places or recorded-trip

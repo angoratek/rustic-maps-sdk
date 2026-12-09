@@ -3,6 +3,7 @@ package com.rusticmaps.sdk.referenceapplication
 import com.rusticmaps.sdk.ProviderCredentialDescriptor
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import uniffi.rustic_maps.ProviderContract
@@ -415,6 +416,63 @@ class CapabilityProviderStateTest {
         )
     }
 
+    @Test
+    fun `an explicit selection marks the capability as provider served`() {
+        val gateway = FakeCapabilityProviderGateway(
+            registrations = listOf(
+                registration(ProviderContract.PLACE_SEARCH, providerKey = "", displayName = ""),
+            ),
+        )
+        val capabilityProviderState = CapabilityProviderState(
+            gateway = gateway,
+            descriptors = listOf(
+                descriptor(
+                    providerKey = KEYLESS_SEARCH_PROVIDER_KEY,
+                    credentialLabel = "",
+                    servedContracts = listOf("place_search"),
+                    demoBaseUrl = DEMO_BASE_URL,
+                ),
+            ),
+        )
+        // Nothing is selected yet, so the plan text stays on the demo places.
+        assertFalse(capabilityProviderState.hasExplicitlySelectedTextSearchProvider)
+        capabilityProviderState.selectProvider(
+            ProviderContract.PLACE_SEARCH,
+            KEYLESS_SEARCH_PROVIDER_KEY,
+        )
+        assertTrue(capabilityProviderState.hasExplicitlySelectedProvider(ProviderContract.PLACE_SEARCH))
+        assertTrue(capabilityProviderState.hasExplicitlySelectedTextSearchProvider)
+        assertFalse(capabilityProviderState.hasExplicitlySelectedProvider(ProviderContract.ROUTING))
+    }
+
+    @Test
+    fun `an auto-registered provider is not an explicit selection`() {
+        val gateway = FakeCapabilityProviderGateway(
+            registrations = listOf(
+                // The keyless type-ahead registration installs place search
+                // without any visitor choice; that is not a plan selection.
+                registration(
+                    ProviderContract.PLACE_SEARCH,
+                    providerKey = KEYLESS_SEARCH_PROVIDER_KEY,
+                    displayName = KEYLESS_SEARCH_PROVIDER_NAME,
+                ),
+            ),
+        )
+        val capabilityProviderState = CapabilityProviderState(
+            gateway = gateway,
+            descriptors = listOf(
+                descriptor(
+                    providerKey = KEYLESS_SEARCH_PROVIDER_KEY,
+                    credentialLabel = "",
+                    servedContracts = listOf("place_search"),
+                    demoBaseUrl = DEMO_BASE_URL,
+                ),
+            ),
+        )
+        assertTrue(capabilityProviderState.rows.single().isRegistered)
+        assertFalse(capabilityProviderState.hasExplicitlySelectedTextSearchProvider)
+    }
+
     /** A hand-written gateway whose registration readback follows successful calls. */
     private class FakeCapabilityProviderGateway(
         registrations: List<ProviderRegistration>,
@@ -465,8 +523,10 @@ class CapabilityProviderStateTest {
     private companion object {
         const val CREDENTIALED_PROVIDER_KEY = "sample-credentialed-provider"
         const val KEYLESS_ROUTING_PROVIDER_KEY = "sample-keyless-provider"
+        const val KEYLESS_SEARCH_PROVIDER_KEY = "sample-keyless-search-provider"
         const val ALTERNATE_ROUTING_PROVIDER_KEY = "alternate-keyless-provider"
         const val KEYLESS_ROUTING_PROVIDER_NAME = "Sample Keyless Provider"
+        const val KEYLESS_SEARCH_PROVIDER_NAME = "Sample Keyless Search Provider"
         const val CREDENTIAL_LABEL = "API key"
         const val HELD_CREDENTIAL = "held-credential-value"
         const val REFUSAL_MESSAGE = "the provider refused this selection"
@@ -477,6 +537,7 @@ class CapabilityProviderStateTest {
         val DESCRIPTORS_BY_KEY: Map<String, String> = mapOf(
             CREDENTIALED_PROVIDER_KEY to "Sample Credentialed Provider",
             KEYLESS_ROUTING_PROVIDER_KEY to KEYLESS_ROUTING_PROVIDER_NAME,
+            KEYLESS_SEARCH_PROVIDER_KEY to KEYLESS_SEARCH_PROVIDER_NAME,
             ALTERNATE_ROUTING_PROVIDER_KEY to "Alternate Keyless Provider",
         )
 

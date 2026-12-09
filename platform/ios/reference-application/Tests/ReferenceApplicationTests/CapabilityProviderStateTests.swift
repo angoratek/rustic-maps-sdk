@@ -126,6 +126,8 @@ final class CapabilityProviderStateTests: XCTestCase {
     /// The capability names the test registry entries declare (the shared
     /// registry's `served_contracts` spelling).
     private static let routingCapabilityName = "routing"
+    /// The registry spelling of the place-search capability.
+    private static let placeSearchCapabilityName = "place_search"
 
     // MARK: Row readback
 
@@ -637,6 +639,72 @@ final class CapabilityProviderStateTests: XCTestCase {
             [:],
             "a record without the field must decode to an empty map"
         )
+    }
+
+    // MARK: Explicit text-search selection
+
+    /// An accepted keyless place-search selection is an explicit choice, so
+    /// the plan search and resolution may ask that provider for arbitrary
+    /// text instead of staying on the demo places.
+    func testAnExplicitKeylessSearchSelectionCountsAsProviderResolution() throws {
+        let sdk = FakeCapabilityProviderSdk(
+            registrations: [
+                registration(
+                    contract: .placeSearch,
+                    providerKey: "",
+                    displayName: "",
+                    registered: false
+                )
+            ]
+        )
+        let keylessSearchDescriptor = try descriptor(
+            providerKey: "keyless-search",
+            displayName: "Keyless Search",
+            servedContracts: [Self.placeSearchCapabilityName],
+            demoBaseURL: Self.syntheticDemoBaseURL
+        )
+        let state = makeState(
+            sdk: sdk,
+            descriptors: [keylessSearchDescriptor]
+        )
+
+        XCTAssertFalse(
+            state.hasExplicitlySelectedTextSearchProvider,
+            "nothing is selected before the visitor chooses"
+        )
+        state.select(contract: .placeSearch, providerKey: "keyless-search")
+        XCTAssertTrue(state.hasExplicitlySelectedProvider(for: .placeSearch))
+        XCTAssertTrue(state.hasExplicitlySelectedTextSearchProvider)
+        XCTAssertFalse(state.hasExplicitlySelectedProvider(for: .routing))
+    }
+
+    /// The keyless type-ahead registration installs a place-search provider
+    /// without a visitor choice; it must not turn the plan search into a
+    /// provider call on its own.
+    func testAnAutoRegisteredProviderIsNotAnExplicitSelection() throws {
+        let sdk = FakeCapabilityProviderSdk(
+            registrations: [
+                registration(
+                    contract: .placeSearch,
+                    providerKey: "keyless-search",
+                    displayName: "Keyless Search",
+                    registered: true
+                )
+            ]
+        )
+        let keylessSearchDescriptor = try descriptor(
+            providerKey: "keyless-search",
+            displayName: "Keyless Search",
+            servedContracts: [Self.placeSearchCapabilityName],
+            demoBaseURL: Self.syntheticDemoBaseURL
+        )
+        let state = makeState(
+            sdk: sdk,
+            descriptors: [keylessSearchDescriptor]
+        )
+
+        XCTAssertTrue(state.rows.first { $0.contract == .placeSearch }?.isRegistered == true)
+        XCTAssertFalse(state.hasExplicitlySelectedTextSearchProvider)
     }
 
     // MARK: Helpers

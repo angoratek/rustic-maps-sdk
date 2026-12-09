@@ -1553,6 +1553,34 @@ class ReferenceApplicationState(
         get() = appliedProviderKeys.isEmpty()
 
     /**
+     * Whether plan text may be resolved by a provider: a credentialed session,
+     * or a keyless one whose visitor explicitly selected a place-search or
+     * geocoding provider. The keyless type-ahead registration alone is not a
+     * selection, so the plan search and Plan route keep the shared artifact's
+     * demo places until the visitor chooses one (docs/ReferenceAppUX.md §4.1).
+     */
+    private val usesProviderForPlanText: Boolean
+        get() = !isProviderKeyless ||
+            capabilityProviderState.hasExplicitlySelectedTextSearchProvider
+
+    /**
+     * The provider's answer for one free-form query. A credentialed provider
+     * serves both text contracts, while an explicitly selected keyless search
+     * provider registers place search alone, so the settled search falls back
+     * to the place-search contract when geocoding does not serve.
+     */
+    private suspend fun providerPlaceResults(queryText: String): List<Place> {
+        val geocodingProviderIsRegistered = nativeMapSdk.providerRegistrations().any { registration ->
+            registration.contract == ProviderContract.GEOCODING && registration.registered
+        }
+        return if (geocodingProviderIsRegistered) {
+            nativeMapSdk.forwardGeocode(queryText)
+        } else {
+            nativeMapSdk.search(queryText, null)
+        }
+    }
+
+    /**
      * Whether a failure is the provider-not-configured one expected while
      * keyless (§6.5's neutral prompt), resolved by the readiness state's own
      * rule.
@@ -3247,11 +3275,13 @@ class ReferenceApplicationState(
     }
 
     /**
-     * Runs the plan search on one field's text. A keyless session filters the
-     * shared artifact's `demo_places` by the typed text — never a provider
-     * call, never an invented result; the rows say they are demo places. A
-     * keyed session asks the provider, exactly as before; a provider failure
-     * reports itself in the error strip and the list stays empty (§4.1).
+     * Runs the plan search on one field's text. Until the visitor explicitly
+     * selects a provider, the keyless session filters the shared artifact's
+     * `demo_places` by the typed text — never a provider call, never an
+     * invented result; the rows say they are demo places. A session with a
+     * credentialed or explicitly selected provider asks it, exactly as
+     * before; a provider failure reports itself in the error strip and the
+     * list stays empty (§4.1).
      */
     fun runPlanSearch(planSearchField: PlanSearchField) {
         val addressText = when (planSearchField) {
@@ -3264,7 +3294,7 @@ class ReferenceApplicationState(
         activePlanSearchField = planSearchField
         lastSearchQueryText = addressText
         persistRememberedChoices()
-        if (isProviderKeyless) {
+        if (!usesProviderForPlanText) {
             val queryLowercase = addressText.trim().lowercase()
             val matchingDemoPlaces = artifact.demoPlaces
                 .filter { demoPlace -> demoPlace.name.lowercase().contains(queryLowercase) }
@@ -3287,7 +3317,7 @@ class ReferenceApplicationState(
         searchInFlight = true
         coroutineScope.launch {
             try {
-                val results = sdkFacade.nativeSdk.forwardGeocode(addressText)
+                val results = providerPlaceResults(addressText)
                 searchResults.clear()
                 searchResults.addAll(results.take(SEARCH_RESULTS_DISPLAY_LIMIT))
                 clearErrorReport()
@@ -3474,13 +3504,13 @@ class ReferenceApplicationState(
             assignedPlace = assignedPlace,
             demoPlaceNamed = demoPlaceNamed,
             providerFirstResult = { queryText ->
-                // A keyless session has no geocoding provider: the demo places
-                // are the only resolvable names, and an unmatched query is
-                // reported honestly by the caller.
-                if (isProviderKeyless) {
-                    null
+                // Without a credentialed or explicitly selected provider the
+                // demo places are the only resolvable names, and an unmatched
+                // query is reported honestly by the caller.
+                if (usesProviderForPlanText) {
+                    providerPlaceResults(queryText).firstOrNull()
                 } else {
-                    sdkFacade.nativeSdk.forwardGeocode(queryText).firstOrNull()
+                    null
                 }
             },
         )
@@ -3506,11 +3536,11 @@ class ReferenceApplicationState(
         planSearchField: PlanSearchField,
         typedText: String,
     ) {
-        val detailText = if (isProviderKeyless) {
+        val detailText = if (usesProviderForPlanText) {
+            ReferenceApplicationConstants.PLAN_FIELD_NO_RESULT_TEMPLATE.format(typedText)
+        } else {
             ReferenceApplicationConstants.DEMO_NO_MATCH_HINT_TEMPLATE
                 .format(planSearchFieldLabel(planSearchField))
-        } else {
-            ReferenceApplicationConstants.PLAN_FIELD_NO_RESULT_TEMPLATE.format(typedText)
         }
         readinessReport.reportLocalFailure(
             variantLabel = "UnresolvedPlanField",

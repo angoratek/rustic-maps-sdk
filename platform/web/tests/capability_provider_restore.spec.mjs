@@ -9,7 +9,12 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test, waitForMapTestReady } from './network_guard.mjs';
+import {
+  expect,
+  skip_without_gpu_renderer,
+  test,
+  waitForMapTestReady,
+} from './network_guard.mjs';
 
 const TEST_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const REPOSITORY_ROOT = path.resolve(TEST_DIRECTORY, '..', '..', '..');
@@ -95,6 +100,16 @@ function recorded_route_facts(request_path) {
 
 /** Opens the settings sheet when it is closed. */
 async function open_settings(page) {
+  // The capability rows are populated after the readiness ladder settles;
+  // opening the modal first pauses the map surface's first frame on a
+  // software renderer, so the rows would stay empty.
+  await page.waitForFunction(
+    () => ['ready', 'degraded'].includes(
+      document.getElementById('status-line')?.dataset.readiness ?? '',
+    ),
+    null,
+    { timeout: 60_000 },
+  );
   const settings_dialog = page.locator('#settings-dialog');
   if (!(await settings_dialog.evaluate((element) => element.open))) {
     await page.locator('#settings-control').click();
@@ -135,6 +150,12 @@ test('a keyless routing choice survives a reload and plans from the committed fi
 }) => {
   await page.goto('/?useProviderFixtures');
   await waitForMapTestReady(page);
+  if (await skip_without_gpu_renderer(
+    page,
+    'headless WebGPU unavailable; the keyless route needs the GPU renderer',
+  )) {
+    return;
+  }
   const request_paths = record_provider_fixture_requests(page);
 
   // The registry's keyless routing descriptor offers the row and its picker
