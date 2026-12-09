@@ -116,8 +116,9 @@ pub use crate::instruction::{
     instruction_banner_text, instruction_display_text, instruction_speech_text,
 };
 pub use crate::navigation::{
-    NavigationListener, NavigationRecorder, Navigator, Subscription, default_deviation_policy,
-    default_reroute_policy, default_step_advance_policy,
+    NavigationListener, NavigationRecorder, Navigator, Subscription, TraceCursor,
+    default_deviation_policy, default_reroute_policy, default_step_advance_policy,
+    trace_dispatch_interval_milliseconds,
 };
 pub use crate::offline_routing::offline_route_from_archive_bytes;
 pub use crate::positioning::PositionController;
@@ -141,16 +142,17 @@ pub use crate::records::{
     PositionSourceError, ProviderContract, ProviderFailureClassification,
     ProviderFailureDiagnostic, ProviderRegistration, ProviderRequestTrace,
     ProviderVectorTileSource, RasterImageFormat, RasterTileData, RasterTileResolution,
-    RegionDefinition, RegionDownloadPhase, RegionDownloadProgress, RegionRecord,
-    RegionRemovalReport, ReroutePolicy, Route, RouteCapabilities, RouteLeg, RouteOptions,
-    RouteStep, RouteStepPosition, RouteStrategy, ScreenPoint, SdkLogSeverity, SimulatedTripFix,
-    SimulatedTripPace, SourceHeader, SpeechInstruction, SpeechInstructionKind, StepAdvancePolicy,
-    StepAdvancePolicyKind, SurfaceHandle, TileCacheStatistics, TileCacheTerms, TileKey,
-    TrafficFlowCacheStatistics, TrafficFlowCongestionLevel, TrafficFlowData, TrafficIncident,
-    TrafficIncidentSeverity, TrafficIncidentType, TransportationMode, TripNavigationState,
-    TripProgress, UnitSystem, UpcomingManeuverInstruction, UrlTemplateRasterTileSource,
-    UrlTemplateVectorTileSource, VectorTileData, VectorTileEncoding, VectorTileSourceDescriptor,
-    VectorTileSourceLayerCount, VectorTileSourceStatus, ViewportSize,
+    RecordedTrace, RecordedTraceSample, RegionDefinition, RegionDownloadPhase,
+    RegionDownloadProgress, RegionRecord, RegionRemovalReport, ReroutePolicy, Route,
+    RouteCapabilities, RouteLeg, RouteOptions, RouteStep, RouteStepPosition, RouteStrategy,
+    ScreenPoint, SdkLogSeverity, SimulatedTripFix, SimulatedTripPace, SourceHeader,
+    SpeechInstruction, SpeechInstructionKind, StepAdvancePolicy, StepAdvancePolicyKind,
+    SurfaceHandle, TileCacheStatistics, TileCacheTerms, TileKey, TrafficFlowCacheStatistics,
+    TrafficFlowCongestionLevel, TrafficFlowData, TrafficIncident, TrafficIncidentSeverity,
+    TrafficIncidentType, TransportationMode, TripNavigationState, TripProgress, UnitSystem,
+    UpcomingManeuverInstruction, UrlTemplateRasterTileSource, UrlTemplateVectorTileSource,
+    VectorTileData, VectorTileEncoding, VectorTileSourceDescriptor, VectorTileSourceLayerCount,
+    VectorTileSourceStatus, ViewportSize,
 };
 pub use crate::simulation::RouteSimulator;
 #[cfg(not(target_arch = "wasm32"))]

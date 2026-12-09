@@ -741,6 +741,45 @@ impl NavigationRecordingEntry {
     }
 }
 
+/// One recorded navigation sample: a fix and its offset from the trace start.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RecordedTraceSample {
+    /// Recorded position on the WGS 84 ellipsoid.
+    pub coordinate: GeographicCoordinate,
+    /// Recorded horizontal accuracy in meters (`None` when the source reported
+    /// none).
+    pub horizontal_accuracy_meters: Option<f64>,
+    /// Offset from the trace start in seconds (`None` when the trace carries no
+    /// timing).
+    pub timestamp_offset_seconds: Option<f64>,
+}
+
+impl RecordedTraceSample {
+    /// Builds the native fix record from one trace sample. The recorded offset
+    /// is the fix timestamp the reducer sees, exactly as the reference
+    /// application replay feeds it.
+    pub(crate) fn into_native_location_update(
+        self,
+    ) -> rustic_maps_navigation::NavigationLocationUpdate {
+        rustic_maps_navigation::NavigationLocationUpdate {
+            coordinate: self.coordinate.to_native_coordinate(),
+            horizontal_accuracy_meters: self.horizontal_accuracy_meters,
+            course_heading_degrees: None,
+            timestamp_seconds: self.timestamp_offset_seconds,
+        }
+    }
+}
+
+/// A recorded navigation trace: the recorded cadence and the fixes in order.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RecordedTrace {
+    /// Recorded cadence between samples in seconds (the one-times timer
+    /// interval).
+    pub sample_interval_seconds: f64,
+    /// Recorded fixes in traversal order.
+    pub samples: Vec<RecordedTraceSample>,
+}
+
 /// How a trip reports its course.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CourseFiltering {

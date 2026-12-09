@@ -7,6 +7,10 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+# The recorded-trace cursor and dispatch cadence live in the navigation crate
+# so the contract and the reference applications share one implementation;
+# this crate re-exports them for the existing refapp surface.
+rustic-maps-navigation.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

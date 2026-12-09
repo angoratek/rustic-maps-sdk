@@ -37,10 +37,10 @@ pub use navigation::{
     DeviationPolicyKind, DeviationStatusChange, DeviationStatusChangeKind, DistancePhrase,
     DistancePhraseKind, DistanceUnit, ManeuverInstructionText, ManeuverInstructionTextKind,
     NavigationInstruction, NavigationLocationUpdate, NavigationPhase, NavigationPhaseChange,
-    NavigationRecordedEvent, NavigationRecordedEventKind, NavigationRecordingEntry, ReroutePolicy,
-    RouteStepPosition, SimulatedTripFix, SimulatedTripPace, SpeechInstruction,
-    SpeechInstructionKind, StepAdvancePolicy, StepAdvancePolicyKind, TripNavigationState,
-    TripProgress, UpcomingManeuverInstruction,
+    NavigationRecordedEvent, NavigationRecordedEventKind, NavigationRecordingEntry, RecordedTrace,
+    RecordedTraceSample, ReroutePolicy, RouteStepPosition, SimulatedTripFix, SimulatedTripPace,
+    SpeechInstruction, SpeechInstructionKind, StepAdvancePolicy, StepAdvancePolicyKind,
+    TripNavigationState, TripProgress, UpcomingManeuverInstruction,
 };
 pub use overlays::{
     LocationIndicatorState, LocationIndicatorStyle, LocationIndicatorVisualKind, MapOverlay,

@@ -3,8 +3,10 @@
 //!
 //! The crate is deliberately small and self-contained: it holds no SDK handle,
 //! no clock, no input/output, no logger and no platform dependency. Every
-//! public item exchanges primitives and crate-local enums only, so the same
-//! source compiles for native targets and for WebAssembly.
+//! public item exchanges primitives and plain records only; the recorded-trace
+//! cursor is re-exported from the navigation crate so the contract and the
+//! shells share one implementation. The same source compiles for native
+//! targets and for WebAssembly.
 //!
 //! The crate answers the one question the four reference applications must
 //! answer identically (see `docs/ReferenceAppUX.md`):

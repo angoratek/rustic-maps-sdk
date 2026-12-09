@@ -228,6 +228,22 @@ namespace rustic_maps {
     /// # Returns
     /// The mean-sphere length of one degree of latitude in meters.
     double meters_per_degree_latitude();
+
+    /// The replay dispatch interval for a recorded trace, in whole
+    /// milliseconds.
+    ///
+    /// The recorded sample interval is divided by the playback acceleration
+    /// factor, then floored at one millisecond so a fast speed multiplier never
+    /// spins the platform timer. A non-finite or non-positive input takes the
+    /// one-millisecond floor rather than failing.
+    ///
+    /// # Parameters
+    /// - `recorded_sample_interval_seconds` — the trace's recorded cadence.
+    /// - `playback_acceleration_factor` — the selected speed multiplier.
+    ///
+    /// # Returns
+    /// The whole-millisecond dispatch interval.
+    u64 trace_dispatch_interval_milliseconds(double recorded_sample_interval_seconds, double playback_acceleration_factor);
 };
 
 /// A position on the WGS 84 ellipsoid in decimal degrees.
@@ -2352,10 +2368,53 @@ interface Navigator {
         DeviationPolicy deviation_policy
     );
 
+    /// Starts navigating `route` and arms `trace` for replay with
+    /// `advance_trip_trace_fix`. The trip starts exactly as `start_navigation`
+    /// does (raw course, no arrival-window policy); the trace supplies the
+    /// fixes and their timing offsets, and the caller's timer decides when each
+    /// sample is delivered.
+    ///
+    /// The replay starts at the first sample. A trace with no samples leaves
+    /// the replay finished immediately. Starting another trip or stopping this
+    /// one disarms the trace.
+    ///
+    /// # Parameters
+    /// - `route` — the route to navigate.
+    /// - `unit_system` — units used in composed instruction text.
+    /// - `step_advance_policy` — step-advance strategy and thresholds.
+    /// - `deviation_policy` — off-route detection thresholds.
+    /// - `trace` — the recorded samples to replay.
+    ///
+    /// # Errors
+    /// Throws `InvalidNavigationInput` for policies with non-finite or negative
+    /// thresholds or an unrecognized maneuver label, and
+    /// `InvalidCoordinateInput` for a sample whose coordinate is not valid.
+    [Throws=SdkError]
+    void start_trip_from_trace(
+        Route route,
+        UnitSystem unit_system,
+        StepAdvancePolicy step_advance_policy,
+        DeviationPolicy deviation_policy,
+        RecordedTrace trace
+    );
+
     /// Delivers one position fix to the active trip; without an active trip the
     /// fix is dropped. Fixes without an accuracy report never trigger a step
     /// advance and are never judged by the deviation detector.
     void update_location(NavigationLocationUpdate location_update);
+
+    /// Delivers the next recorded sample to the trip as a location update and
+    /// answers whether a sample was delivered. Answers false when no trace is
+    /// armed, when every sample was delivered, or when no trip is active.
+    boolean advance_trip_trace_fix();
+
+    /// Whether the armed trace has delivered every sample. True when no trace
+    /// is armed.
+    boolean trip_trace_is_finished();
+
+    /// The next recorded sample index, or null when no trace is armed or every
+    /// sample was delivered.
+    u64? trip_trace_next_sample_index();
 
     /// Replaces the route of the active trip (a reroute).
     ///
@@ -2490,6 +2549,61 @@ interface RouteSimulator {
     /// The fix at `elapsed_seconds` of simulated travel, clamped into
     /// `[0, total_duration_seconds()]`.
     SimulatedTripFix fix_at_elapsed_seconds(double elapsed_seconds);
+};
+
+/// One recorded navigation sample: a fix and its offset from the trace start.
+dictionary RecordedTraceSample {
+    /// Recorded position on the WGS 84 ellipsoid.
+    GeographicCoordinate coordinate;
+    /// Recorded horizontal accuracy in meters; null when the source reported
+    /// none.
+    double? horizontal_accuracy_meters;
+    /// Offset from the trace start in seconds; null when the trace carries no
+    /// timing.
+    double? timestamp_offset_seconds;
+};
+
+/// A recorded navigation trace: the recorded cadence and the fixes in order.
+dictionary RecordedTrace {
+    /// Recorded cadence between samples in seconds (the one-times timer
+    /// interval).
+    double sample_interval_seconds;
+    /// Recorded fixes in traversal order.
+    sequence<RecordedTraceSample> samples;
+};
+
+/// A forward-only cursor over a recorded trace's samples.
+interface TraceCursor {
+    /// Creates a cursor at the first sample of a trace with `sample_count`
+    /// samples.
+    ///
+    /// # Parameters
+    /// - `sample_count` — number of samples in the trace.
+    constructor(u64 sample_count);
+
+    /// The trace's sample count.
+    u64 sample_count();
+
+    /// The next sample's index, or null when every sample was delivered.
+    u64? next_sample_index();
+
+    /// The next sample's index without consuming it.
+    u64? peek();
+
+    /// Consumes and returns the next sample's index, or null at the end.
+    u64? advance();
+
+    /// Whether every sample was delivered.
+    boolean is_finished();
+
+    /// The number of samples not yet delivered.
+    u64 remaining_sample_count();
+
+    /// Rewinds the cursor to the first sample.
+    void reset();
+
+    /// Moves the cursor to `sample_index`, clamped to the trace's bounds.
+    void seek_to_sample_index(u64 sample_index);
 };
 
 /// How a trip reports its course.
