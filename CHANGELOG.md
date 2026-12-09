@@ -4,6 +4,12 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-12-08 — the iOS reference application extracts its home-sheet state machine)
+
+- `HomeSheetStateMachine` is a pure-Swift state class with no SwiftUI imports, owning the home sheet's fold (peek, half, full), content mode (home, search), drag accumulation, inclusive settle threshold, one-step grow and shrink mapping, tap cycle, search open and dismiss, and the collapse-toward-peek decision. `ReferenceApplicationModel` keeps its `@Published` fold and delegates every write through the machine; `HomeSheetView` forwards the grabber's tap, drag and settle input and discards unfinished travel on disappear; the shared grabber keeps its legacy direction callback for the decorative navigation-drawer grabber.
+- The extraction also brings the grabber to the configuration's existing 24-point settle threshold and adds the grabber tap that cycles the fold, matching the Android sheet and the cross-platform gesture contract.
+- `HomeSheetStateTests` adds 22 XCTest cases; the reference-application suite runs 158 tests green.
+
 ### Fixed (2026-12-08 — the release gate generates the React Native bindings before its Jest step)
 
 - The release workflow's gates job ran the React Native app-shell Jest suite without generating the binding package the suite imports, so every suite failed to resolve the generated module and the rehearsal never reached the platform builds. The job now runs `scripts/generate-rn-bindings.sh`, its `--check` drift gate and the contract generator's round-trip test before Jest, matching the `rn-app-shell` workflow.
