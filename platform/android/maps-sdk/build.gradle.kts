@@ -10,7 +10,7 @@ plugins {
     // Plugin 9.0.0 embeds (validated matrix: Kotlin 2.2.21). It is needed to
     // compile the optional Compose `MapView` wrapper; the Compose runtime
     // itself is a `compileOnly` input (see the dependencies block).
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
     `maven-publish`
 }
 
@@ -71,7 +71,7 @@ kotlin {
 }
 
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     // The descriptor-driven registration rules resolve their capability names
     // through the frozen contract, so the unit suite loads the host cdylib
     // that `scripts/build-android.sh` stages for `:smoke-jvm` (the generated
