@@ -60,8 +60,8 @@ use rustic_maps_navigation::{
 use crate::error::SdkError;
 use crate::records::{
     DeviationPolicy, DeviationPolicyKind, DeviationStatusChange, NavigationInstruction,
-    NavigationLocationUpdate, NavigationPhaseChange, ReroutePolicy, Route, SpeechInstruction,
-    StepAdvancePolicy, StepAdvancePolicyKind,
+    NavigationLocationUpdate, NavigationPhaseChange, RecordedTrace, ReroutePolicy, Route,
+    SpeechInstruction, StepAdvancePolicy, StepAdvancePolicyKind,
 };
 
 /// State listener contract implemented by foreign code; register its
@@ -226,6 +226,13 @@ struct RecordingAttachment {
     recorder: rustic_maps_navigation::NavigationRecorder,
 }
 
+/// One armed recorded trace: the native fixes in order and the cursor that
+/// owns the next sample.
+struct ArmedTripTrace {
+    updates: Vec<rustic_maps_navigation::NavigationLocationUpdate>,
+    cursor: rustic_maps_navigation::TraceCursor,
+}
+
 /// Opt-in recorder for one navigation stream: a bounded ring over the
 /// composed instructions, deviation-status updates, phase transitions and raw
 /// fixes the controller delivers. See the UDL interface description for the
@@ -266,6 +273,87 @@ impl NavigationRecorder {
     }
 }
 
+/// A forward-only cursor over a recorded trace's samples, exported for callers
+/// that drive their own replay timer. `Navigator::start_trip_from_trace` owns a
+/// cursor internally and needs no handle.
+pub struct TraceCursor {
+    /// The native cursor. The lock is held only across one cursor read or
+    /// write.
+    delegate: Mutex<rustic_maps_navigation::TraceCursor>,
+}
+
+impl TraceCursor {
+    /// Creates a cursor at the first sample of a trace with `sample_count`
+    /// samples.
+    pub fn new(sample_count: u64) -> Self {
+        Self {
+            delegate: Mutex::new(rustic_maps_navigation::TraceCursor::new(
+                usize::try_from(sample_count).unwrap_or(usize::MAX),
+            )),
+        }
+    }
+
+    /// The trace's sample count.
+    pub fn sample_count(&self) -> u64 {
+        crate::panic_boundary::state_lock_guard(&self.delegate, "the trace cursor").sample_count()
+            as u64
+    }
+
+    /// The next sample's index, or `None` when every sample was delivered.
+    pub fn next_sample_index(&self) -> Option<u64> {
+        crate::panic_boundary::state_lock_guard(&self.delegate, "the trace cursor")
+            .next_sample_index()
+            .map(|sample_index| sample_index as u64)
+    }
+
+    /// The next sample's index without consuming it.
+    pub fn peek(&self) -> Option<u64> {
+        crate::panic_boundary::state_lock_guard(&self.delegate, "the trace cursor")
+            .peek()
+            .map(|sample_index| sample_index as u64)
+    }
+
+    /// Consumes and returns the next sample's index, or `None` at the end.
+    pub fn advance(&self) -> Option<u64> {
+        crate::panic_boundary::state_lock_guard(&self.delegate, "the trace cursor")
+            .advance()
+            .map(|sample_index| sample_index as u64)
+    }
+
+    /// Whether every sample was delivered.
+    pub fn is_finished(&self) -> bool {
+        crate::panic_boundary::state_lock_guard(&self.delegate, "the trace cursor").is_finished()
+    }
+
+    /// The number of samples not yet delivered.
+    pub fn remaining_sample_count(&self) -> u64 {
+        crate::panic_boundary::state_lock_guard(&self.delegate, "the trace cursor")
+            .remaining_sample_count() as u64
+    }
+
+    /// Rewinds the cursor to the first sample.
+    pub fn reset(&self) {
+        crate::panic_boundary::state_lock_guard(&self.delegate, "the trace cursor").reset();
+    }
+
+    /// Moves the cursor to `sample_index`, clamped to the trace's bounds.
+    pub fn seek_to_sample_index(&self, sample_index: u64) {
+        crate::panic_boundary::state_lock_guard(&self.delegate, "the trace cursor")
+            .seek_to_sample_index(usize::try_from(sample_index).unwrap_or(usize::MAX));
+    }
+}
+
+/// The replay dispatch interval for a recorded trace, in whole milliseconds.
+pub fn trace_dispatch_interval_milliseconds(
+    recorded_sample_interval_seconds: f64,
+    playback_acceleration_factor: f64,
+) -> u64 {
+    rustic_maps_navigation::trace_dispatch_interval_milliseconds(
+        recorded_sample_interval_seconds,
+        playback_acceleration_factor,
+    )
+}
+
 /// The exported navigation controller: drives the native reducer's session,
 /// broadcasts every state change to the registered foreign listeners, and
 /// answers read-only state and instruction queries.
@@ -298,6 +386,9 @@ pub struct Navigator {
     /// The next recording attachment's identity, so each subscription detaches
     /// exactly its own recorder even when one recorder is attached twice.
     next_recording_identity: AtomicU64,
+    /// The recorded trace armed by `start_trip_from_trace`, if any. The lock is
+    /// held only across one cursor step, never across a location dispatch.
+    trip_trace: Mutex<Option<ArmedTripTrace>>,
 }
 
 impl Navigator {
@@ -311,6 +402,7 @@ impl Navigator {
             reroute_gate: Mutex::new(RerouteRecalculationGate::new()),
             recordings: Arc::new(Mutex::new(Vec::new())),
             next_recording_identity: AtomicU64::new(0),
+            trip_trace: Mutex::new(None),
         }
     }
 }
@@ -604,6 +696,36 @@ impl Navigator {
         )
     }
 
+    /// Starts navigating `route` and arms `trace` for replay with
+    /// [`Self::advance_trip_trace_fix`]. The trip starts exactly as
+    /// [`Self::start_navigation`] does; the trace supplies the fixes and their
+    /// timing offsets, and the caller's timer decides when each sample is
+    /// delivered.
+    ///
+    /// Every sample's coordinate is validated before the trip starts, so a bad
+    /// trace fails without replacing the active trip.
+    pub fn start_trip_from_trace(
+        &self,
+        route: Route,
+        unit_system: crate::records::UnitSystem,
+        step_advance_policy: StepAdvancePolicy,
+        deviation_policy: DeviationPolicy,
+        trace: RecordedTrace,
+    ) -> Result<(), SdkError> {
+        let mut updates = Vec::with_capacity(trace.samples.len());
+        for sample in trace.samples {
+            crate::projection::validated_coordinate(sample.coordinate)?;
+            updates.push(sample.into_native_location_update());
+        }
+        self.start_navigation(route, unit_system, step_advance_policy, deviation_policy)?;
+        let cursor = rustic_maps_navigation::TraceCursor::new(updates.len());
+        *crate::panic_boundary::state_lock_guard(
+            &self.trip_trace,
+            "the navigation controller's recorded trace",
+        ) = Some(ArmedTripTrace { updates, cursor });
+        Ok(())
+    }
+
     /// The shared trip-start path behind both public start members.
     fn start_navigation_with_policies(
         &self,
@@ -664,6 +786,12 @@ impl Navigator {
         .reset();
         self.broadcaster
             .dispatch_trip_started(&dispatched_state, native_unit_system);
+        // A new trip disarms any previous trace; `start_trip_from_trace` arms
+        // its own trace after this call.
+        *crate::panic_boundary::state_lock_guard(
+            &self.trip_trace,
+            "the navigation controller's recorded trace",
+        ) = None;
         Ok(())
     }
 
@@ -689,6 +817,10 @@ impl Navigator {
             &self.active_trip,
             "the navigation controller's active trip",
         ) = None;
+        *crate::panic_boundary::state_lock_guard(
+            &self.trip_trace,
+            "the navigation controller's recorded trace",
+        ) = None;
         crate::panic_boundary::state_lock_guard(
             &self.speech_planner,
             "the navigation controller's speech planner",
@@ -709,7 +841,61 @@ impl Navigator {
     /// broadcaster's re-entrancy guard is not reported here; the state change
     /// behind it has already been applied.
     pub fn update_location(&self, location_update: NavigationLocationUpdate) {
-        let native_update = location_update.into_native_location_update();
+        self.deliver_location_update(location_update.into_native_location_update());
+    }
+
+    /// Delivers the next recorded sample to the trip as a location update and
+    /// answers whether a sample was delivered. Answers false when no trace is
+    /// armed, when every sample was delivered, or when no trip is active.
+    pub fn advance_trip_trace_fix(&self) -> bool {
+        let next_update = {
+            let mut trip_trace = crate::panic_boundary::state_lock_guard(
+                &self.trip_trace,
+                "the navigation controller's recorded trace",
+            );
+            let Some(armed_trace) = trip_trace.as_mut() else {
+                return false;
+            };
+            let Some(sample_index) = armed_trace.cursor.advance() else {
+                return false;
+            };
+            armed_trace.updates.get(sample_index).copied()
+        };
+        let Some(next_update) = next_update else {
+            return false;
+        };
+        self.deliver_location_update(next_update)
+    }
+
+    /// Whether the armed trace has delivered every sample. True when no trace
+    /// is armed.
+    pub fn trip_trace_is_finished(&self) -> bool {
+        crate::panic_boundary::state_lock_guard(
+            &self.trip_trace,
+            "the navigation controller's recorded trace",
+        )
+        .as_ref()
+        .is_none_or(|armed_trace| armed_trace.cursor.is_finished())
+    }
+
+    /// The next recorded sample index, or `None` when no trace is armed or
+    /// every sample was delivered.
+    pub fn trip_trace_next_sample_index(&self) -> Option<u64> {
+        crate::panic_boundary::state_lock_guard(
+            &self.trip_trace,
+            "the navigation controller's recorded trace",
+        )
+        .as_ref()
+        .and_then(|armed_trace| armed_trace.cursor.next_sample_index())
+        .map(|sample_index| sample_index as u64)
+    }
+
+    /// The shared delivery path behind [`Self::update_location`] and the
+    /// recorded-trace replay: answers whether an active trip consumed the fix.
+    fn deliver_location_update(
+        &self,
+        native_update: rustic_maps_navigation::NavigationLocationUpdate,
+    ) -> bool {
         // The reroute movement gate measures raw fixes, so every consumed fix
         // feeds it (its own short lock, taken and released before the
         // active-trip lock — the two are never held together).
@@ -726,7 +912,7 @@ impl Navigator {
                 "the navigation controller's active trip",
             );
             let Some(trip) = active_trip.as_mut() else {
-                return;
+                return false;
             };
             // The raw fix reaches the reducer only with an active trip, so the
             // attached recorders observe exactly the fixes the trip consumed.
@@ -760,6 +946,7 @@ impl Navigator {
             unit_system,
             dispatch_outcome,
         );
+        true
     }
 
     /// Replaces the route of the active trip (a reroute). The replacement

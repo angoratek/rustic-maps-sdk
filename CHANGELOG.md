@@ -4,6 +4,14 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Added (2026-12-08 — the recorded-trace replay driver and cursor reach the contract)
+
+- `RecordedTrace` and `RecordedTraceSample` are the contract's plain-data shape for a recorded navigation trace: the recorded cadence and the fixes with their accuracy and timing offsets. The fixture JSON stays platform-side; a shell decodes it into these records.
+- `TraceCursor` is the forward-only cursor over a trace's samples (`advance`, `peek`, `next_sample_index`, `is_finished`, `remaining_sample_count`, `reset`, `seek_to_sample_index`), and `trace_dispatch_interval_milliseconds` computes the one-times dispatch interval from the recorded cadence and the selected speed multiplier.
+- `Navigator.start_trip_from_trace` starts the trip exactly as `start_navigation` does and arms the trace; `advance_trip_trace_fix` delivers the next recorded sample through the same location path (attached recorders observe it), and `trip_trace_is_finished` and `trip_trace_next_sample_index` report the replay. A new trip or `stop_navigation` disarms it, and an invalid sample coordinate fails before the trip starts.
+- The cursor and cadence now live once in `rustic-maps-navigation::trace_replay`; `map-refapp-core` re-exports them, so the reference applications and the contract share one implementation. The committed contract models, the WebAssembly mirror and the generated browser package are regenerated.
+- Native tests replay a recorded trace to arrival, prove an invalid sample starts no trip and that stopping disarms the trace, and pin the contract cursor and cadence to the shared implementation.
+
 ### Added (2026-12-08 — the next addition-only contract wave: arrival policy, course filtering, recording and a typed camera pose)
 
 - `Navigator.start_trip_with_arrival_policy` is the additive sibling of `start_navigation`: it accepts an optional arrival-window step-advance policy, a `CourseFiltering` policy (`Raw` or `SnapToRoute`) and the existing deviation policy. The arrival-window condition and route-snapped course filtering were previously internal-only; `start_navigation` keeps its absent-arrival and raw-course behavior unchanged. `TripNavigationState.course_heading_degrees` reports the effective course the policy stamps on each processed fix.

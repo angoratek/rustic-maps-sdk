@@ -1730,6 +1730,7 @@ name = "map-refapp-core"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "rustic-maps-navigation",
 ]
 
 [[package]]

@@ -329,6 +329,30 @@
         "kind": "enum",
         "name": "SdkError"
       }
+    },
+    {
+      "name": "trace_dispatch_interval_milliseconds",
+      "is_async": false,
+      "arguments": [
+        {
+          "name": "recorded_sample_interval_seconds",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "playback_acceleration_factor",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ],
+      "returns": {
+        "kind": "uint64"
+      },
+      "throws": null
     }
   ],
   "interfaces": [
@@ -2635,6 +2659,15 @@
           "throws": null
         },
         {
+          "name": "advance_trip_trace_fix",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "boolean"
+          },
+          "throws": null
+        },
+        {
           "name": "apply_reroute",
           "is_async": false,
           "arguments": [
@@ -2787,6 +2820,57 @@
           "throws": null
         },
         {
+          "name": "start_trip_from_trace",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "route",
+              "type": {
+                "kind": "record",
+                "name": "Route"
+              },
+              "default": null
+            },
+            {
+              "name": "unit_system",
+              "type": {
+                "kind": "enum",
+                "name": "UnitSystem"
+              },
+              "default": null
+            },
+            {
+              "name": "step_advance_policy",
+              "type": {
+                "kind": "record",
+                "name": "StepAdvancePolicy"
+              },
+              "default": null
+            },
+            {
+              "name": "deviation_policy",
+              "type": {
+                "kind": "record",
+                "name": "DeviationPolicy"
+              },
+              "default": null
+            },
+            {
+              "name": "trace",
+              "type": {
+                "kind": "record",
+                "name": "RecordedTrace"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
           "name": "start_trip_with_arrival_policy",
           "is_async": false,
           "arguments": [
@@ -2936,6 +3020,27 @@
             "kind": "object",
             "name": "Subscription",
             "implementation": "struct"
+          },
+          "throws": null
+        },
+        {
+          "name": "trip_trace_is_finished",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "boolean"
+          },
+          "throws": null
+        },
+        {
+          "name": "trip_trace_next_sample_index",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint64"
+            }
           },
           "throws": null
         },
@@ -3834,6 +3939,113 @@
           "name": "cancel",
           "is_async": false,
           "arguments": [],
+          "returns": null,
+          "throws": null
+        }
+      ]
+    },
+    {
+      "name": "TraceCursor",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "sample_count",
+              "type": {
+                "kind": "uint64"
+              },
+              "default": null
+            }
+          ],
+          "throws": null
+        }
+      ],
+      "methods": [
+        {
+          "name": "advance",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint64"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "is_finished",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "boolean"
+          },
+          "throws": null
+        },
+        {
+          "name": "next_sample_index",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint64"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "peek",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "uint64"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "remaining_sample_count",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "uint64"
+          },
+          "throws": null
+        },
+        {
+          "name": "reset",
+          "is_async": false,
+          "arguments": [],
+          "returns": null,
+          "throws": null
+        },
+        {
+          "name": "sample_count",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "uint64"
+          },
+          "throws": null
+        },
+        {
+          "name": "seek_to_sample_index",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "sample_index",
+              "type": {
+                "kind": "uint64"
+              },
+              "default": null
+            }
+          ],
           "returns": null,
           "throws": null
         }
@@ -5149,6 +5361,62 @@
             "kind": "sequence",
             "inner_type": {
               "kind": "uint8"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RecordedTrace",
+      "fields": [
+        {
+          "name": "sample_interval_seconds",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "samples",
+          "type": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "RecordedTraceSample"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "RecordedTraceSample",
+      "fields": [
+        {
+          "name": "coordinate",
+          "type": {
+            "kind": "record",
+            "name": "GeographicCoordinate"
+          },
+          "default": null
+        },
+        {
+          "name": "horizontal_accuracy_meters",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "timestamp_offset_seconds",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
             }
           },
           "default": null

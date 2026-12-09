@@ -54,6 +54,7 @@ pub mod route_walk;
 pub mod speech;
 pub mod state;
 pub mod step_advance;
+pub mod trace_replay;
 
 pub use course_filtering::{CourseFiltering, effective_course_heading_degrees};
 pub use deviation::{
@@ -95,6 +96,10 @@ pub use step_advance::{
     DEFAULT_DISTANCE_TO_END_OF_STEP_THRESHOLD_METERS, DEFAULT_MINIMUM_HORIZONTAL_ACCURACY_METERS,
     DistanceFromStepCondition, DistanceToEndOfStepCondition, ManualStepAdvanceCondition,
     OrStepAdvanceCondition, StepAdvanceCondition, StepAdvanceDecision, StepAdvanceInputs,
+};
+pub use trace_replay::{
+    MILLISECONDS_PER_SECOND, MINIMUM_TRACE_DISPATCH_INTERVAL_MILLISECONDS, TraceCursor,
+    trace_dispatch_interval_milliseconds,
 };
 
 /// Recorded GPS traces and their deterministic generator: the loader used by

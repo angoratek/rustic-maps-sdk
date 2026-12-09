@@ -14,11 +14,12 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rustic_maps::{
     CourseFiltering, DeviationPolicy, DeviationPolicyKind, DeviationStatusChange,
-    DeviationStatusChangeKind, DistancePhraseKind, NavigationInstruction, NavigationListener,
-    NavigationLocationUpdate, NavigationPhase, NavigationPhaseChange, NavigationRecordedEventKind,
-    NavigationRecorder, Navigator, Route, RouteLeg, RouteStep, SdkError, SpeechInstruction,
-    StepAdvancePolicy, StepAdvancePolicyKind, Subscription, UnitSystem, default_deviation_policy,
-    default_step_advance_policy,
+    DeviationStatusChangeKind, DistancePhraseKind, GeographicCoordinate, NavigationInstruction,
+    NavigationListener, NavigationLocationUpdate, NavigationPhase, NavigationPhaseChange,
+    NavigationRecordedEventKind, NavigationRecorder, Navigator, RecordedTrace, RecordedTraceSample,
+    Route, RouteLeg, RouteStep, SdkError, SpeechInstruction, StepAdvancePolicy,
+    StepAdvancePolicyKind, Subscription, TraceCursor, UnitSystem, default_deviation_policy,
+    default_step_advance_policy, trace_dispatch_interval_milliseconds,
 };
 use rustic_maps_navigation::{
     DEFAULT_DEVIATION_DISTANCE_THRESHOLD_METERS, DEFAULT_DISTANCE_FROM_STEP_THRESHOLD_METERS,
@@ -190,6 +191,10 @@ const COURSE_TOLERANCE_DEGREES: f64 = 1e-6;
 /// Advance threshold shared by the ordinary policies of the arrival test, in
 /// meters: a fix within this distance of the current step's end advances.
 const ARRIVAL_TEST_ADVANCE_THRESHOLD_METERS: f64 = 10.0;
+/// Cadence the recorded-trace tests replay at, in seconds.
+const TRACE_SAMPLE_INTERVAL_SECONDS: f64 = 5.0;
+/// East offsets of the recorded-trace tests' samples, in meters.
+const TRACE_SAMPLE_EAST_OFFSETS_METERS: [f64; 3] = [95.0, 195.0, 295.0];
 
 /// A graded fix on the route line at `east_meters` reporting a course.
 fn route_fix_with_course(
@@ -208,6 +213,23 @@ fn distance_to_end_of_step_policy(threshold_meters: f64) -> StepAdvancePolicy {
         policy_kind: StepAdvancePolicyKind::DistanceToEndOfStep,
         advance_threshold_meters: threshold_meters,
         minimum_horizontal_accuracy_meters: TEST_ACCURACY_METERS,
+    }
+}
+
+/// Builds the recorded trace the replay tests walk: the route fixes at the
+/// recorded cadence.
+fn straight_route_trace() -> RecordedTrace {
+    RecordedTrace {
+        sample_interval_seconds: TRACE_SAMPLE_INTERVAL_SECONDS,
+        samples: TRACE_SAMPLE_EAST_OFFSETS_METERS
+            .into_iter()
+            .enumerate()
+            .map(|(sample_index, east_meters)| RecordedTraceSample {
+                coordinate: east_north_coordinate(east_meters, 0.0),
+                horizontal_accuracy_meters: Some(TEST_ACCURACY_METERS),
+                timestamp_offset_seconds: Some(sample_index as f64 * TRACE_SAMPLE_INTERVAL_SECONDS),
+            })
+            .collect(),
     }
 }
 
@@ -597,6 +619,106 @@ fn a_recorder_ring_drops_its_oldest_entry_and_counts_the_overwrites() {
         entries[0].event.event_kind,
         NavigationRecordedEventKind::InstructionDelivered
     );
+}
+
+#[test]
+fn a_trip_started_from_a_trace_replays_every_sample_to_arrival() {
+    let controller = Navigator::new();
+    controller
+        .start_trip_from_trace(
+            straight_route(),
+            UnitSystem::Metric,
+            distance_to_end_of_step_policy(ARRIVAL_TEST_ADVANCE_THRESHOLD_METERS),
+            default_deviation_policy(),
+            straight_route_trace(),
+        )
+        .expect("the fixture route and trace must start");
+    assert_eq!(controller.trip_trace_next_sample_index(), Some(0));
+    assert!(!controller.trip_trace_is_finished());
+
+    let mut delivered_sample_count = 0;
+    while controller.advance_trip_trace_fix() {
+        delivered_sample_count += 1;
+    }
+    assert_eq!(
+        delivered_sample_count,
+        TRACE_SAMPLE_EAST_OFFSETS_METERS.len()
+    );
+
+    let trip_state = controller
+        .current_trip_state()
+        .expect("the replayed trip must still report its state");
+    assert_eq!(trip_state.phase, NavigationPhase::Arrived);
+    assert!(controller.trip_trace_is_finished());
+    assert_eq!(controller.trip_trace_next_sample_index(), None);
+    assert!(!controller.advance_trip_trace_fix());
+}
+
+#[test]
+fn an_invalid_trace_sample_fails_before_the_trip_starts() {
+    let controller = Navigator::new();
+    let invalid_trace = RecordedTrace {
+        sample_interval_seconds: TRACE_SAMPLE_INTERVAL_SECONDS,
+        samples: vec![RecordedTraceSample {
+            coordinate: GeographicCoordinate {
+                latitude: 91.0,
+                longitude: TEST_ORIGIN_LONGITUDE_DEGREES,
+            },
+            horizontal_accuracy_meters: Some(TEST_ACCURACY_METERS),
+            timestamp_offset_seconds: None,
+        }],
+    };
+    assert!(matches!(
+        controller.start_trip_from_trace(
+            straight_route(),
+            UnitSystem::Metric,
+            default_step_advance_policy(),
+            default_deviation_policy(),
+            invalid_trace,
+        ),
+        Err(SdkError::InvalidCoordinateInput { .. })
+    ));
+    assert!(controller.current_trip_state().is_none());
+    assert!(controller.trip_trace_is_finished());
+    assert!(!controller.advance_trip_trace_fix());
+}
+
+#[test]
+fn stopping_the_trip_disarms_its_trace() {
+    let controller = Navigator::new();
+    controller
+        .start_trip_from_trace(
+            straight_route(),
+            UnitSystem::Metric,
+            default_step_advance_policy(),
+            default_deviation_policy(),
+            straight_route_trace(),
+        )
+        .expect("the fixture route and trace must start");
+    controller.stop_navigation();
+    assert!(controller.trip_trace_is_finished());
+    assert!(!controller.advance_trip_trace_fix());
+}
+
+#[test]
+fn the_contract_cursor_and_cadence_match_the_shared_implementation() {
+    let cursor = TraceCursor::new(2);
+    assert_eq!(cursor.sample_count(), 2);
+    assert_eq!(cursor.peek(), Some(0));
+    assert_eq!(cursor.advance(), Some(0));
+    assert_eq!(cursor.remaining_sample_count(), 1);
+    assert!(!cursor.is_finished());
+    assert_eq!(cursor.advance(), Some(1));
+    assert!(cursor.is_finished());
+    cursor.reset();
+    assert_eq!(cursor.next_sample_index(), Some(0));
+    cursor.seek_to_sample_index(99);
+    assert!(cursor.is_finished());
+    assert_eq!(
+        trace_dispatch_interval_milliseconds(TRACE_SAMPLE_INTERVAL_SECONDS, 2.0),
+        2500
+    );
+    assert_eq!(trace_dispatch_interval_milliseconds(0.0, 1.0), 1);
 }
 
 #[test]
