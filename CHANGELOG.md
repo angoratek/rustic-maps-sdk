@@ -4,6 +4,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Added (2026-12-08 — the recorded walkthrough plays an interactive hotspot flow)
+
+- `platform/reference-walkthrough.json` carries 48 hotspots across the 18 published screens. Each names a percentage rectangle, an accessible label and a tap or swipe gesture: the map's settings control opens the provider section, the layers control opens the layer panel, the plan sheet opens from the map, and Plan route or Start simulated navigation begins the trip while Done or Exit returns. The flow is reachable end to end from each platform's first screen; transition clips stay optional, so a hotspot without one uses the player's still swap.
+- The walkthrough validator rejects a duplicate hotspot identifier, an empty accessibility label, and a screen that no hotspot path reaches from the platform's first screen, each with a test. The walkthrough crate README lists the added checks.
+
 ### Changed (2026-12-08 — the reference applications replay recorded traces through the contract)
 
 - The Android and iOS reference applications drive their recorded-trace replay through the contract's `TraceCursor` and `trace_dispatch_interval_milliseconds` instead of the refapp-only binding crate or a hand-rolled sample index. The Android demo driver creates the cursor over the decoded samples and asks it for each next index; the iOS journey model holds one cursor and computes the timer interval with the contract's cadence rule, keeping the app's own minimum poll interval. The decoded fixture stays platform-side.

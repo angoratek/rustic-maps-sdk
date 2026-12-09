@@ -120,7 +120,7 @@ cargo run -p rustic-maps-walkthrough -- build --output tmp/walkthrough-site
 cargo run -p rustic-maps-walkthrough -- serve --directory tmp/walkthrough-site
 ```
 
-`validate` checks the contract against `platform/reference-flows.json`, every image's measured shape, every recorded normalisation, every hotspot target, and that all three platforms declare the same ratio. `build` writes the player, the assets and `manifest.json`. `serve` adds the hotspot authoring overlay for local work.
+`validate` checks the contract against `platform/reference-flows.json`, every image's measured shape, every recorded normalisation, every hotspot target, that each screen is reachable from the platform's first screen by following hotspots, that hotspot identifiers are unique per screen and every hotspot carries an accessibility label, and that all three platforms declare the same ratio. `build` writes the player, the assets and `manifest.json`. `serve` adds the hotspot authoring overlay for local work.
 
 ## Tests
 
