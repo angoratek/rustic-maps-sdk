@@ -57,16 +57,29 @@ struct HomeSheetView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ReferenceSheetGrabber { foldDirection in
-                stepFoldState(foldDirection)
-            }
-            switch foldState {
-            case .peek:
-                HomeSheetPeekContentView(applicationModel: applicationModel)
-            case .half:
-                HomeSheetHalfContentView(applicationModel: applicationModel)
-            case .full:
+            ReferenceSheetGrabber(
+                tapAction: {
+                    applicationModel.advanceSheetState()
+                },
+                dragAction: { dragDistancePixels in
+                    applicationModel.recordGrabberDrag(dragDistancePixels)
+                },
+                dragSettledAction: {
+                    applicationModel.settleGrabberDrag(
+                        switchDistancePixels: ReferenceApplicationConfiguration
+                            .sheetFoldGestureThresholdPixels
+                    )
+                }
+            )
+            if applicationModel.sheetContentMode == .search {
                 HomeSheetSearchContentView(applicationModel: applicationModel)
+            } else {
+                switch foldState {
+                case .peek:
+                    HomeSheetPeekContentView(applicationModel: applicationModel)
+                case .half, .full:
+                    HomeSheetHalfContentView(applicationModel: applicationModel)
+                }
             }
         }
         .padding(.horizontal, AppLayout.panelPadding)
@@ -102,6 +115,11 @@ struct HomeSheetView: View {
         // contains them.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-sheet")
+        // A grabber that leaves the sheet (a trip's drawer replaces it)
+        // discards any unfinished drag travel.
+        .onDisappear {
+            applicationModel.resetGrabberDragAccumulation()
+        }
     }
 
     /// The fold animation's duration — the sheet's platform glue easing,
@@ -122,25 +140,6 @@ struct HomeSheetView: View {
             return min(fullStateMaximumHeight, maximumDockHeight)
         }
     }
-
-    /// Steps the fold state one state in the drag's direction (the
-    /// grabber's gesture; the state machine clamps at the ends, §4.2's
-    /// back affordance collapses toward peek).
-    private func stepFoldState(_ foldDirection: ReferenceSheetGrabber.SheetFoldDirection) {
-        switch foldDirection {
-        case .up:
-            switch foldState {
-            case .peek: applicationModel.homeSheetState = .half
-            case .half: applicationModel.homeSheetState = .full
-            case .full: break
-            }
-        case .down:
-            switch foldState {
-            case .peek, .half: applicationModel.homeSheetState = .peek
-            case .full: applicationModel.homeSheetState = .half
-            }
-        }
-    }
 }
 
 /// The peek content (§1: exactly `sheet-peek-content-rows` rows — the
@@ -153,8 +152,7 @@ struct HomeSheetPeekContentView: View {
     var body: some View {
         VStack(spacing: AppLayout.stackTight) {
             Button(action: {
-                applicationModel.searchFieldAssignmentTarget = .destination
-                applicationModel.homeSheetState = .full
+                applicationModel.openPlanSearch(field: .destination)
             }) {
                 HStack(spacing: AppLayout.stackTight) {
                     Text(ReferenceApplicationConfiguration.destinationSearchPlaceholder)
@@ -192,8 +190,7 @@ struct HomeSheetPeekContentView: View {
                 ReferenceSubtleButton(
                     label: ReferenceApplicationConfiguration.originFieldHintText
                 ) {
-                    applicationModel.searchFieldAssignmentTarget = .origin
-                    applicationModel.homeSheetState = .full
+                    applicationModel.openPlanSearch(field: .origin)
                 }
                 .accessibilityIdentifier("home-sheet-peek-set-origin")
             }
