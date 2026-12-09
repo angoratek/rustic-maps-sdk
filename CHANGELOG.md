@@ -4,6 +4,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-12-08 — the iOS platform workflow runs the keyless UI suite nightly)
+
+- `ios-platform-build` runs the reference application's keyless UI classes (`ReferenceApplicationUITests`, `SearchTypeAheadUITests` and `ProviderConsoleUITests`) on the nightly schedule and on a manual dispatch, after the unit suite it already ran on every pull request. The capture suites stay authoring tools and the keyed cases skip without a session credential; the workflow sets no credential.
+- The per-platform launch-argument proof now runs on a recurring schedule without lengthening the per-change gate.
+
 ### Fixed (2026-12-08 — the release gate generates the React Native bindings before its Jest step)
 
 - The release workflow's gates job ran the React Native app-shell Jest suite without generating the binding package the suite imports, so every suite failed to resolve the generated module and the rehearsal never reached the platform builds. The job now runs `scripts/generate-rn-bindings.sh`, its `--check` drift gate and the contract generator's round-trip test before Jest, matching the `rn-app-shell` workflow.
