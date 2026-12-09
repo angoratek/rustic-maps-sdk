@@ -833,11 +833,22 @@ class ReferenceApplicationState(
     /** Which content the sheet carries: the home content or the search view. */
     enum class SheetContentMode { HOME, SEARCH }
 
-    var homeSheetState: HomeSheetState by mutableStateOf(HomeSheetState.PEEK)
+    /** The fold, content and drag transitions the properties below mirror. */
+    private val homeSheetStateMachine: HomeSheetStateMachine = HomeSheetStateMachine()
+
+    /** The home sheet's fold, mirrored from [homeSheetStateMachine] for composition. */
+    var homeSheetState: HomeSheetState by mutableStateOf(homeSheetStateMachine.sheetState)
         private set
 
-    var sheetContentMode: SheetContentMode by mutableStateOf(SheetContentMode.HOME)
+    /** The sheet's content, mirrored from [homeSheetStateMachine] for composition. */
+    var sheetContentMode: SheetContentMode by mutableStateOf(homeSheetStateMachine.contentMode)
         private set
+
+    /** Publishes the state machine's latest transition into Compose snapshot state. */
+    private fun publishHomeSheetState() {
+        homeSheetState = homeSheetStateMachine.sheetState
+        sheetContentMode = homeSheetStateMachine.contentMode
+    }
 
     /** The diagnostics sheet behind the readiness chip (§4.1), when open. */
     var isDiagnosticsOpen: Boolean by mutableStateOf(false)
@@ -1886,21 +1897,43 @@ class ReferenceApplicationState(
 
     /** The grabber's tap: cycle the sheet's states peek → half → full → half. */
     fun advanceSheetState() {
-        homeSheetState = when (homeSheetState) {
-            HomeSheetState.PEEK -> HomeSheetState.HALF
-            HomeSheetState.HALF -> HomeSheetState.FULL
-            HomeSheetState.FULL -> HomeSheetState.HALF
-        }
+        homeSheetStateMachine.advanceState()
+        publishHomeSheetState()
         if (homeSheetState != HomeSheetState.PEEK) {
             directionsState.refresh()
         }
     }
 
+    /** Requests a sheet fold directly (a control, a test or the back step). */
     fun requestHomeSheetState(sheetState: HomeSheetState) {
-        homeSheetState = sheetState
+        homeSheetStateMachine.requestState(sheetState)
+        publishHomeSheetState()
         if (sheetState != HomeSheetState.PEEK) {
             directionsState.refresh()
         }
+    }
+
+    /**
+     * Records one grabber drag callback's vertical travel. The state machine
+     * accumulates it until the gesture settles.
+     */
+    fun recordGrabberDrag(dragDistancePixels: Float) {
+        homeSheetStateMachine.recordDrag(dragDistancePixels)
+    }
+
+    /**
+     * Settles the grabber drag: a swipe that travels at least the grabber's
+     * switch distance steps the sheet one fold in the swipe's direction;
+     * shorter travel leaves the sheet where it is.
+     */
+    fun settleGrabberDrag(switchDistancePixels: Float) {
+        val requestedSheetState = homeSheetStateMachine.settleDrag(switchDistancePixels) ?: return
+        requestHomeSheetState(requestedSheetState)
+    }
+
+    /** Discards an unfinished drag's travel when the grabber leaves composition. */
+    fun resetGrabberDragAccumulation() {
+        homeSheetStateMachine.resetDragAccumulation()
     }
 
     /**
@@ -1913,8 +1946,8 @@ class ReferenceApplicationState(
         planSearchField: PlanSearchField = PlanSearchField.DESTINATION,
     ) {
         activePlanSearchField = planSearchField
-        sheetContentMode = SheetContentMode.SEARCH
-        homeSheetState = HomeSheetState.FULL
+        homeSheetStateMachine.openSearch()
+        publishHomeSheetState()
         // A fresh search view never carries the previous visit's chip failure.
         planFieldMyLocationStatusText = null
         // The Directions control is beside the plan action, so opening the
@@ -1925,8 +1958,8 @@ class ReferenceApplicationState(
     }
 
     fun dismissPlanSearch() {
-        sheetContentMode = SheetContentMode.HOME
-        homeSheetState = HomeSheetState.HALF
+        homeSheetStateMachine.dismissSearch()
+        publishHomeSheetState()
     }
 
     /**
@@ -1943,15 +1976,13 @@ class ReferenceApplicationState(
             dismissDiagnostics()
             true
         }
-        sheetContentMode == SheetContentMode.SEARCH -> {
-            dismissPlanSearch()
-            true
+        else -> {
+            val collapsed = homeSheetStateMachine.collapseTowardPeek()
+            if (collapsed) {
+                publishHomeSheetState()
+            }
+            collapsed
         }
-        homeSheetState != HomeSheetState.PEEK -> {
-            requestHomeSheetState(HomeSheetState.PEEK)
-            true
-        }
-        else -> false
     }
 
     // -------------------------------------------------------------------
