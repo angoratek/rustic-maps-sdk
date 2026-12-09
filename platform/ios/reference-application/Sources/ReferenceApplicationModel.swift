@@ -732,8 +732,11 @@ final class ReferenceApplicationModel: ObservableObject {
     /// The replay timer driving the accelerated location updates.
     private var journeyTimer: Timer?
 
-    /// The index of the next replay sample.
-    private var journeySampleIndex = 0
+    /// The cursor over the recorded trace's samples (the contract's
+    /// forward-only replay cursor); nil while the replay walks the route
+    /// geometry instead. Qualified because the app target also compiles the
+    /// refapp binding's cursor into its own module.
+    private var journeyTraceCursor: RusticMapsSDK.TraceCursor?
 
     // MARK: Navigation follow camera (§5.3) and the location indicator (§4.2)
 
@@ -3593,7 +3596,9 @@ extension ReferenceApplicationModel {
         followingZoomLevel = ReferenceApplicationConfiguration.navigationFollowZoomLevel
         applyInitialFollowCameraState()
         isJourneyActive = true
-        journeySampleIndex = 0
+        journeyTraceCursor = replayPlan.followsRouteGeometry
+            ? nil
+            : RusticMapsSDK.TraceCursor(sampleCount: UInt64(replayPlan.samples.count))
         isDiagnosticsSheetOpen = false
         homeSheetState = .peek
         // A device-driven trip consumes the source's fixes; no replay timer
@@ -3761,7 +3766,7 @@ extension ReferenceApplicationModel {
         isJourneyPaused = false
         hasSimulatedJourneyArrived = false
         isOffRouteSimulationActive = false
-        journeySampleIndex = 0
+        journeyTraceCursor = nil
         clearRouteWalkingState()
         // The speech topic is gone; a line still in flight finishes (the
         // audio focus-equivalent releases only after drain).
@@ -3780,7 +3785,7 @@ extension ReferenceApplicationModel {
         isJourneyPaused = false
         hasSimulatedJourneyArrived = false
         isOffRouteSimulationActive = false
-        journeySampleIndex = 0
+        journeyTraceCursor = nil
         clearRouteWalkingState()
         // The speech topic is gone; a line still in flight finishes (the
         // audio focus-equivalent releases only after drain).
@@ -3829,10 +3834,17 @@ extension ReferenceApplicationModel {
         if journeyReplayPlan.followsRouteGeometry {
             dispatchInterval = ReferenceApplicationConfiguration.routeWalkTickIntervalSeconds
         } else {
+            // The contract's cadence rule, in whole milliseconds: the recorded
+            // interval divided by the acceleration, floored at one millisecond,
+            // then held to the app's own minimum poll interval.
+            let dispatchMilliseconds = RusticMapsSDK.traceDispatchIntervalMilliseconds(
+                recordedSampleIntervalSeconds: journeyReplayPlan.sampleIntervalSeconds,
+                playbackAccelerationFactor: ReferenceApplicationConfiguration
+                    .simulatedJourneySpeedFactor * journeySpeedMultiplier
+            )
             dispatchInterval = max(
-                journeyReplayPlan.sampleIntervalSeconds
-                    / (ReferenceApplicationConfiguration.simulatedJourneySpeedFactor
-                        * journeySpeedMultiplier),
+                TimeInterval(dispatchMilliseconds)
+                    / ReferenceApplicationConfiguration.millisecondsPerSecond,
                 ReferenceApplicationConfiguration.minimumJourneyDispatchIntervalSeconds
             )
         }
@@ -3898,7 +3910,7 @@ extension ReferenceApplicationModel {
             }
             return
         }
-        guard journeySampleIndex < journeyReplayPlan.samples.count else {
+        guard let nextSampleIndex = journeyTraceCursor?.advance() else {
             if hasSimulatedJourneyArrived || navigationCardStore.isTripArrived {
                 stopJourneyTimer()
             } else {
@@ -3908,8 +3920,7 @@ extension ReferenceApplicationModel {
             }
             return
         }
-        let replayedSample = journeyReplayPlan.samples[journeySampleIndex]
-        journeySampleIndex += 1
+        let replayedSample = journeyReplayPlan.samples[Int(nextSampleIndex)]
         let replayedFix = isOffRouteSimulationActive
             ? offRouteSimulatedFix(from: replayedSample.coordinate)
             : replayedSample.coordinate

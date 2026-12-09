@@ -11,6 +11,11 @@ import uniffi.map_refapp_core.ExponentialValueChase
 import uniffi.map_refapp_core.FollowCamera
 import uniffi.map_refapp_core.FollowPhase
 import uniffi.map_refapp_core.SmoothstepTimedEase
+// The JVM suite loads the host-buildable refapp binding; the generated
+// `uniffi.rustic_maps` package carries Android-only native libraries that a
+// JVM test cannot load. The refapp binding re-exports the same navigation
+// cursor and cadence the contract exposes, so this still proves the shared
+// implementation the reference application calls.
 import uniffi.map_refapp_core.TraceCursor
 import uniffi.map_refapp_core.bearingOffNorthDegrees
 import uniffi.map_refapp_core.followZoomTowardTripEnd
