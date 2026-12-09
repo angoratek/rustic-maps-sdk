@@ -1,14 +1,17 @@
 name: ios-platform-build
 
-# Builds the iOS platform slice on macOS, without a device or simulator run:
-# the release `staticlib` builds of `rustic-maps-native-core` for the device and
-# simulator targets, the uniffi Swift bindings regenerated from the frozen
-# UDL metadata, the two-slice XCFramework join, and the SwiftPM package
-# build for the generic iOS-simulator destination (via scripts/build-ios.sh,
-# whose verification step is the scheme build). No API key is involved:
-# the package build consumes no key, and the refapps take provider
-# credentials at runtime through the settings surface (M13); no key is ever
-# set or echoed here.
+# Builds the iOS platform slice on macOS: the release `staticlib` builds of
+# `rustic-maps-native-core` for the device and simulator targets, the uniffi
+# Swift bindings regenerated from the frozen UDL metadata, the two-slice
+# XCFramework join, and the SwiftPM package build for the generic
+# iOS-simulator destination (via scripts/build-ios.sh, whose verification step
+# is the scheme build). The reference application's unit suite runs on every
+# pull request; its keyless UI suite runs on the nightly schedule and on a
+# manual dispatch, so the per-change gate stays inside the Actions budget. No
+# API key is involved: the package build consumes no key, the refapps take
+# provider credentials at runtime through the settings surface, and the keyed
+# UI cases skip without a session credential; no key is ever set or echoed
+# here.
 
 on:
   workflow_dispatch:
@@ -70,3 +73,24 @@ jobs:
             -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
             -derivedDataPath platform/ios/reference-application/build \
             -only-testing:ReferenceApplicationTests
+
+      - name: Run the reference application's keyless UI suite
+        # The launch-argument flows over the home sheet, the plan search, the
+        # provider settings and the diagnostics surface, on the same simulator
+        # and derived data the unit step built. Pull requests keep the unit
+        # suite only, so the per-change gate stays inside the Actions budget;
+        # the nightly schedule and a manual dispatch run the UI suite. Cases
+        # that need a provider credential skip without one, and the capture
+        # suites are authoring tools rather than gates, so they are not run
+        # here.
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          xcodebuild test \
+            -project platform/ios/reference-application/ReferenceApplication.xcodeproj \
+            -scheme ReferenceApplication \
+            -configuration Debug \
+            -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+            -derivedDataPath platform/ios/reference-application/build \
+            -only-testing:ReferenceApplicationUITests/ReferenceApplicationUITests \
+            -only-testing:ReferenceApplicationUITests/SearchTypeAheadUITests \
+            -only-testing:ReferenceApplicationUITests/ProviderConsoleUITests
