@@ -4,6 +4,11 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Changed (2026-12-08 — the React Native shells replay recorded traces through the contract cursor)
+
+- The React Native shell's iOS and Android trace drivers now hold the contract's `TraceCursor` over the decoded samples and compute each tick with `trace_dispatch_interval_milliseconds`, replacing the hand-rolled sample index and cadence arithmetic. Pause/resume, the samples-ran-out exit and the shell's minimum poll interval are unchanged, and the decoded fixture stays in the shell.
+- This is the same replay seam the Android and iOS reference applications adopted, so the reference applications and the React Native shell walk a recorded trace with one cursor and one cadence rule.
+
 ### Fixed (2026-12-08 — the third-party notices follow the serde_json security update)
 
 - `docs/THIRD_PARTY_NOTICES.md` now lists `serde_json` 1.0.157, the version the lockfile already resolves after the RUSTSEC-2026-0649 and RUSTSEC-2026-0650 update. The release rehearsal regenerates the notices and fails on drift, so the stale 1.0.154 row stopped the release assembly; the published notices and the dependency graph now agree.
