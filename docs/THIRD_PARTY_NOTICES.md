@@ -439,7 +439,7 @@ This is a data license, not a software license: it covers the root-certificate b
 | `serde` | 1.0.229 | <https://serde.rs> |
 | `serde_core` | 1.0.229 | <https://serde.rs> |
 | `serde_derive` | 1.0.229 | <https://serde.rs> |
-| `serde_json` | 1.0.154 | <https://github.com/serde-rs/json> |
+| `serde_json` | 1.0.157 | <https://github.com/serde-rs/json> |
 | `serde_spanned` | 1.1.2 | <https://github.com/toml-rs/toml> |
 | `sha2` | 0.11.1 | <https://github.com/RustCrypto/hashes> |
 | `shlex†` | 2.0.1 | <https://github.com/comex/rust-shlex> |

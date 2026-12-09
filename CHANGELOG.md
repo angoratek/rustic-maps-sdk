@@ -4,6 +4,10 @@ All meaningful changes to the SDK are recorded here. Dates are ISO-8601.
 
 ## [Unreleased]
 
+### Fixed (2026-12-08 — the third-party notices follow the serde_json security update)
+
+- `docs/THIRD_PARTY_NOTICES.md` now lists `serde_json` 1.0.157, the version the lockfile already resolves after the RUSTSEC-2026-0649 and RUSTSEC-2026-0650 update. The release rehearsal regenerates the notices and fails on drift, so the stale 1.0.154 row stopped the release assembly; the published notices and the dependency graph now agree.
+
 ### Added (2026-12-08 — the recorded walkthrough plays an interactive hotspot flow)
 
 - `platform/reference-walkthrough.json` carries 48 hotspots across the 18 published screens. Each names a percentage rectangle, an accessible label and a tap or swipe gesture: the map's settings control opens the provider section, the layers control opens the layer panel, the plan sheet opens from the map, and Plan route or Start simulated navigation begins the trip while Done or Exit returns. The flow is reachable end to end from each platform's first screen; transition clips stay optional, so a hotspot without one uses the player's still swap.
