@@ -158,9 +158,140 @@ final class ReferenceApplicationModel: ObservableObject {
     /// The demo plan the user explicitly chose (the startup default is not one).
     private var rememberedDemoPlanScenarioName: String?
 
+    /// The home sheet's state machine (docs/ReferenceAppUX.md §1/§4.2): the
+    /// fold, the home/search content mode and the grabber's drag
+    /// accumulation. Every write to the published fold below is forwarded to
+    /// the machine, so the sheet's transitions have one owner.
+    private let homeSheetStateMachine = HomeSheetStateMachine()
+
     /// The home sheet's fold state (§1's v2 archetype: peek / half /
     /// full; the navigation drawer replaces it in place during a trip).
-    @Published var homeSheetState: ReferenceAppUXSheetState = .peek
+    /// Mirrors `homeSheetStateMachine.sheetState`; the model's sheet methods
+    /// apply every transition through the machine.
+    @Published var homeSheetState: ReferenceAppUXSheetState = .peek {
+        didSet {
+            applyHomeSheetFoldSelection(homeSheetState)
+        }
+    }
+
+    /// Which content the sheet carries: the home content or the search view
+    /// (§4.2). Mirrors `homeSheetStateMachine.contentMode`.
+    @Published private(set) var sheetContentMode: SheetContentMode = .home
+
+    /// Applies one published fold assignment to the state machine. The iOS
+    /// sheet's full fold is the search view and its peek/half folds carry the
+    /// home content, so a fold assignment resolves the content mode too: full
+    /// opens search content, and half and peek return home content.
+    private func applyHomeSheetFoldSelection(
+        _ requestedSheetState: ReferenceAppUXSheetState
+    ) {
+        switch requestedSheetState {
+        case .full:
+            guard homeSheetStateMachine.sheetState != .full
+                || homeSheetStateMachine.contentMode != .search else { return }
+            homeSheetStateMachine.openSearch()
+        case .half:
+            guard homeSheetStateMachine.sheetState != .half
+                || homeSheetStateMachine.contentMode != .home else { return }
+            homeSheetStateMachine.dismissSearch()
+        case .peek:
+            guard homeSheetStateMachine.sheetState != .peek
+                || homeSheetStateMachine.contentMode != .home else { return }
+            homeSheetStateMachine.dismissSearch()
+            homeSheetStateMachine.requestState(.peek)
+        }
+        sheetContentMode = homeSheetStateMachine.contentMode
+    }
+
+    /// Mirrors the state machine's latest transition into the published
+    /// SwiftUI state.
+    private func publishHomeSheetState() {
+        homeSheetState = homeSheetStateMachine.sheetState
+        sheetContentMode = homeSheetStateMachine.contentMode
+    }
+
+    // MARK: Home sheet state (§1, §4.2)
+
+    /// The grabber's tap: cycle the fold peek → half → full → half. The full
+    /// fold is the search view on iOS, so the tap opens search content when it
+    /// lands there and returns home content when it leaves.
+    func advanceSheetState() {
+        homeSheetStateMachine.advanceState()
+        publishHomeSheetState()
+        if homeSheetState != .peek {
+            refreshDirectionsCapabilities()
+        }
+    }
+
+    /// Requests a fold directly (a drag settle or the model's own call).
+    func requestHomeSheetState(
+        _ requestedSheetState: ReferenceAppUXSheetState
+    ) {
+        homeSheetStateMachine.requestState(requestedSheetState)
+        publishHomeSheetState()
+        if requestedSheetState != .peek {
+            refreshDirectionsCapabilities()
+        }
+    }
+
+    /// Adds one grabber drag callback's vertical travel, in points. The value
+    /// is signed: a negative `dragDistancePixels` grows the sheet, a positive
+    /// one shrinks it.
+    func recordGrabberDrag(_ dragDistancePixels: CGFloat) {
+        homeSheetStateMachine.recordDrag(dragDistancePixels)
+    }
+
+    /// Settles the in-flight grabber drag: a swipe that travels at least the
+    /// grabber's switch distance steps the sheet one fold in the swipe's
+    /// direction; shorter travel leaves the sheet where it is.
+    func settleGrabberDrag(switchDistancePixels: CGFloat) {
+        guard let requestedSheetState = homeSheetStateMachine.settleDrag(
+            switchDistancePixels: switchDistancePixels
+        ) else { return }
+        requestHomeSheetState(requestedSheetState)
+    }
+
+    /// Discards an unfinished drag's travel when the grabber leaves the
+    /// sheet.
+    func resetGrabberDragAccumulation() {
+        homeSheetStateMachine.resetDragAccumulation()
+    }
+
+    /// The search view's entry (§4.2): the peek's destination field opens it
+    /// armed for the destination, and the peek's origin entry opens it armed
+    /// for the origin, so either field is one tap from the home sheet.
+    func openPlanSearch(
+        field: SearchFieldAssignmentTarget = .destination
+    ) {
+        searchFieldAssignmentTarget = field
+        homeSheetStateMachine.openSearch()
+        publishHomeSheetState()
+        // The Directions control is beside the plan action, so opening the
+        // plan surface reads the serving provider's capabilities again: the
+        // user may have applied a credential or switched the routing provider
+        // since the sheet last opened.
+        refreshDirectionsCapabilities()
+    }
+
+    /// Returns from the search view to the home content at the half fold.
+    func dismissPlanSearch() {
+        homeSheetStateMachine.dismissSearch()
+        publishHomeSheetState()
+    }
+
+    /// The platform back affordance's sheet step (§4.2): the search view
+    /// returns to the home content at the half fold, and a grown home sheet
+    /// steps down to peek. A peek home sheet is left untouched.
+    ///
+    /// - Returns: whether this step changed the sheet state.
+    @discardableResult
+    func collapseTowardPeek() -> Bool {
+        let collapsed = homeSheetStateMachine.collapseTowardPeek()
+        if collapsed {
+            publishHomeSheetState()
+        }
+        return collapsed
+    }
 
     /// Whether the diagnostics sheet is open (§4.1: the readiness chip
     /// opens it). The sheet's diagnostic feed follows this flag: opening
@@ -3047,7 +3178,7 @@ extension ReferenceApplicationModel {
         rebuildOverlays()
         fitCameraToRoute(route: contractRoute)
         clearErrorReport()
-        homeSheetState = .half
+        requestHomeSheetState(.half)
     }
 
     /// The offline card's route control (§2.5 `offline.plan_route_action`):
@@ -3090,7 +3221,7 @@ extension ReferenceApplicationModel {
             rebuildOverlays()
             fitCameraToRoute(route: offlineRoute)
             clearErrorReport()
-            homeSheetState = .half
+            requestHomeSheetState(.half)
         } catch let sdkError as SdkError {
             // A refused archive (invalid bytes, an out-of-graph coordinate, a
             // disconnected pair) reports its verbatim detail (§6.3).
@@ -3151,7 +3282,7 @@ extension ReferenceApplicationModel {
             rebuildOverlays()
             fitCameraToRoute(route: plannedRouteData)
             clearErrorReport()
-            homeSheetState = .half
+            requestHomeSheetState(.half)
         } catch let sdkError as SdkError {
             reportRoutingPlanError(sdkError)
         } catch {
@@ -3600,7 +3731,7 @@ extension ReferenceApplicationModel {
             ? nil
             : RusticMapsSDK.TraceCursor(sampleCount: UInt64(replayPlan.samples.count))
         isDiagnosticsSheetOpen = false
-        homeSheetState = .peek
+        requestHomeSheetState(.peek)
         // A device-driven trip consumes the source's fixes; no replay timer
         // may walk the route underneath them.
         if !feedsDeviceFixes {
@@ -3749,7 +3880,7 @@ extension ReferenceApplicationModel {
             return
         }
         finishSimulatedJourney()
-        homeSheetState = .peek
+        requestHomeSheetState(.peek)
     }
 
     /// Stops a journey whose playback ended without an arrival (a recorded
@@ -4572,7 +4703,7 @@ extension ReferenceApplicationModel {
         guard isDeviceNavigationActive else { return }
         isDeviceNavigationActive = false
         finishSimulatedJourney()
-        homeSheetState = .peek
+        requestHomeSheetState(.peek)
         if deviceNavigationStartedLocationSource {
             deviceNavigationStartedLocationSource = false
             stopDeviceLocation()

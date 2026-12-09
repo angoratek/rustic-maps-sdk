@@ -131,16 +131,33 @@ struct ReferencePrimaryButton: View {
 
 /// The sheet's grabber (§4.2: "the sheet's only gesture target, inset
 /// `gutter-inline` from each top corner"): the fold gesture's handle, not
-/// itself a control.
+/// itself a control. The home sheet forwards the gesture's travel and settle
+/// to its state machine; the navigation drawer's grabber is decorative and
+/// keeps the direction callback's no-op.
 struct ReferenceSheetGrabber: View {
-    let foldAction: (SheetFoldDirection) -> Void
-
     /// The fold gesture's directions (up grows the sheet, down collapses
     /// it).
     enum SheetFoldDirection {
         case up
         case down
     }
+
+    /// The legacy direction action: called when the caller forwards the
+    /// gesture's direction rather than its raw travel. Nil while a caller
+    /// forwards raw drag input.
+    var foldAction: ((SheetFoldDirection) -> Void)? = nil
+
+    /// The grabber's tap action; nil while the grabber is decorative.
+    var tapAction: (() -> Void)? = nil
+
+    /// One drag's total vertical travel in points at the gesture's end. A
+    /// negative value is travel toward the top edge (grow); a positive value
+    /// is travel toward the bottom edge (shrink). Nil while the caller uses
+    /// `foldAction`.
+    var dragAction: ((CGFloat) -> Void)? = nil
+
+    /// Settles the in-flight drag after `dragAction` reported its travel.
+    var dragSettledAction: (() -> Void)? = nil
 
     @Environment(\.appTheme) private var theme
 
@@ -153,13 +170,19 @@ struct ReferenceSheetGrabber: View {
             .gesture(
                 DragGesture(minimumDistance: 1)
                     .onEnded { dragValue in
-                        if dragValue.translation.height < 0 {
-                            foldAction(.up)
+                        if let dragAction, let dragSettledAction {
+                            dragAction(dragValue.translation.height)
+                            dragSettledAction()
+                        } else if dragValue.translation.height < 0 {
+                            foldAction?(.up)
                         } else if dragValue.translation.height > 0 {
-                            foldAction(.down)
+                            foldAction?(.down)
                         }
                     }
             )
+            .onTapGesture {
+                tapAction?()
+            }
             .accessibilityIdentifier("sheet-grabber")
     }
 

@@ -79,8 +79,7 @@ struct RouteSummaryCardView: View {
                         ReferenceSubtleButton(
                             label: ReferenceApplicationConfiguration.routeEditLabel
                         ) {
-                            applicationModel.searchFieldAssignmentTarget = .destination
-                            applicationModel.homeSheetState = .full
+                            applicationModel.openPlanSearch(field: .destination)
                         }
                         .accessibilityIdentifier("route-summary-edit")
                     }
@@ -351,7 +350,7 @@ struct HomeSheetSearchContentView: View {
                     ReferenceSubtleButton(
                         label: ReferenceApplicationConfiguration.searchViewCollapseLabel
                     ) {
-                        applicationModel.homeSheetState = .half
+                        applicationModel.dismissPlanSearch()
                     }
                     .accessibilityIdentifier("search-view-back")
                     Text(ReferenceApplicationConfiguration.searchViewHeadingText)
