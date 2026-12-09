@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -550,23 +551,10 @@ private fun HomeSheet(
         verticalArrangement = Arrangement.spacedBy(ReferenceAppUXDimensions.StackTight),
     ) {
         SheetGrabber(
-            onStateRequested = { grow ->
-                when (sheetState) {
-                    HomeSheetState.PEEK ->
-                        applicationState.requestHomeSheetState(
-                            if (grow) HomeSheetState.HALF else HomeSheetState.PEEK,
-                        )
-                    HomeSheetState.HALF ->
-                        applicationState.requestHomeSheetState(
-                            if (grow) HomeSheetState.FULL else HomeSheetState.PEEK,
-                        )
-                    HomeSheetState.FULL ->
-                        applicationState.requestHomeSheetState(
-                            if (grow) HomeSheetState.FULL else HomeSheetState.HALF,
-                        )
-                }
-            },
-            onStateAdvance = { applicationState.advanceSheetState() },
+            onStateAdvance = applicationState::advanceSheetState,
+            onDrag = applicationState::recordGrabberDrag,
+            onDragSettled = applicationState::settleGrabberDrag,
+            onDragAccumulationReset = applicationState::resetGrabberDragAccumulation,
         )
         if (isSearchMode) {
             PlanSearchView(
@@ -591,14 +579,19 @@ private fun HomeSheet(
 /**
  * The sheet grabber (§4.2: the sheet's only gesture target): tap cycles the
  * states, a vertical drag of the named travel distance steps the state up or
- * down. Centered, with `panel-padding` from each top corner.
+ * down. The gesture's travel, threshold and settle transition live in
+ * [HomeSheetStateMachine]; this composable only forwards the gesture.
  */
 @Composable
 private fun SheetGrabber(
-    onStateRequested: (grow: Boolean) -> Unit,
     onStateAdvance: () -> Unit,
+    onDrag: (Float) -> Unit,
+    onDragSettled: (Float) -> Unit,
+    onDragAccumulationReset: () -> Unit,
 ) {
-    var verticalDragAccumulationPixels: Float by remember { mutableStateOf(0f) }
+    DisposableEffect(Unit) {
+        onDispose { onDragAccumulationReset() }
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -611,16 +604,11 @@ private fun SheetGrabber(
                     onDragEnd = {
                         val switchDistancePixels =
                             ScreenLayoutConstants.GRABBER_STATE_SWITCH_DRAG_DISTANCE.toPx()
-                        if (verticalDragAccumulationPixels <= -switchDistancePixels) {
-                            onStateRequested(true)
-                        } else if (verticalDragAccumulationPixels >= switchDistancePixels) {
-                            onStateRequested(false)
-                        }
-                        verticalDragAccumulationPixels = 0f
+                        onDragSettled(switchDistancePixels)
                     },
                 ) { change, dragAmount ->
                     change.consume()
-                    verticalDragAccumulationPixels += dragAmount
+                    onDrag(dragAmount)
                 }
             },
         horizontalArrangement = Arrangement.Center,
