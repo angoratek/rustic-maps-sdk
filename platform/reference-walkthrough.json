@@ -25,42 +25,240 @@
           "step_id": "assign_destination",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/android-plan-sheet.png",
           "caption": "The plan sheet with both endpoints chosen.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "open-map",
+              "label": "Done, back to the map",
+              "gesture": "tap",
+              "rect": {
+                "left": 84,
+                "top": 35,
+                "width": 13,
+                "height": 6
+              },
+              "next_screen": "vector-base"
+            },
+            {
+              "id": "plan-route",
+              "label": "Plan route",
+              "gesture": "tap",
+              "rect": {
+                "left": 28,
+                "top": 81,
+                "width": 44,
+                "height": 8
+              },
+              "next_screen": "navigation"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 17,
+                "top": 9,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            }
+          ]
         },
         {
           "id": "provider-section",
           "step_id": "open_settings",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/android-provider-section.png",
           "caption": "The provider section with each capability's display name and credential state.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "close-provider-settings",
+              "label": "Close provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 85,
+                "top": 32,
+                "width": 13,
+                "height": 6
+              },
+              "next_screen": "plan-sheet"
+            }
+          ]
         },
         {
           "id": "navigation",
           "step_id": "drive",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/android-navigation.png",
           "caption": "Simulated navigation with the turn banner, route polyline, ETA line and 1x playback controls.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "exit-navigation",
+              "label": "Exit navigation",
+              "gesture": "tap",
+              "rect": {
+                "left": 79,
+                "top": 88,
+                "width": 18,
+                "height": 7
+              },
+              "next_screen": "plan-sheet"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 17,
+                "top": 9,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            }
+          ]
         },
         {
           "id": "vector-base",
           "step_id": "open",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/android-vector-base.png",
           "caption": "The styled vector base with its place labels.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 17,
+                "top": 9,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            },
+            {
+              "id": "open-layers",
+              "label": "Open the layers panel",
+              "gesture": "tap",
+              "rect": {
+                "left": 85,
+                "top": 65,
+                "width": 13,
+                "height": 9
+              },
+              "next_screen": "layers-closed"
+            },
+            {
+              "id": "open-plan-sheet",
+              "label": "Open the plan sheet",
+              "gesture": "tap",
+              "rect": {
+                "left": 18,
+                "top": 80,
+                "width": 64,
+                "height": 6
+              },
+              "next_screen": "plan-sheet"
+            },
+            {
+              "id": "start-navigation",
+              "label": "Start simulated navigation",
+              "gesture": "tap",
+              "rect": {
+                "left": 8,
+                "top": 88,
+                "width": 48,
+                "height": 8
+              },
+              "next_screen": "navigation"
+            }
+          ]
         },
         {
           "id": "layers-closed",
           "step_id": "open",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/android-layers-closed.png",
           "caption": "The map with the layers control closed over the applied raster base.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "open-layers",
+              "label": "Open the layers panel",
+              "gesture": "tap",
+              "rect": {
+                "left": 85,
+                "top": 65,
+                "width": 13,
+                "height": 9
+              },
+              "next_screen": "layers-open"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 17,
+                "top": 9,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            },
+            {
+              "id": "open-plan-sheet",
+              "label": "Open the plan sheet",
+              "gesture": "tap",
+              "rect": {
+                "left": 18,
+                "top": 80,
+                "width": 64,
+                "height": 6
+              },
+              "next_screen": "plan-sheet"
+            },
+            {
+              "id": "start-navigation",
+              "label": "Start simulated navigation",
+              "gesture": "tap",
+              "rect": {
+                "left": 8,
+                "top": 88,
+                "width": 48,
+                "height": 8
+              },
+              "next_screen": "navigation"
+            }
+          ]
         },
         {
           "id": "layers-open",
           "step_id": "open",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/android-layers-open.png",
           "caption": "The same camera with the layers panel open on its lower rows.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "close-layers",
+              "label": "Close the layers panel",
+              "gesture": "swipe-down",
+              "rect": {
+                "left": 8,
+                "top": 19,
+                "width": 84,
+                "height": 8
+              },
+              "next_screen": "layers-closed"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 17,
+                "top": 9,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            }
+          ]
         }
       ]
     },
@@ -83,42 +281,240 @@
           "step_id": "assign_destination",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/ios-plan-sheet.png",
           "caption": "The plan sheet with both endpoints chosen.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "open-map",
+              "label": "Done, back to the map",
+              "gesture": "tap",
+              "rect": {
+                "left": 4,
+                "top": 45,
+                "width": 18,
+                "height": 7
+              },
+              "next_screen": "vector-base"
+            },
+            {
+              "id": "plan-route",
+              "label": "Plan route",
+              "gesture": "tap",
+              "rect": {
+                "left": 2,
+                "top": 78.5,
+                "width": 96,
+                "height": 7
+              },
+              "next_screen": "navigation"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 23,
+                "top": 8,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            }
+          ]
         },
         {
           "id": "provider-section",
           "step_id": "open_settings",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/ios-provider-section.png",
           "caption": "The provider section with each capability's display name and credential state.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "close-provider-settings",
+              "label": "Close provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 82,
+                "top": 33.5,
+                "width": 15,
+                "height": 6
+              },
+              "next_screen": "plan-sheet"
+            }
+          ]
         },
         {
           "id": "navigation",
           "step_id": "drive",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/ios-navigation.png",
           "caption": "Simulated navigation with the turn banner, route polyline, ETA line and 1x playback controls.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "exit-navigation",
+              "label": "Exit navigation",
+              "gesture": "tap",
+              "rect": {
+                "left": 86,
+                "top": 93.5,
+                "width": 12,
+                "height": 5
+              },
+              "next_screen": "plan-sheet"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 23,
+                "top": 8,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            }
+          ]
         },
         {
           "id": "vector-base",
           "step_id": "open",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/ios-vector-base.png",
           "caption": "The styled vector base with its place labels.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 23,
+                "top": 8,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            },
+            {
+              "id": "open-layers",
+              "label": "Open the layers panel",
+              "gesture": "tap",
+              "rect": {
+                "left": 84,
+                "top": 70,
+                "width": 13,
+                "height": 7
+              },
+              "next_screen": "layers-closed"
+            },
+            {
+              "id": "open-plan-sheet",
+              "label": "Open the plan sheet",
+              "gesture": "tap",
+              "rect": {
+                "left": 3,
+                "top": 81,
+                "width": 94,
+                "height": 6
+              },
+              "next_screen": "plan-sheet"
+            },
+            {
+              "id": "start-navigation",
+              "label": "Start simulated navigation",
+              "gesture": "tap",
+              "rect": {
+                "left": 2,
+                "top": 86.5,
+                "width": 64,
+                "height": 7
+              },
+              "next_screen": "navigation"
+            }
+          ]
         },
         {
           "id": "layers-closed",
           "step_id": "open",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/ios-layers-closed.png",
           "caption": "The map with the layers control closed over the applied raster base.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "open-layers",
+              "label": "Open the layers panel",
+              "gesture": "tap",
+              "rect": {
+                "left": 84,
+                "top": 70,
+                "width": 13,
+                "height": 7
+              },
+              "next_screen": "layers-open"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 23,
+                "top": 8,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            },
+            {
+              "id": "open-plan-sheet",
+              "label": "Open the plan sheet",
+              "gesture": "tap",
+              "rect": {
+                "left": 3,
+                "top": 81,
+                "width": 94,
+                "height": 6
+              },
+              "next_screen": "plan-sheet"
+            },
+            {
+              "id": "start-navigation",
+              "label": "Start simulated navigation",
+              "gesture": "tap",
+              "rect": {
+                "left": 2,
+                "top": 86.5,
+                "width": 64,
+                "height": 7
+              },
+              "next_screen": "navigation"
+            }
+          ]
         },
         {
           "id": "layers-open",
           "step_id": "open",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/ios-layers-open.png",
           "caption": "The same camera with the layers panel open on its lower rows.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "close-layers",
+              "label": "Close the layers panel",
+              "gesture": "tap",
+              "rect": {
+                "left": 78,
+                "top": 34,
+                "width": 18,
+                "height": 7
+              },
+              "next_screen": "layers-closed"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 23,
+                "top": 8,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            }
+          ]
         }
       ]
     },
@@ -142,42 +538,240 @@
           "step_id": "assign_destination",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/react-native-plan-sheet.png",
           "caption": "The plan sheet with both endpoints chosen.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "open-map",
+              "label": "Done, back to the map",
+              "gesture": "tap",
+              "rect": {
+                "left": 50,
+                "top": 82,
+                "width": 20,
+                "height": 7
+              },
+              "next_screen": "vector-base"
+            },
+            {
+              "id": "start-navigation",
+              "label": "Start simulated navigation",
+              "gesture": "tap",
+              "rect": {
+                "left": 4,
+                "top": 32,
+                "width": 55,
+                "height": 7
+              },
+              "next_screen": "navigation"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 22,
+                "top": 9,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            }
+          ]
         },
         {
           "id": "provider-section",
           "step_id": "open_settings",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/react-native-provider-section.png",
           "caption": "The provider section with each capability's display name and credential state.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "close-provider-settings",
+              "label": "Close provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 78,
+                "top": 25,
+                "width": 16,
+                "height": 7
+              },
+              "next_screen": "plan-sheet"
+            }
+          ]
         },
         {
           "id": "navigation",
           "step_id": "drive",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/react-native-navigation.png",
           "caption": "Simulated navigation with the turn banner, route polyline, ETA line and 1x playback controls.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "exit-navigation",
+              "label": "Exit navigation",
+              "gesture": "tap",
+              "rect": {
+                "left": 50,
+                "top": 85,
+                "width": 18,
+                "height": 7
+              },
+              "next_screen": "plan-sheet"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 22,
+                "top": 9,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            }
+          ]
         },
         {
           "id": "vector-base",
           "step_id": "open",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/react-native-vector-base.png",
           "caption": "The styled vector base with its place labels.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 22,
+                "top": 9,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            },
+            {
+              "id": "open-layers",
+              "label": "Open the layers panel",
+              "gesture": "tap",
+              "rect": {
+                "left": 84,
+                "top": 71,
+                "width": 13,
+                "height": 9
+              },
+              "next_screen": "layers-closed"
+            },
+            {
+              "id": "open-plan-sheet",
+              "label": "Open the plan sheet",
+              "gesture": "tap",
+              "rect": {
+                "left": 18,
+                "top": 84,
+                "width": 64,
+                "height": 7
+              },
+              "next_screen": "plan-sheet"
+            },
+            {
+              "id": "start-navigation",
+              "label": "Start simulated navigation",
+              "gesture": "tap",
+              "rect": {
+                "left": 4,
+                "top": 89,
+                "width": 52,
+                "height": 7
+              },
+              "next_screen": "navigation"
+            }
+          ]
         },
         {
           "id": "layers-closed",
           "step_id": "open",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/react-native-layers-closed.png",
           "caption": "The map with the layers control closed over the applied raster base.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "open-layers",
+              "label": "Open the layers panel",
+              "gesture": "tap",
+              "rect": {
+                "left": 84,
+                "top": 71,
+                "width": 13,
+                "height": 9
+              },
+              "next_screen": "layers-open"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 22,
+                "top": 9,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            },
+            {
+              "id": "open-plan-sheet",
+              "label": "Open the plan sheet",
+              "gesture": "tap",
+              "rect": {
+                "left": 18,
+                "top": 84,
+                "width": 64,
+                "height": 7
+              },
+              "next_screen": "plan-sheet"
+            },
+            {
+              "id": "start-navigation",
+              "label": "Start simulated navigation",
+              "gesture": "tap",
+              "rect": {
+                "left": 4,
+                "top": 89,
+                "width": 52,
+                "height": 7
+              },
+              "next_screen": "navigation"
+            }
+          ]
         },
         {
           "id": "layers-open",
           "step_id": "open",
           "image": "crates/rustic-maps-walkthrough/assets/normalised/react-native-layers-open.png",
           "caption": "The same camera with the layers panel open on its lower rows.",
-          "hotspots": []
+          "hotspots": [
+            {
+              "id": "close-layers",
+              "label": "Close the layers panel",
+              "gesture": "tap",
+              "rect": {
+                "left": 76,
+                "top": 30,
+                "width": 20,
+                "height": 7
+              },
+              "next_screen": "layers-closed"
+            },
+            {
+              "id": "open-provider-settings",
+              "label": "Open provider settings",
+              "gesture": "tap",
+              "rect": {
+                "left": 22,
+                "top": 9,
+                "width": 12,
+                "height": 6
+              },
+              "next_screen": "provider-section"
+            }
+          ]
         }
       ]
     }

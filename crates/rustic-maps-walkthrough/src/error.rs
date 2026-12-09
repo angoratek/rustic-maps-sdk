@@ -87,6 +87,43 @@ pub enum WalkthroughError {
         screen: String,
     },
 
+    /// Two hotspots on one screen share an identifier.
+    #[error(
+        "screen `{screen}` on platform `{platform}` uses the hotspot identifier `{hotspot}` more than once"
+    )]
+    DuplicateHotspotId {
+        /// The platform key.
+        platform: String,
+        /// The screen the hotspots belong to.
+        screen: String,
+        /// The repeated hotspot identifier.
+        hotspot: String,
+    },
+
+    /// A hotspot carries no accessibility label.
+    #[error(
+        "hotspot `{hotspot}` on screen `{screen}` (platform `{platform}`) carries an empty accessibility label"
+    )]
+    EmptyHotspotLabel {
+        /// The platform key.
+        platform: String,
+        /// The screen the hotspot belongs to.
+        screen: String,
+        /// The hotspot with the empty label.
+        hotspot: String,
+    },
+
+    /// A screen cannot be reached from the platform's first screen.
+    #[error(
+        "screen `{screen}` on platform `{platform}` is not reachable from the first screen by any hotspot"
+    )]
+    UnreachableScreen {
+        /// The platform key.
+        platform: String,
+        /// The unreachable screen identifier.
+        screen: String,
+    },
+
     /// A screen references a step that is absent from the reference flows.
     #[error(
         "screen `{screen}` on platform `{platform}` references step `{step_id}`, which is not present in the reference flows"

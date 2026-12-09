@@ -234,9 +234,13 @@ pub fn validate_walkthrough(
 /// absent, [`WalkthroughError::UnknownStep`] when a screen cites an absent
 /// flow step, [`WalkthroughError::UnknownScreen`] when a hotspot targets an
 /// absent screen, [`WalkthroughError::RectOutOfBounds`] when a rectangle
-/// leaves the frame, [`WalkthroughError::MissingAsset`] when a named file does
-/// not exist and [`WalkthroughError::AspectRatioMismatch`] when an image's
-/// measured shape contradicts its platform's declared ratio.
+/// leaves the frame, [`WalkthroughError::DuplicateHotspotId`] when two hotspots
+/// on one screen share an identifier, [`WalkthroughError::EmptyHotspotLabel`]
+/// when a hotspot carries no accessibility label,
+/// [`WalkthroughError::UnreachableScreen`] when no hotspot path reaches a screen
+/// from the platform's first screen, [`WalkthroughError::MissingAsset`] when a
+/// named file does not exist and [`WalkthroughError::AspectRatioMismatch`] when
+/// an image's measured shape contradicts its platform's declared ratio.
 pub fn validate_contract(
     contract: &WalkthroughContract,
     flows: &ReferenceFlows,
@@ -315,7 +319,22 @@ pub fn validate_contract(
             report.asset_count += 1;
             report.screen_count += 1;
 
+            let mut hotspot_ids = BTreeSet::new();
             for hotspot in &screen.hotspots {
+                if !hotspot_ids.insert(hotspot.id.as_str()) {
+                    return Err(WalkthroughError::DuplicateHotspotId {
+                        platform: platform_key.clone(),
+                        screen: screen.id.clone(),
+                        hotspot: hotspot.id.clone(),
+                    });
+                }
+                if hotspot.label.trim().is_empty() {
+                    return Err(WalkthroughError::EmptyHotspotLabel {
+                        platform: platform_key.clone(),
+                        screen: screen.id.clone(),
+                        hotspot: hotspot.id.clone(),
+                    });
+                }
                 validate_rect(platform_key, hotspot)?;
                 if !screen_ids.contains(hotspot.next_screen.as_str()) {
                     return Err(WalkthroughError::UnknownScreen {
@@ -332,12 +351,56 @@ pub fn validate_contract(
             }
         }
 
+        validate_reachability(platform_key, platform)?;
         report.platform_count += 1;
     }
 
     validate_shared_aspect_ratio(contract)?;
 
     Ok(report)
+}
+
+/// Rejects a screen that no hotspot path reaches from the platform's first
+/// screen.
+///
+/// The first screen is the playback entry point; every other screen must be
+/// reachable by following hotspot targets, so a visitor can click or swipe
+/// through the whole flow.
+fn validate_reachability(
+    platform_key: &str,
+    platform: &PlatformWalkthrough,
+) -> Result<(), WalkthroughError> {
+    let Some(first_screen) = platform.screens.first() else {
+        return Ok(());
+    };
+    let mut reachable_screen_ids = BTreeSet::new();
+    let mut pending_screen_ids = vec![first_screen.id.as_str()];
+    while let Some(screen_id) = pending_screen_ids.pop() {
+        if !reachable_screen_ids.insert(screen_id) {
+            continue;
+        }
+        let Some(screen) = platform
+            .screens
+            .iter()
+            .find(|screen| screen.id == screen_id)
+        else {
+            continue;
+        };
+        for hotspot in &screen.hotspots {
+            if !reachable_screen_ids.contains(hotspot.next_screen.as_str()) {
+                pending_screen_ids.push(hotspot.next_screen.as_str());
+            }
+        }
+    }
+    for screen in &platform.screens {
+        if !reachable_screen_ids.contains(screen.id.as_str()) {
+            return Err(WalkthroughError::UnreachableScreen {
+                platform: platform_key.to_owned(),
+                screen: screen.id.clone(),
+            });
+        }
+    }
+    Ok(())
 }
 
 fn validate_shared_aspect_ratio(contract: &WalkthroughContract) -> Result<(), WalkthroughError> {

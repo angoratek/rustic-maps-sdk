@@ -114,7 +114,15 @@ fn base_contract(repository: &Path) -> Value {
                         "step_id": "open",
                         "image": "assets/android.png",
                         "caption": "First screen.",
-                        "hotspots": []
+                        "hotspots": [
+                            {
+                                "id": "open-second",
+                                "label": "Open the second screen",
+                                "gesture": "tap",
+                                "rect": { "top": 10, "left": 10, "width": 20, "height": 20 },
+                                "next_screen": "second"
+                            }
+                        ]
                     },
                     {
                         "id": "second",
@@ -134,7 +142,15 @@ fn base_contract(repository: &Path) -> Value {
                         "step_id": "open",
                         "image": "assets/ios.png",
                         "caption": "First screen.",
-                        "hotspots": []
+                        "hotspots": [
+                            {
+                                "id": "open-second",
+                                "label": "Open the second screen",
+                                "gesture": "tap",
+                                "rect": { "top": 10, "left": 10, "width": 20, "height": 20 },
+                                "next_screen": "second"
+                            }
+                        ]
                     },
                     {
                         "id": "second",
@@ -154,7 +170,15 @@ fn base_contract(repository: &Path) -> Value {
                         "step_id": "open",
                         "image": "assets/react_native.png",
                         "caption": "First screen.",
-                        "hotspots": []
+                        "hotspots": [
+                            {
+                                "id": "open-second",
+                                "label": "Open the second screen",
+                                "gesture": "tap",
+                                "rect": { "top": 10, "left": 10, "width": 20, "height": 20 },
+                                "next_screen": "second"
+                            }
+                        ]
                     },
                     {
                         "id": "second",
@@ -181,7 +205,7 @@ fn validate_documents(
 }
 
 #[test]
-fn validates_the_seeded_contract_with_empty_hotspots() {
+fn validates_the_seeded_contract_with_its_hotspot_flow() {
     let repository = repository_root();
     let report = validate_walkthrough(&ValidateOptions {
         contract_path: repository.join(DEFAULT_CONTRACT_PATH),
@@ -191,7 +215,7 @@ fn validates_the_seeded_contract_with_empty_hotspots() {
     .expect("the committed contract should validate");
     assert_eq!(report.platform_count, 3);
     assert_eq!(report.screen_count, 18);
-    assert_eq!(report.hotspot_count, 0);
+    assert_eq!(report.hotspot_count, 48);
     assert_eq!(report.asset_count, 18);
 
     let contract = WalkthroughContract::from_file(&repository.join(DEFAULT_CONTRACT_PATH))
@@ -323,7 +347,75 @@ fn accepts_a_hotspot_that_names_a_known_screen() {
     ]);
     let report = validate_documents(&contract, temporary.path())
         .expect("a hotspot that names a known screen should validate");
-    assert_eq!(report.hotspot_count, 1);
+    assert_eq!(report.hotspot_count, 3);
+}
+
+#[test]
+fn rejects_a_screen_unreachable_from_the_first_screen() {
+    let temporary = TemporaryDirectory::new("unreachable-screen");
+    let mut contract = base_contract(temporary.path());
+    contract["platforms"]["android"]["screens"][0]["hotspots"] = json!([]);
+    let result = validate_documents(&contract, temporary.path());
+    assert!(
+        matches!(
+            &result,
+            Err(WalkthroughError::UnreachableScreen { screen, .. }) if screen == "second"
+        ),
+        "expected an unreachable-screen failure, got {result:?}"
+    );
+}
+
+#[test]
+fn rejects_a_duplicate_hotspot_identifier() {
+    let temporary = TemporaryDirectory::new("duplicate-hotspot");
+    let mut contract = base_contract(temporary.path());
+    contract["platforms"]["android"]["screens"][0]["hotspots"] = json!([
+        {
+            "id": "tap-second",
+            "label": "Open the second screen",
+            "gesture": "tap",
+            "rect": { "top": 10, "left": 10, "width": 20, "height": 20 },
+            "next_screen": "second"
+        },
+        {
+            "id": "tap-second",
+            "label": "Open the second screen again",
+            "gesture": "swipe-up",
+            "rect": { "top": 40, "left": 10, "width": 20, "height": 20 },
+            "next_screen": "second"
+        }
+    ]);
+    let result = validate_documents(&contract, temporary.path());
+    assert!(
+        matches!(
+            &result,
+            Err(WalkthroughError::DuplicateHotspotId { hotspot, .. }) if hotspot == "tap-second"
+        ),
+        "expected a duplicate-hotspot failure, got {result:?}"
+    );
+}
+
+#[test]
+fn rejects_a_hotspot_with_an_empty_accessibility_label() {
+    let temporary = TemporaryDirectory::new("empty-hotspot-label");
+    let mut contract = base_contract(temporary.path());
+    contract["platforms"]["android"]["screens"][0]["hotspots"] = json!([
+        {
+            "id": "tap-second",
+            "label": "   ",
+            "gesture": "tap",
+            "rect": { "top": 10, "left": 10, "width": 20, "height": 20 },
+            "next_screen": "second"
+        }
+    ]);
+    let result = validate_documents(&contract, temporary.path());
+    assert!(
+        matches!(
+            &result,
+            Err(WalkthroughError::EmptyHotspotLabel { hotspot, .. }) if hotspot == "tap-second"
+        ),
+        "expected an empty-label failure, got {result:?}"
+    );
 }
 
 #[test]
