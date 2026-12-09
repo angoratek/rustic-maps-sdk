@@ -101,7 +101,7 @@ pub mod simulation;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod surface_view;
 
-pub use crate::camera::MapCamera;
+pub use crate::camera::{CameraInteraction, MapCamera};
 pub use crate::diagnostics::{DiagnosticSubscription, SdkDiagnosticEventListener};
 pub use crate::engines::{
     Diagnostics, OfflineManager, RegionDownloadProgressListener, RoutingEngine, SearchEngine,
@@ -116,8 +116,8 @@ pub use crate::instruction::{
     instruction_banner_text, instruction_display_text, instruction_speech_text,
 };
 pub use crate::navigation::{
-    NavigationListener, Navigator, Subscription, default_deviation_policy, default_reroute_policy,
-    default_step_advance_policy,
+    NavigationListener, NavigationRecorder, Navigator, Subscription, default_deviation_policy,
+    default_reroute_policy, default_step_advance_policy,
 };
 pub use crate::offline_routing::offline_route_from_archive_bytes;
 pub use crate::positioning::PositionController;
@@ -129,27 +129,28 @@ pub use crate::provider_contract_names::{
     provider_contract_from_registry_name, registry_name_for_provider_contract,
 };
 pub use crate::records::{
-    ActiveManeuverInstruction, AvoidOptions, BoundingBox, DeviationGradeKind, DeviationInfo,
-    DeviationPolicy, DeviationPolicyKind, DeviationStatusChange, DeviationStatusChangeKind,
-    DistanceMatrix, DistanceMatrixEntry, DistancePhrase, DistancePhraseKind, DistanceUnit,
-    EdgeInsets, ElevationPoint, FrameStatistics, GeocodeQuality, GeographicCoordinate,
-    LocationIndicatorState, LocationIndicatorStyle, LocationIndicatorVisualKind, LogEvent,
-    ManeuverInstructionText, ManeuverInstructionTextKind, MapOverlay, MapOverlayKind,
-    NavigationInstruction, NavigationLocationUpdate, NavigationPhase, NavigationPhaseChange,
-    NormalizedWorldCoordinate, OverlayColor, Place, PositionFix, PositionSourceError,
-    ProviderContract, ProviderFailureClassification, ProviderFailureDiagnostic,
-    ProviderRegistration, ProviderRequestTrace, ProviderVectorTileSource, RasterImageFormat,
-    RasterTileData, RasterTileResolution, RegionDefinition, RegionDownloadPhase,
-    RegionDownloadProgress, RegionRecord, RegionRemovalReport, ReroutePolicy, Route,
-    RouteCapabilities, RouteLeg, RouteOptions, RouteStep, RouteStepPosition, RouteStrategy,
-    ScreenPoint, SdkLogSeverity, SimulatedTripFix, SimulatedTripPace, SourceHeader,
-    SpeechInstruction, SpeechInstructionKind, StepAdvancePolicy, StepAdvancePolicyKind,
-    SurfaceHandle, TileCacheStatistics, TileCacheTerms, TileKey, TrafficFlowCacheStatistics,
-    TrafficFlowCongestionLevel, TrafficFlowData, TrafficIncident, TrafficIncidentSeverity,
-    TrafficIncidentType, TransportationMode, TripNavigationState, TripProgress, UnitSystem,
-    UpcomingManeuverInstruction, UrlTemplateRasterTileSource, UrlTemplateVectorTileSource,
-    VectorTileData, VectorTileEncoding, VectorTileSourceDescriptor, VectorTileSourceLayerCount,
-    VectorTileSourceStatus, ViewportSize,
+    ActiveManeuverInstruction, AvoidOptions, BoundingBox, CameraPose, CourseFiltering,
+    DeviationGradeKind, DeviationInfo, DeviationPolicy, DeviationPolicyKind, DeviationStatusChange,
+    DeviationStatusChangeKind, DistanceMatrix, DistanceMatrixEntry, DistancePhrase,
+    DistancePhraseKind, DistanceUnit, EdgeInsets, ElevationPoint, FrameStatistics, GeocodeQuality,
+    GeographicCoordinate, LocationIndicatorState, LocationIndicatorStyle,
+    LocationIndicatorVisualKind, LogEvent, ManeuverInstructionText, ManeuverInstructionTextKind,
+    MapOverlay, MapOverlayKind, NavigationInstruction, NavigationLocationUpdate, NavigationPhase,
+    NavigationPhaseChange, NavigationRecordedEvent, NavigationRecordedEventKind,
+    NavigationRecordingEntry, NormalizedWorldCoordinate, OverlayColor, Place, PositionFix,
+    PositionSourceError, ProviderContract, ProviderFailureClassification,
+    ProviderFailureDiagnostic, ProviderRegistration, ProviderRequestTrace,
+    ProviderVectorTileSource, RasterImageFormat, RasterTileData, RasterTileResolution,
+    RegionDefinition, RegionDownloadPhase, RegionDownloadProgress, RegionRecord,
+    RegionRemovalReport, ReroutePolicy, Route, RouteCapabilities, RouteLeg, RouteOptions,
+    RouteStep, RouteStepPosition, RouteStrategy, ScreenPoint, SdkLogSeverity, SimulatedTripFix,
+    SimulatedTripPace, SourceHeader, SpeechInstruction, SpeechInstructionKind, StepAdvancePolicy,
+    StepAdvancePolicyKind, SurfaceHandle, TileCacheStatistics, TileCacheTerms, TileKey,
+    TrafficFlowCacheStatistics, TrafficFlowCongestionLevel, TrafficFlowData, TrafficIncident,
+    TrafficIncidentSeverity, TrafficIncidentType, TransportationMode, TripNavigationState,
+    TripProgress, UnitSystem, UpcomingManeuverInstruction, UrlTemplateRasterTileSource,
+    UrlTemplateVectorTileSource, VectorTileData, VectorTileEncoding, VectorTileSourceDescriptor,
+    VectorTileSourceLayerCount, VectorTileSourceStatus, ViewportSize,
 };
 pub use crate::simulation::RouteSimulator;
 #[cfg(not(target_arch = "wasm32"))]

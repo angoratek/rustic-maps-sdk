@@ -333,6 +333,163 @@
   ],
   "interfaces": [
     {
+      "name": "CameraInteraction",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "start_pose",
+              "type": {
+                "kind": "record",
+                "name": "CameraPose"
+              },
+              "default": null
+            }
+          ],
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ],
+      "methods": [
+        {
+          "name": "pan_by_screen_pixels",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "delta_x_pixels",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            },
+            {
+              "name": "delta_y_pixels",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            },
+            {
+              "name": "viewport",
+              "type": {
+                "kind": "record",
+                "name": "ViewportSize"
+              },
+              "default": null
+            },
+            {
+              "name": "field_of_view_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "CameraPose"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "rotate_by_degrees_around_screen_point",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "delta_bearing_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            },
+            {
+              "name": "focal_point",
+              "type": {
+                "kind": "record",
+                "name": "ScreenPoint"
+              },
+              "default": null
+            },
+            {
+              "name": "viewport",
+              "type": {
+                "kind": "record",
+                "name": "ViewportSize"
+              },
+              "default": null
+            },
+            {
+              "name": "field_of_view_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "CameraPose"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "zoom_by_levels_around_screen_point",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "delta_zoom_levels",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            },
+            {
+              "name": "focal_point",
+              "type": {
+                "kind": "record",
+                "name": "ScreenPoint"
+              },
+              "default": null
+            },
+            {
+              "name": "viewport",
+              "type": {
+                "kind": "record",
+                "name": "ViewportSize"
+              },
+              "default": null
+            },
+            {
+              "name": "field_of_view_degrees",
+              "type": {
+                "kind": "float64"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "record",
+            "name": "CameraPose"
+          },
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        }
+      ]
+    },
+    {
       "name": "DiagnosticSubscription",
       "implementation": "struct",
       "constructors": [],
@@ -1937,6 +2094,59 @@
       ]
     },
     {
+      "name": "NavigationRecorder",
+      "implementation": "struct",
+      "constructors": [
+        {
+          "name": "new",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "capacity",
+              "type": {
+                "kind": "uint64"
+              },
+              "default": null
+            }
+          ],
+          "throws": null
+        }
+      ],
+      "methods": [
+        {
+          "name": "drain",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "sequence",
+            "inner_type": {
+              "kind": "record",
+              "name": "NavigationRecordingEntry"
+            }
+          },
+          "throws": null
+        },
+        {
+          "name": "entries_overwritten",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "uint64"
+          },
+          "throws": null
+        },
+        {
+          "name": "entry_count",
+          "is_async": false,
+          "arguments": [],
+          "returns": {
+            "kind": "uint64"
+          },
+          "throws": null
+        }
+      ]
+    },
+    {
       "name": "Navigator",
       "implementation": "struct",
       "constructors": [
@@ -2082,6 +2292,89 @@
               "type": {
                 "kind": "record",
                 "name": "StepAdvancePolicy"
+              },
+              "default": null
+            },
+            {
+              "name": "deviation_policy",
+              "type": {
+                "kind": "record",
+                "name": "DeviationPolicy"
+              },
+              "default": null
+            }
+          ],
+          "returns": null,
+          "throws": {
+            "kind": "enum",
+            "name": "SdkError"
+          }
+        },
+        {
+          "name": "start_navigation_recording",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "recorder",
+              "type": {
+                "kind": "object",
+                "name": "NavigationRecorder",
+                "implementation": "struct"
+              },
+              "default": null
+            }
+          ],
+          "returns": {
+            "kind": "object",
+            "name": "Subscription",
+            "implementation": "struct"
+          },
+          "throws": null
+        },
+        {
+          "name": "start_trip_with_arrival_policy",
+          "is_async": false,
+          "arguments": [
+            {
+              "name": "route",
+              "type": {
+                "kind": "record",
+                "name": "Route"
+              },
+              "default": null
+            },
+            {
+              "name": "unit_system",
+              "type": {
+                "kind": "enum",
+                "name": "UnitSystem"
+              },
+              "default": null
+            },
+            {
+              "name": "step_advance_policy",
+              "type": {
+                "kind": "record",
+                "name": "StepAdvancePolicy"
+              },
+              "default": null
+            },
+            {
+              "name": "arrival_step_advance_policy",
+              "type": {
+                "kind": "optional",
+                "inner_type": {
+                  "kind": "record",
+                  "name": "StepAdvancePolicy"
+                }
+              },
+              "default": null
+            },
+            {
+              "name": "course_filtering",
+              "type": {
+                "kind": "enum",
+                "name": "CourseFiltering"
               },
               "default": null
             },
@@ -3295,6 +3588,46 @@
       ]
     },
     {
+      "name": "CameraPose",
+      "fields": [
+        {
+          "name": "latitude_degrees",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "longitude_degrees",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "zoom_level",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "bearing_degrees",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        },
+        {
+          "name": "pitch_degrees",
+          "type": {
+            "kind": "float64"
+          },
+          "default": null
+        }
+      ]
+    },
+    {
       "name": "DeviationInfo",
       "fields": [
         {
@@ -3933,6 +4266,93 @@
             "inner_type": {
               "kind": "float64"
             }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "NavigationRecordedEvent",
+      "fields": [
+        {
+          "name": "event_kind",
+          "type": {
+            "kind": "enum",
+            "name": "NavigationRecordedEventKind"
+          },
+          "default": null
+        },
+        {
+          "name": "location_update",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "NavigationLocationUpdate"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "instruction",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "NavigationInstruction"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "deviation_status_change",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "record",
+              "name": "DeviationStatusChange"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "navigation_phase_change",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "enum",
+              "name": "NavigationPhaseChange"
+            }
+          },
+          "default": null
+        }
+      ]
+    },
+    {
+      "name": "NavigationRecordingEntry",
+      "fields": [
+        {
+          "name": "sequence_number",
+          "type": {
+            "kind": "uint64"
+          },
+          "default": null
+        },
+        {
+          "name": "recorded_at_seconds_since_epoch",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
+          "name": "event",
+          "type": {
+            "kind": "record",
+            "name": "NavigationRecordedEvent"
           },
           "default": null
         }
@@ -5241,6 +5661,16 @@
           "default": null
         },
         {
+          "name": "course_heading_degrees",
+          "type": {
+            "kind": "optional",
+            "inner_type": {
+              "kind": "float64"
+            }
+          },
+          "default": null
+        },
+        {
           "name": "deviation",
           "type": {
             "kind": "optional",
@@ -5763,6 +6193,19 @@
   ],
   "enums": [
     {
+      "name": "CourseFiltering",
+      "variants": [
+        {
+          "name": "Raw",
+          "fields": []
+        },
+        {
+          "name": "SnapToRoute",
+          "fields": []
+        }
+      ]
+    },
+    {
       "name": "DeviationGradeKind",
       "variants": [
         {
@@ -5961,6 +6404,27 @@
         },
         {
           "name": "Arrived",
+          "fields": []
+        }
+      ]
+    },
+    {
+      "name": "NavigationRecordedEventKind",
+      "variants": [
+        {
+          "name": "LocationUpdated",
+          "fields": []
+        },
+        {
+          "name": "InstructionDelivered",
+          "fields": []
+        },
+        {
+          "name": "DeviationStatusChanged",
+          "fields": []
+        },
+        {
+          "name": "PhaseChanged",
           "fields": []
         }
       ]

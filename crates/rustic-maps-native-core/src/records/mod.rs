@@ -9,6 +9,7 @@
 //! provider surface mirrors the `geospatial-types` provider enums and
 //! records under the same names.
 
+mod camera;
 mod diagnostics;
 mod geometry;
 mod navigation;
@@ -21,6 +22,7 @@ mod terrain;
 mod tiles;
 mod traffic;
 
+pub use camera::CameraPose;
 pub use diagnostics::{
     FrameStatistics, LogEvent, ProviderFailureClassification, ProviderFailureDiagnostic,
     ProviderRequestTrace, SdkLogSeverity, TileCacheStatistics, TileCacheTerms,
@@ -31,11 +33,12 @@ pub use geometry::{
     ViewportSize,
 };
 pub use navigation::{
-    ActiveManeuverInstruction, DeviationGradeKind, DeviationInfo, DeviationPolicy,
+    ActiveManeuverInstruction, CourseFiltering, DeviationGradeKind, DeviationInfo, DeviationPolicy,
     DeviationPolicyKind, DeviationStatusChange, DeviationStatusChangeKind, DistancePhrase,
     DistancePhraseKind, DistanceUnit, ManeuverInstructionText, ManeuverInstructionTextKind,
     NavigationInstruction, NavigationLocationUpdate, NavigationPhase, NavigationPhaseChange,
-    ReroutePolicy, RouteStepPosition, SimulatedTripFix, SimulatedTripPace, SpeechInstruction,
+    NavigationRecordedEvent, NavigationRecordedEventKind, NavigationRecordingEntry, ReroutePolicy,
+    RouteStepPosition, SimulatedTripFix, SimulatedTripPace, SpeechInstruction,
     SpeechInstructionKind, StepAdvancePolicy, StepAdvancePolicyKind, TripNavigationState,
     TripProgress, UpcomingManeuverInstruction,
 };

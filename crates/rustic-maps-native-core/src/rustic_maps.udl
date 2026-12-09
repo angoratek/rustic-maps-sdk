@@ -337,6 +337,70 @@ dictionary EdgeInsets {
     OfflineRoutingFailure(string detail);
 };
 
+/// A map camera pose as plain data: center, zoom level, bearing and pitch.
+dictionary CameraPose {
+    /// Center latitude in decimal degrees.
+    double latitude_degrees;
+    /// Center longitude in decimal degrees.
+    double longitude_degrees;
+    /// Zoom level, clamped to the valid range by the interaction.
+    double zoom_level;
+    /// Bearing in degrees clockwise from true north, wrapped into `[0, 360)`.
+    double bearing_degrees;
+    /// Pitch in degrees; zero is top-down, clamped to the valid range.
+    double pitch_degrees;
+};
+
+/// Gesture-delta camera interaction over one live pose: pans, zooms and
+/// rotates the pose and answers the adjusted pose, reusing the anchored
+/// camera's clamping and projection math.
+///
+/// Gesture recognition (pointer capture, momentum, pinch), delta shaping (for
+/// example wheel ticks to zoom levels), inertia after a gesture ends and any
+/// zoom-range policy beyond the camera's own clamp stay in your UI layer. Each
+/// call applies its delta to the interaction's current pose and makes the
+/// answer the new current pose, so repeated calls accumulate.
+interface CameraInteraction {
+    /// Builds the interaction at `start_pose`, validating the center and
+    /// clamping zoom and pitch, exactly like the `MapCamera` constructor.
+    ///
+    /// # Errors
+    /// Throws `InvalidCoordinateInput` when the center is not a valid
+    /// coordinate or when a numeric field is not finite.
+    [Throws=SdkError]
+    constructor(CameraPose start_pose);
+
+    /// Pans by a pointer travel of `delta_x_pixels` x `delta_y_pixels` (screen
+    /// pixels, x right / y down): the ground point the pointer just moved over
+    /// becomes the new camera center. Answers the pose unchanged when the
+    /// delta's ground ray misses the plane (above the horizon at steep pitch).
+    ///
+    /// # Errors
+    /// Throws `InvalidCoordinateInput` when the viewport extent is not
+    /// positive.
+    [Throws=SdkError]
+    CameraPose pan_by_screen_pixels(double delta_x_pixels, double delta_y_pixels, ViewportSize viewport, double field_of_view_degrees);
+
+    /// Zooms by `delta_zoom_levels` (levels; positive zooms in) keeping the
+    /// world point under `focal_point` fixed under it.
+    ///
+    /// # Errors
+    /// Throws `InvalidCoordinateInput` when the viewport extent is not
+    /// positive.
+    [Throws=SdkError]
+    CameraPose zoom_by_levels_around_screen_point(double delta_zoom_levels, ScreenPoint focal_point, ViewportSize viewport, double field_of_view_degrees);
+
+    /// Rotates the bearing by `delta_bearing_degrees` (degrees clockwise,
+    /// wrapping into `[0, 360)`) keeping the world point under `focal_point`
+    /// fixed under it.
+    ///
+    /// # Errors
+    /// Throws `InvalidCoordinateInput` when the viewport extent is not
+    /// positive.
+    [Throws=SdkError]
+    CameraPose rotate_by_degrees_around_screen_point(double delta_bearing_degrees, ScreenPoint focal_point, ViewportSize viewport, double field_of_view_degrees);
+};
+
 /// Anchored map camera: geographic center, zoom level, bearing and pitch. The
 /// ground point under the center always sits at the viewport center; zoom and
 /// pitch are clamped to their valid ranges and bearing wraps into
@@ -2178,6 +2242,35 @@ interface Subscription {
     void cancel();
 };
 
+/// Opt-in recorder for one navigation stream: the composed instructions, the
+/// deviation-status updates, the phase transitions and the raw fixes the
+/// controller delivered to the trip, kept in a bounded ring.
+///
+/// Attach a recorder with `Navigator::start_navigation_recording`; the
+/// subscription that call answers stops the recording when cancelled. The
+/// recorder never grows unbounded: once the ring is full the oldest entry is
+/// dropped and counted by `entries_overwritten`. Entries drained come back
+/// ordered by `sequence_number`.
+interface NavigationRecorder {
+    /// Builds a recorder holding at most `capacity` entries; zero is clamped
+    /// up to one.
+    ///
+    /// # Parameters
+    /// - `capacity` — maximum retained entries.
+    constructor(u64 capacity);
+
+    /// How many entries the ring currently holds.
+    u64 entry_count();
+
+    /// How many entries the ring has dropped over the recorder's lifetime to
+    /// keep its capacity.
+    u64 entries_overwritten();
+
+    /// Empties the ring and answers its entries in sequence order. The
+    /// recorder keeps recording into the emptied ring.
+    sequence<NavigationRecordingEntry> drain();
+};
+
 /// The navigation controller: starts and stops trips, accepts position fixes
 /// and reroutes, broadcasts every state change to the registered listeners,
 /// and answers read-only state and instruction queries. Obtain routes from
@@ -2223,6 +2316,41 @@ interface Navigator {
     /// recognize.
     [Throws=SdkError]
     void start_navigation(Route route, UnitSystem unit_system, StepAdvancePolicy step_advance_policy, DeviationPolicy deviation_policy);
+
+    /// Begins navigating `route` with an arrival-window advance policy and an
+    /// explicit course-reporting policy, replacing any active trip. This is
+    /// the additive sibling of `start_navigation`: that member keeps the
+    /// arrival-window policy absent (the ordinary step-advance policy applies
+    /// to every step) and reports the fix's raw course.
+    ///
+    /// The initial instruction payload is dispatched; no deviation or phase
+    /// transitions exist yet. A route without traversable steps represents an
+    /// already-arrived trip.
+    ///
+    /// # Parameters
+    /// - `route` — the route to navigate.
+    /// - `unit_system` — units used in composed instruction text.
+    /// - `step_advance_policy` — step-advance strategy and thresholds.
+    /// - `arrival_step_advance_policy` — the advance strategy consulted once
+    ///   the remaining step count enters the arrival window; null keeps
+    ///   `step_advance_policy` for every step.
+    /// - `course_filtering` — how each fix's reported course becomes the
+    ///   trip's reported course.
+    /// - `deviation_policy` — off-route detection thresholds.
+    ///
+    /// # Errors
+    /// Throws `InvalidNavigationInput` for policies with non-finite or negative
+    /// thresholds, or for a route whose step maneuver label the SDK does not
+    /// recognize.
+    [Throws=SdkError]
+    void start_trip_with_arrival_policy(
+        Route route,
+        UnitSystem unit_system,
+        StepAdvancePolicy step_advance_policy,
+        StepAdvancePolicy? arrival_step_advance_policy,
+        CourseFiltering course_filtering,
+        DeviationPolicy deviation_policy
+    );
 
     /// Delivers one position fix to the active trip; without an active trip the
     /// fix is dropped. Fixes without an accuracy report never trigger a step
@@ -2309,6 +2437,17 @@ interface Navigator {
     /// like a single-topic subscription).
     Subscription add_navigation_listener(NavigationListener listener);
 
+    /// Starts recording the navigation stream into `recorder`, including the
+    /// raw fixes delivered through `update_location`, and answers the
+    /// subscription that stops the recording when cancelled. Attaching the
+    /// same recorder twice creates two recording streams.
+    ///
+    /// The instructions, deviation-status and phase-change topics are
+    /// recorded; speech triggers are derived playback scheduling and are not
+    /// recorded. A fix delivered without an active trip never reaches the
+    /// reducer and is not recorded.
+    Subscription start_navigation_recording(NavigationRecorder recorder);
+
     /// Ends the active trip and clears the trip state: after this call
     /// `current_trip_state` and `current_instructions` answer null, and location
     /// updates, reroutes and reroute requests are dropped until
@@ -2351,6 +2490,19 @@ interface RouteSimulator {
     /// The fix at `elapsed_seconds` of simulated travel, clamped into
     /// `[0, total_duration_seconds()]`.
     SimulatedTripFix fix_at_elapsed_seconds(double elapsed_seconds);
+};
+
+/// How a trip reports its course.
+enum CourseFiltering {
+    /// The fix's reported course travels with the fix unchanged: trust in the
+    /// physical course overrides what the route line says (the escape hatch
+    /// for tunnels and canyons).
+    "Raw",
+    /// The reported course is snapped onto the route line's direction at the
+    /// user's projected position. Without a route line to trust the fix's own
+    /// course remains the fallback, and an unreported course retains the
+    /// trip's previous course.
+    "SnapToRoute",
 };
 
 /// High-level phase of a trip that has already been started. Rerouting is not a
@@ -2434,6 +2586,11 @@ dictionary TripNavigationState {
     /// Position snapped onto the current step's shape; null until the first
     /// location update has been processed.
     GeographicCoordinate? snapped_coordinate;
+    /// Effective direction of travel in degrees clockwise from true north,
+    /// after the trip's course-filtering policy is applied to each processed
+    /// fix; null until the first fix has been processed or while no course is
+    /// reported or retained.
+    double? course_heading_degrees;
     /// Active deviation, as judged by the deviation detector; a fully-off grade
     /// is set exactly while the phase is `OffRoute`, and a wrong-step
     /// (`OffStepOnRoute`) grade may be set while the phase stays `Navigating`.
@@ -2581,6 +2738,47 @@ enum NavigationPhaseChange {
     "RerouteApplied",
     /// The final step completed; the trip reached the arrived phase.
     "Arrived",
+};
+
+/// Which kind of navigation event one recording entry carries.
+enum NavigationRecordedEventKind {
+    /// A raw position fix reached the reducer.
+    "LocationUpdated",
+    /// The instructions topic delivered a composed instruction payload.
+    "InstructionDelivered",
+    /// The deviation topic delivered a judgment change.
+    "DeviationStatusChanged",
+    /// The phase topic delivered a one-shot transition.
+    "PhaseChanged",
+};
+
+/// One recorded navigation event: `event_kind` tags which payload field is set
+/// and exactly that field carries the value.
+dictionary NavigationRecordedEvent {
+    /// Which event this is (see `NavigationRecordedEventKind`).
+    NavigationRecordedEventKind event_kind;
+    /// The raw fix, set exactly on the location-updated kind.
+    NavigationLocationUpdate? location_update;
+    /// The composed instruction payload, set exactly on the
+    /// instruction-delivered kind.
+    NavigationInstruction? instruction;
+    /// The deviation-status change, set exactly on the
+    /// deviation-status-changed kind.
+    DeviationStatusChange? deviation_status_change;
+    /// The phase transition, set exactly on the phase-changed kind.
+    NavigationPhaseChange? navigation_phase_change;
+};
+
+/// One recorded item: its stream position, wall-clock instant and event.
+dictionary NavigationRecordingEntry {
+    /// Position of this entry in the recorder's stream, starting at zero and
+    /// strictly increasing across the recorder's lifetime.
+    u64 sequence_number;
+    /// Wall-clock instant of the recording in seconds since the Unix epoch, or
+    /// null when the platform clock cannot read it.
+    double? recorded_at_seconds_since_epoch;
+    /// The recorded payload.
+    NavigationRecordedEvent event;
 };
 
 /// One raw position fix delivered to the navigation controller.
