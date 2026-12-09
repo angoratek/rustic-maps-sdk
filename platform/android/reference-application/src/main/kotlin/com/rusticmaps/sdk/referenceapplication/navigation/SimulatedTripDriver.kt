@@ -12,8 +12,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.json.JSONException
 import org.json.JSONObject
-import uniffi.map_refapp_core.TraceCursor
-import uniffi.map_refapp_core.traceDispatchIntervalMilliseconds
 import uniffi.rustic_maps.BoundingBox
 import uniffi.rustic_maps.GeographicCoordinate
 import uniffi.rustic_maps.Navigator
@@ -27,7 +25,9 @@ import uniffi.rustic_maps.RouteSimulator
 import uniffi.rustic_maps.RouteStep
 import uniffi.rustic_maps.SimulatedTripPace
 import uniffi.rustic_maps.StepAdvancePolicy
+import uniffi.rustic_maps.TraceCursor
 import uniffi.rustic_maps.TripNavigationState
+import uniffi.rustic_maps.traceDispatchIntervalMilliseconds
 import uniffi.rustic_maps.UnitSystem
 import uniffi.rustic_maps.SdkException
 import uniffi.rustic_maps.defaultDeviationPolicy
@@ -587,7 +587,7 @@ class SimulatedTripDriver(
      * (the arrival presentation outlives the playback).
      */
     private suspend fun drivePlayback(trace: SimulatedTrace) {
-        val traceCursor = TraceCursor(trace.samples.size.toUInt())
+        val traceCursor = TraceCursor(trace.samples.size.toULong())
         var isFirstWalkFix = true
         while (currentCoroutineContext().isActive) {
             if (tripDeliveryFailure != null) {

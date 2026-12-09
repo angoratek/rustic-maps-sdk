@@ -102,6 +102,24 @@ the crate-owned runtime in `crates/rustic-maps-native-core/src/runtime.rs` using
 running". Locks stay short and never span an await, so every exported future stays
 `Send`.
 
+### Trace replay and the reference-app boundary
+
+The contract carries the recorded-trace shape, the forward-only cursor and the
+dispatch cadence, and `Navigator.start_trip_from_trace` replays a trace through
+the same location path as a live fix. The Android and iOS reference applications
+decode their bundled fixture into those records and drive the replay through the
+contract, so those shells share one cursor and one cadence rule.
+
+Two adjacent pieces deliberately stay in the reference-application crate. A
+shared application state machine would freeze screen flow, presentation state and
+platform lifecycle into the FFI version, although those differ per shell and no
+SDK consumer needs them; the React Native shell's replay driver is such a state
+machine, consuming the contract's navigation surface while keeping its playback
+state in the shell. The surface host owns window handles, GPU resources and the
+frame pump, which the contract cannot portably hold. Keeping both there, with
+each shell's tests covering them, leaves the contract surface at what every
+consumer shares.
+
 ## 4. The `MapView` surface and ownership model
 
 One object a developer holds per screen; engines hold the SDK root; the wasm harness
