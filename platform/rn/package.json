@@ -46,7 +46,7 @@
   },
   "dependencies": {
     "@ubjs/core": "0.31.0-6",
-    "@babel/runtime": "^7.29.15",
+    "@babel/runtime": "^7.29.17",
     "uniffi-bindgen-react-native": "0.31.0-6"
   },
   "peerDependencies": {
@@ -54,8 +54,8 @@
     "react-native": ">=0.88.0"
   },
   "devDependencies": {
-    "@types/react": "19.3.0",
-    "prettier": "3.10.1",
+    "@types/react": "19.3.3",
+    "prettier": "3.10.2",
     "react": "19.3.1",
     "react-native": "0.88.1",
     "typescript": "5.9.3"
