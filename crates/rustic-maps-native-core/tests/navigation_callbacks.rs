@@ -13,11 +13,12 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use rustic_maps::{
-    DeviationPolicy, DeviationPolicyKind, DeviationStatusChange, DeviationStatusChangeKind,
-    DistancePhraseKind, NavigationInstruction, NavigationListener, NavigationLocationUpdate,
-    NavigationPhase, NavigationPhaseChange, Navigator, Route, RouteLeg, RouteStep, SdkError,
-    SpeechInstruction, StepAdvancePolicy, StepAdvancePolicyKind, Subscription, UnitSystem,
-    default_deviation_policy, default_step_advance_policy,
+    CourseFiltering, DeviationPolicy, DeviationPolicyKind, DeviationStatusChange,
+    DeviationStatusChangeKind, DistancePhraseKind, NavigationInstruction, NavigationListener,
+    NavigationLocationUpdate, NavigationPhase, NavigationPhaseChange, NavigationRecordedEventKind,
+    NavigationRecorder, Navigator, Route, RouteLeg, RouteStep, SdkError, SpeechInstruction,
+    StepAdvancePolicy, StepAdvancePolicyKind, Subscription, UnitSystem, default_deviation_policy,
+    default_step_advance_policy,
 };
 use rustic_maps_navigation::{
     DEFAULT_DEVIATION_DISTANCE_THRESHOLD_METERS, DEFAULT_DISTANCE_FROM_STEP_THRESHOLD_METERS,
@@ -176,6 +177,37 @@ fn route_fix(east_meters: f64) -> NavigationLocationUpdate {
         horizontal_accuracy_meters: Some(TEST_ACCURACY_METERS),
         course_heading_degrees: None,
         timestamp_seconds: None,
+    }
+}
+
+/// A raw course of travel that deliberately disagrees with the eastward
+/// fixture route's bearing, so course filtering is observable.
+const RAW_FIX_COURSE_DEGREES: f64 = 200.0;
+/// The eastward fixture route line's bearing, in degrees.
+const EASTWARD_ROUTE_BEARING_DEGREES: f64 = 90.0;
+/// Tolerance for measured bearings, in degrees.
+const COURSE_TOLERANCE_DEGREES: f64 = 1e-6;
+/// Advance threshold shared by the ordinary policies of the arrival test, in
+/// meters: a fix within this distance of the current step's end advances.
+const ARRIVAL_TEST_ADVANCE_THRESHOLD_METERS: f64 = 10.0;
+
+/// A graded fix on the route line at `east_meters` reporting a course.
+fn route_fix_with_course(
+    east_meters: f64,
+    course_heading_degrees: f64,
+) -> NavigationLocationUpdate {
+    NavigationLocationUpdate {
+        course_heading_degrees: Some(course_heading_degrees),
+        ..route_fix(east_meters)
+    }
+}
+
+/// The policy record configuring eager advance at the given threshold.
+fn distance_to_end_of_step_policy(threshold_meters: f64) -> StepAdvancePolicy {
+    StepAdvancePolicy {
+        policy_kind: StepAdvancePolicyKind::DistanceToEndOfStep,
+        advance_threshold_meters: threshold_meters,
+        minimum_horizontal_accuracy_meters: TEST_ACCURACY_METERS,
     }
 }
 
@@ -405,6 +437,166 @@ fn walker_fixes_advance_through_the_route_and_arrive() {
         vec![NavigationPhaseChange::Arrived]
     );
     assert!(listener.deviation_changes.lock().unwrap().is_empty());
+}
+
+#[test]
+fn course_filtering_selects_the_reported_course() {
+    // The existing start member keeps raw reporting: the fix's own course
+    // travels unchanged.
+    let raw_controller = Navigator::new();
+    raw_controller
+        .start_navigation(
+            straight_route(),
+            UnitSystem::Metric,
+            default_step_advance_policy(),
+            default_deviation_policy(),
+        )
+        .expect("the fixture route and policies must start");
+    raw_controller.update_location(route_fix_with_course(50.0, RAW_FIX_COURSE_DEGREES));
+    let raw_course = raw_controller
+        .current_trip_state()
+        .and_then(|trip_state| trip_state.course_heading_degrees)
+        .expect("a processed fix reports its course");
+    assert!((raw_course - RAW_FIX_COURSE_DEGREES).abs() < COURSE_TOLERANCE_DEGREES);
+
+    // The additive start member accepts the snapping policy: the reported
+    // course is the route line's bearing at the snapped position.
+    let snapped_controller = Navigator::new();
+    snapped_controller
+        .start_trip_with_arrival_policy(
+            straight_route(),
+            UnitSystem::Metric,
+            default_step_advance_policy(),
+            None,
+            CourseFiltering::SnapToRoute,
+            default_deviation_policy(),
+        )
+        .expect("the fixture route and policies must start");
+    snapped_controller.update_location(route_fix_with_course(50.0, RAW_FIX_COURSE_DEGREES));
+    let snapped_course = snapped_controller
+        .current_trip_state()
+        .and_then(|trip_state| trip_state.course_heading_degrees)
+        .expect("a processed fix reports its course");
+    assert!((snapped_course - EASTWARD_ROUTE_BEARING_DEGREES).abs() < COURSE_TOLERANCE_DEGREES);
+}
+
+#[test]
+fn an_arrival_step_advance_policy_is_consulted_in_the_arrival_window() {
+    let walker_offsets_east_meters = [95.0, 195.0, 295.0];
+
+    // The ordinary policy takes the same walk through every step to arrival.
+    let ordinary_controller = Navigator::new();
+    ordinary_controller
+        .start_navigation(
+            straight_route(),
+            UnitSystem::Metric,
+            distance_to_end_of_step_policy(ARRIVAL_TEST_ADVANCE_THRESHOLD_METERS),
+            default_deviation_policy(),
+        )
+        .expect("the fixture route and policies must start");
+    for east_meters in walker_offsets_east_meters {
+        ordinary_controller.update_location(route_fix(east_meters));
+    }
+    let ordinary_state = ordinary_controller
+        .current_trip_state()
+        .expect("the walked trip reports its state");
+    assert_eq!(ordinary_state.phase, NavigationPhase::Arrived);
+
+    // A manual arrival policy holds once the remaining step count enters the
+    // arrival window: the first advance happened under the ordinary policy,
+    // and every later hop is the arrival policy's manual verdict.
+    let arrival_policy_controller = Navigator::new();
+    arrival_policy_controller
+        .start_trip_with_arrival_policy(
+            straight_route(),
+            UnitSystem::Metric,
+            distance_to_end_of_step_policy(ARRIVAL_TEST_ADVANCE_THRESHOLD_METERS),
+            Some(manual_step_advance_policy()),
+            CourseFiltering::Raw,
+            default_deviation_policy(),
+        )
+        .expect("the fixture route and policies must start");
+    for east_meters in walker_offsets_east_meters {
+        arrival_policy_controller.update_location(route_fix(east_meters));
+    }
+    let held_state = arrival_policy_controller
+        .current_trip_state()
+        .expect("the walked trip reports its state");
+    assert_eq!(held_state.phase, NavigationPhase::Navigating);
+    assert_eq!(held_state.current_step_position, 1);
+}
+
+#[test]
+fn a_started_recording_captures_fixes_instructions_and_stops_on_cancel() {
+    let controller = Navigator::new();
+    let recorder = Arc::new(NavigationRecorder::new(16));
+    let recording = controller.start_navigation_recording(Arc::clone(&recorder));
+    controller
+        .start_navigation(
+            straight_route(),
+            UnitSystem::Metric,
+            default_step_advance_policy(),
+            default_deviation_policy(),
+        )
+        .expect("the fixture route and policies must start");
+    controller.update_location(route_fix(50.0));
+
+    let entries = recorder.drain();
+    let recorded_event_kinds = entries
+        .iter()
+        .map(|entry| entry.event.event_kind)
+        .collect::<Vec<_>>();
+    assert_eq!(
+        recorded_event_kinds,
+        vec![
+            NavigationRecordedEventKind::InstructionDelivered,
+            NavigationRecordedEventKind::LocationUpdated,
+            NavigationRecordedEventKind::InstructionDelivered,
+        ]
+    );
+    assert_eq!(entries[0].sequence_number, 0);
+    assert!(
+        entries
+            .windows(2)
+            .all(|pair| pair[1].sequence_number == pair[0].sequence_number + 1)
+    );
+    assert!(entries[0].event.instruction.is_some());
+    assert!(entries[1].event.location_update.is_some());
+    assert_eq!(recorder.entry_count(), 0);
+
+    // Cancelling the subscription detaches the recorder: later fixes and
+    // dispatches are not recorded.
+    recording.cancel();
+    controller.update_location(route_fix(60.0));
+    assert!(recorder.drain().is_empty());
+}
+
+#[test]
+fn a_recorder_ring_drops_its_oldest_entry_and_counts_the_overwrites() {
+    let controller = Navigator::new();
+    let recorder = Arc::new(NavigationRecorder::new(1));
+    let _recording = controller.start_navigation_recording(Arc::clone(&recorder));
+    controller
+        .start_navigation(
+            straight_route(),
+            UnitSystem::Metric,
+            default_step_advance_policy(),
+            default_deviation_policy(),
+        )
+        .expect("the fixture route and policies must start");
+    controller.update_location(route_fix(50.0));
+
+    // Three events reached the one-entry ring: the trip-start instruction,
+    // the fix and the update's instruction.
+    assert_eq!(recorder.entry_count(), 1);
+    assert_eq!(recorder.entries_overwritten(), 2);
+    let entries = recorder.drain();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].sequence_number, 2);
+    assert_eq!(
+        entries[0].event.event_kind,
+        NavigationRecordedEventKind::InstructionDelivered
+    );
 }
 
 #[test]

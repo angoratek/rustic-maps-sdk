@@ -209,6 +209,11 @@ pub struct TripNavigationState {
     /// Position snapped onto the current step's shape; `None` until the first
     /// location update has been processed.
     pub snapped_coordinate: Option<GeographicCoordinate>,
+    /// Effective direction of travel in degrees clockwise from true north,
+    /// after the trip's course-filtering policy is applied to each processed
+    /// fix; `None` until the first fix has been processed or while no course
+    /// is reported or retained.
+    pub course_heading_degrees: Option<f64>,
     /// Active deviation, as judged by the deviation detector. Set exactly
     /// while the phase is `OffRoute`.
     pub deviation: Option<DeviationInfo>,
@@ -243,6 +248,7 @@ impl TripNavigationState {
                 .snapped_coordinate
                 .as_ref()
                 .map(GeographicCoordinate::from_native_coordinate),
+            course_heading_degrees: native_trip_navigation_state.course_heading_degrees,
             deviation: native_trip_navigation_state
                 .deviation
                 .as_ref()
@@ -599,6 +605,158 @@ impl NavigationLocationUpdate {
             horizontal_accuracy_meters: self.horizontal_accuracy_meters,
             course_heading_degrees: self.course_heading_degrees,
             timestamp_seconds: self.timestamp_seconds,
+        }
+    }
+
+    /// Builds the mirror record from the native fix record.
+    pub(crate) fn from_native_location_update(
+        native_location_update: &rustic_maps_navigation::NavigationLocationUpdate,
+    ) -> Self {
+        Self {
+            coordinate: GeographicCoordinate::from_native_coordinate(
+                &native_location_update.coordinate,
+            ),
+            horizontal_accuracy_meters: native_location_update.horizontal_accuracy_meters,
+            course_heading_degrees: native_location_update.course_heading_degrees,
+            timestamp_seconds: native_location_update.timestamp_seconds,
+        }
+    }
+}
+
+/// Which kind of navigation event one recording entry carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum NavigationRecordedEventKind {
+    /// A raw position fix reached the reducer.
+    LocationUpdated,
+    /// The instructions topic delivered a composed instruction payload.
+    InstructionDelivered,
+    /// The deviation topic delivered a judgment change.
+    DeviationStatusChanged,
+    /// The phase topic delivered a one-shot transition.
+    PhaseChanged,
+}
+
+/// One recorded navigation event: the kind tags which payload field is set and
+/// exactly that field carries the value.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NavigationRecordedEvent {
+    /// Which event this is (see [`NavigationRecordedEventKind`]).
+    pub event_kind: NavigationRecordedEventKind,
+    /// The raw fix, set exactly on the location-updated kind.
+    pub location_update: Option<NavigationLocationUpdate>,
+    /// The composed instruction payload, set exactly on the
+    /// instruction-delivered kind.
+    pub instruction: Option<NavigationInstruction>,
+    /// The deviation-status change, set exactly on the
+    /// deviation-status-changed kind.
+    pub deviation_status_change: Option<DeviationStatusChange>,
+    /// The phase transition, set exactly on the phase-changed kind.
+    pub navigation_phase_change: Option<NavigationPhaseChange>,
+}
+
+impl NavigationRecordedEvent {
+    /// Builds the mirror record from one native recorded event.
+    pub(crate) fn from_native_recorded_event(
+        native_recorded_event: &rustic_maps_navigation::NavigationRecordedEvent,
+    ) -> Self {
+        match native_recorded_event {
+            rustic_maps_navigation::NavigationRecordedEvent::LocationUpdated(location_update) => {
+                Self {
+                    event_kind: NavigationRecordedEventKind::LocationUpdated,
+                    location_update: Some(NavigationLocationUpdate::from_native_location_update(
+                        location_update,
+                    )),
+                    instruction: None,
+                    deviation_status_change: None,
+                    navigation_phase_change: None,
+                }
+            }
+            rustic_maps_navigation::NavigationRecordedEvent::InstructionDelivered(instruction) => {
+                Self {
+                    event_kind: NavigationRecordedEventKind::InstructionDelivered,
+                    location_update: None,
+                    instruction: Some(NavigationInstruction::from_native_navigation_instruction(
+                        instruction,
+                    )),
+                    deviation_status_change: None,
+                    navigation_phase_change: None,
+                }
+            }
+            rustic_maps_navigation::NavigationRecordedEvent::DeviationStatusChanged(
+                deviation_status_change,
+            ) => Self {
+                event_kind: NavigationRecordedEventKind::DeviationStatusChanged,
+                location_update: None,
+                instruction: None,
+                deviation_status_change: Some(
+                    DeviationStatusChange::from_native_deviation_status_change(
+                        deviation_status_change,
+                    ),
+                ),
+                navigation_phase_change: None,
+            },
+            rustic_maps_navigation::NavigationRecordedEvent::PhaseChanged(
+                navigation_phase_change,
+            ) => Self {
+                event_kind: NavigationRecordedEventKind::PhaseChanged,
+                location_update: None,
+                instruction: None,
+                deviation_status_change: None,
+                navigation_phase_change: Some(
+                    NavigationPhaseChange::from_native_navigation_phase_change(
+                        navigation_phase_change,
+                    ),
+                ),
+            },
+        }
+    }
+}
+
+/// One recorded item: its stream position, wall-clock instant and event,
+/// ordered by `sequence_number`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NavigationRecordingEntry {
+    /// Position of this entry in the recorder's stream, starting at zero and
+    /// strictly increasing across the recorder's lifetime.
+    pub sequence_number: u64,
+    /// Wall-clock instant of the recording in seconds since the Unix epoch, or
+    /// `None` when the platform clock cannot read it.
+    pub recorded_at_seconds_since_epoch: Option<f64>,
+    /// The recorded payload.
+    pub event: NavigationRecordedEvent,
+}
+
+impl NavigationRecordingEntry {
+    /// Builds the mirror record from one native recording entry.
+    pub(crate) fn from_native_recording_entry(
+        native_recording_entry: &rustic_maps_navigation::NavigationRecordingEntry,
+    ) -> Self {
+        Self {
+            sequence_number: native_recording_entry.sequence_number,
+            recorded_at_seconds_since_epoch: native_recording_entry.recorded_at_seconds_since_epoch,
+            event: NavigationRecordedEvent::from_native_recorded_event(
+                &native_recording_entry.event,
+            ),
+        }
+    }
+}
+
+/// How a trip reports its course.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CourseFiltering {
+    /// The fix's reported course travels with the fix unchanged.
+    Raw,
+    /// The reported course is snapped onto the route line's direction at the
+    /// user's projected position.
+    SnapToRoute,
+}
+
+impl CourseFiltering {
+    /// Maps the binding policy onto the native course-filtering policy.
+    pub(crate) fn to_native_course_filtering(self) -> rustic_maps_navigation::CourseFiltering {
+        match self {
+            Self::Raw => rustic_maps_navigation::CourseFiltering::Raw,
+            Self::SnapToRoute => rustic_maps_navigation::CourseFiltering::SnapToRoute,
         }
     }
 }

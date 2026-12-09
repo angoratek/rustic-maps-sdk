@@ -2,15 +2,15 @@
 //! validation the core leaves to callers happens on every binding call, so
 //! the binding surface can only ever receive validated camera state.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use rustic_maps_rendering::CameraInteraction;
+use rustic_maps_rendering::CameraInteraction as NativeCameraInteraction;
 use rustic_maps_rendering::MapCamera as NativeMapCamera;
 
 use crate::error::SdkError;
 use crate::projection::{validated_bounding_box, validated_coordinate, validated_viewport_pixels};
 use crate::records::{
-    BoundingBox, EdgeInsets, GeographicCoordinate, ScreenPoint, TileKey, ViewportSize,
+    BoundingBox, CameraPose, EdgeInsets, GeographicCoordinate, ScreenPoint, TileKey, ViewportSize,
 };
 
 /// Anchored map camera (geographic center, zoom, bearing, pitch) mirroring the
@@ -283,15 +283,106 @@ impl MapCamera {
     }
 }
 
+/// Gesture-delta camera interaction over one live pose: the interaction owns
+/// the current pose, applies each delta to it, and makes the answer the new
+/// current pose.
+///
+/// Gesture recognition, delta shaping and inertia stay in the platform UI
+/// layer. The math is the anchored camera's own, so a pose answered here
+/// matches the one the `MapCamera` methods would answer for the same delta.
+pub struct CameraInteraction {
+    /// The live pose. The lock is held only across one adjustment, never
+    /// across a caller callback.
+    current_camera: Mutex<MapCamera>,
+}
+
+impl CameraInteraction {
+    /// Builds the interaction at `start_pose`, validating the center and
+    /// clamping zoom and pitch exactly like the map camera constructor.
+    pub fn new(start_pose: CameraPose) -> Result<Self, SdkError> {
+        Ok(Self {
+            current_camera: Mutex::new(start_pose.into_map_camera()?),
+        })
+    }
+
+    /// Pans by a pointer travel and answers the adjusted pose.
+    pub fn pan_by_screen_pixels(
+        &self,
+        delta_x_pixels: f64,
+        delta_y_pixels: f64,
+        viewport: ViewportSize,
+        field_of_view_degrees: f64,
+    ) -> Result<CameraPose, SdkError> {
+        let mut current_camera = crate::panic_boundary::state_lock_guard(
+            &self.current_camera,
+            "the camera interaction's current pose",
+        );
+        let panned_camera = current_camera.pan_by_screen_pixels(
+            delta_x_pixels,
+            delta_y_pixels,
+            viewport,
+            field_of_view_degrees,
+        )?;
+        *current_camera = *panned_camera;
+        Ok(CameraPose::from_map_camera(&current_camera))
+    }
+
+    /// Zooms around a focal pixel and answers the adjusted pose.
+    pub fn zoom_by_levels_around_screen_point(
+        &self,
+        delta_zoom_levels: f64,
+        focal_point: ScreenPoint,
+        viewport: ViewportSize,
+        field_of_view_degrees: f64,
+    ) -> Result<CameraPose, SdkError> {
+        let mut current_camera = crate::panic_boundary::state_lock_guard(
+            &self.current_camera,
+            "the camera interaction's current pose",
+        );
+        let zoomed_camera = current_camera.zoom_by_levels_around_screen_point(
+            delta_zoom_levels,
+            focal_point,
+            viewport,
+            field_of_view_degrees,
+        )?;
+        *current_camera = *zoomed_camera;
+        Ok(CameraPose::from_map_camera(&current_camera))
+    }
+
+    /// Rotates around a focal pixel and answers the adjusted pose.
+    pub fn rotate_by_degrees_around_screen_point(
+        &self,
+        delta_bearing_degrees: f64,
+        focal_point: ScreenPoint,
+        viewport: ViewportSize,
+        field_of_view_degrees: f64,
+    ) -> Result<CameraPose, SdkError> {
+        let mut current_camera = crate::panic_boundary::state_lock_guard(
+            &self.current_camera,
+            "the camera interaction's current pose",
+        );
+        let rotated_camera = current_camera.rotate_by_degrees_around_screen_point(
+            delta_bearing_degrees,
+            focal_point,
+            viewport,
+            field_of_view_degrees,
+        )?;
+        *current_camera = *rotated_camera;
+        Ok(CameraPose::from_map_camera(&current_camera))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
 
-    use super::{MapCamera, ViewportSize};
+    use super::{CameraInteraction, MapCamera, ViewportSize};
     use crate::SDK_COMPILED_VERSION;
     use crate::error::SdkError;
     use crate::get_sdk_compiled_version;
-    use crate::records::{BoundingBox, EdgeInsets, GeographicCoordinate, ScreenPoint, TileKey};
+    use crate::records::{
+        BoundingBox, CameraPose, EdgeInsets, GeographicCoordinate, ScreenPoint, TileKey,
+    };
     use rustic_maps_test_support::{
         SACRAMENTO_LATITUDE_DEGREES as SACRAMENTO_LATITUDE,
         SACRAMENTO_LONGITUDE_DEGREES as SACRAMENTO_LONGITUDE, SACRAMENTO_TILE_X, SACRAMENTO_TILE_Y,
@@ -335,6 +426,18 @@ mod tests {
     /// Verbatim detail the interpolation rejects a non-finite fraction with.
     const NON_FINITE_INTERPOLATION_FRACTION_DETAIL: &str =
         "the camera interpolation fraction must be finite";
+    /// Field of view the camera-interaction tests adjust under, in degrees.
+    const INTERACTION_FIELD_OF_VIEW_DEGREES: f64 = 1.0;
+    /// Horizontal pan delta the interaction comparison drives, in pixels.
+    const INTERACTION_PAN_DELTA_X_PIXELS: f64 = 25.0;
+    /// Vertical pan delta the interaction comparison drives, in pixels.
+    const INTERACTION_PAN_DELTA_Y_PIXELS: f64 = -15.0;
+    /// Zoom delta the interaction comparison drives, in levels.
+    const INTERACTION_ZOOM_DELTA_LEVELS: f64 = 1.5;
+    /// Bearing delta the interaction comparison drives, in degrees.
+    const INTERACTION_ROTATION_DELTA_DEGREES: f64 = 15.0;
+    /// Tolerance for pose fields compared by value.
+    const INTERACTION_POSE_TOLERANCE: f64 = 1e-9;
 
     fn coordinate(latitude: f64, longitude: f64) -> GeographicCoordinate {
         GeographicCoordinate {
@@ -887,5 +990,130 @@ mod tests {
     fn compiled_version_matches_cargo_package_version() {
         assert!(get_sdk_compiled_version() == crate::SDK_COMPILED_VERSION);
         assert!(!SDK_COMPILED_VERSION.trim().is_empty());
+    }
+
+    /// Asserts one interaction answer matches the comparison camera's
+    /// readback field for field.
+    fn assert_pose_matches_camera(pose: CameraPose, camera: &MapCamera) {
+        let center = camera.center();
+        assert!((pose.latitude_degrees - center.latitude).abs() < INTERACTION_POSE_TOLERANCE);
+        assert!((pose.longitude_degrees - center.longitude).abs() < INTERACTION_POSE_TOLERANCE);
+        assert!((pose.zoom_level - camera.zoom_level()).abs() < INTERACTION_POSE_TOLERANCE);
+        assert!(
+            (pose.bearing_degrees - camera.bearing_degrees()).abs() < INTERACTION_POSE_TOLERANCE
+        );
+        assert!((pose.pitch_degrees - camera.pitch_degrees()).abs() < INTERACTION_POSE_TOLERANCE);
+    }
+
+    fn interaction_start_pose() -> CameraPose {
+        CameraPose {
+            latitude_degrees: camera_center().latitude,
+            longitude_degrees: camera_center().longitude,
+            zoom_level: 10.0,
+            bearing_degrees: 30.0,
+            pitch_degrees: 10.0,
+        }
+    }
+
+    #[test]
+    fn camera_interaction_answers_the_camera_methods_over_the_same_deltas() {
+        let start_pose = interaction_start_pose();
+        let interaction = CameraInteraction::new(start_pose).expect("the start pose is valid");
+        let mut comparison_camera = MapCamera::new(
+            camera_center(),
+            start_pose.zoom_level,
+            start_pose.bearing_degrees,
+            start_pose.pitch_degrees,
+        )
+        .expect("the start pose is valid");
+        let focal_point = ScreenPoint {
+            x: VIEWPORT_WIDTH_PIXELS / 2.0,
+            y: VIEWPORT_HEIGHT_PIXELS / 2.0,
+        };
+
+        let panned_pose = interaction
+            .pan_by_screen_pixels(
+                INTERACTION_PAN_DELTA_X_PIXELS,
+                INTERACTION_PAN_DELTA_Y_PIXELS,
+                viewport(),
+                INTERACTION_FIELD_OF_VIEW_DEGREES,
+            )
+            .expect("the viewport is usable");
+        comparison_camera = *comparison_camera
+            .pan_by_screen_pixels(
+                INTERACTION_PAN_DELTA_X_PIXELS,
+                INTERACTION_PAN_DELTA_Y_PIXELS,
+                viewport(),
+                INTERACTION_FIELD_OF_VIEW_DEGREES,
+            )
+            .expect("the viewport is usable");
+        assert_pose_matches_camera(panned_pose, &comparison_camera);
+
+        // The interaction owns the adjusted pose: the next delta starts from
+        // the answer, exactly like the comparison camera's own carry-over.
+        let zoomed_pose = interaction
+            .zoom_by_levels_around_screen_point(
+                INTERACTION_ZOOM_DELTA_LEVELS,
+                focal_point,
+                viewport(),
+                INTERACTION_FIELD_OF_VIEW_DEGREES,
+            )
+            .expect("the viewport is usable");
+        comparison_camera = *comparison_camera
+            .zoom_by_levels_around_screen_point(
+                INTERACTION_ZOOM_DELTA_LEVELS,
+                focal_point,
+                viewport(),
+                INTERACTION_FIELD_OF_VIEW_DEGREES,
+            )
+            .expect("the viewport is usable");
+        assert_pose_matches_camera(zoomed_pose, &comparison_camera);
+
+        let rotated_pose = interaction
+            .rotate_by_degrees_around_screen_point(
+                INTERACTION_ROTATION_DELTA_DEGREES,
+                focal_point,
+                viewport(),
+                INTERACTION_FIELD_OF_VIEW_DEGREES,
+            )
+            .expect("the viewport is usable");
+        comparison_camera = *comparison_camera
+            .rotate_by_degrees_around_screen_point(
+                INTERACTION_ROTATION_DELTA_DEGREES,
+                focal_point,
+                viewport(),
+                INTERACTION_FIELD_OF_VIEW_DEGREES,
+            )
+            .expect("the viewport is usable");
+        assert_pose_matches_camera(rotated_pose, &comparison_camera);
+    }
+
+    #[test]
+    fn camera_interaction_validates_and_clamps_its_start_pose() {
+        let invalid_center_pose = CameraPose {
+            latitude_degrees: 91.0,
+            ..interaction_start_pose()
+        };
+        assert!(matches!(
+            CameraInteraction::new(invalid_center_pose),
+            Err(SdkError::InvalidCoordinateInput { .. })
+        ));
+
+        // The start pose is clamped and wrapped exactly like the camera
+        // constructor: zoom 90 clamps to the ceiling, bearing -700 wraps to
+        // 20 and pitch 200 clamps to the tilt limit.
+        let extreme_pose = CameraPose {
+            zoom_level: 90.0,
+            bearing_degrees: -700.0,
+            pitch_degrees: 200.0,
+            ..interaction_start_pose()
+        };
+        let interaction = CameraInteraction::new(extreme_pose).expect("the center is canonical");
+        let answered_pose = interaction
+            .pan_by_screen_pixels(0.0, 0.0, viewport(), INTERACTION_FIELD_OF_VIEW_DEGREES)
+            .expect("the viewport is usable");
+        let reference_camera =
+            MapCamera::new(camera_center(), 90.0, -700.0, 200.0).expect("the center is canonical");
+        assert_pose_matches_camera(answered_pose, &reference_camera);
     }
 }

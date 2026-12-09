@@ -44,6 +44,7 @@
 //! event yet, and the `Manual` step-advance policy consequently cannot be
 //! driven across this surface.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use web_time::Instant;
 
@@ -164,6 +165,10 @@ pub struct Subscription {
     /// The native handles this binding owns: exactly one for a single-topic
     /// subscription, all four topics for a composite listener subscription.
     subscriptions: Vec<TopicSubscription>,
+    /// Binding-owned cleanup beyond the topic handles, run on every `cancel`
+    /// (for example detaching a recorder from the fix-forwarding list). It
+    /// must be idempotent.
+    on_cancel: Option<Box<dyn Fn() + Send + Sync>>,
 }
 
 impl Subscription {
@@ -171,12 +176,27 @@ impl Subscription {
     pub(crate) fn new(subscription: TopicSubscription) -> Self {
         Self {
             subscriptions: vec![subscription],
+            on_cancel: None,
         }
     }
 
     /// Wraps the four native handles of a composite listener subscription.
     pub(crate) fn composite(subscriptions: Vec<TopicSubscription>) -> Self {
-        Self { subscriptions }
+        Self {
+            subscriptions,
+            on_cancel: None,
+        }
+    }
+
+    /// Wraps a subscription with binding-owned cleanup run on cancel.
+    pub(crate) fn with_cleanup(
+        subscriptions: Vec<TopicSubscription>,
+        on_cancel: impl Fn() + Send + Sync + 'static,
+    ) -> Self {
+        Self {
+            subscriptions,
+            on_cancel: Some(Box::new(on_cancel)),
+        }
     }
 
     /// Cancels every subscription this handle owns: the listener stops
@@ -186,6 +206,9 @@ impl Subscription {
         for subscription in &self.subscriptions {
             subscription.cancel();
         }
+        if let Some(on_cancel) = &self.on_cancel {
+            on_cancel();
+        }
     }
 }
 
@@ -194,6 +217,53 @@ impl Subscription {
 struct ActiveTrip {
     session: rustic_maps_navigation::NavigationSession,
     unit_system: UnitSystem,
+}
+
+/// One recorder attached to the controller's navigation stream, with the
+/// identity its subscription uses to detach it.
+struct RecordingAttachment {
+    identity: u64,
+    recorder: rustic_maps_navigation::NavigationRecorder,
+}
+
+/// Opt-in recorder for one navigation stream: a bounded ring over the
+/// composed instructions, deviation-status updates, phase transitions and raw
+/// fixes the controller delivers. See the UDL interface description for the
+/// attach, stop and drain lifecycle.
+pub struct NavigationRecorder {
+    native_recorder: rustic_maps_navigation::NavigationRecorder,
+}
+
+impl NavigationRecorder {
+    /// Builds a recorder holding at most `capacity` entries; zero is clamped
+    /// up to one.
+    pub fn new(capacity: u64) -> Self {
+        Self {
+            native_recorder: rustic_maps_navigation::NavigationRecorder::with_capacity(
+                usize::try_from(capacity).unwrap_or(usize::MAX),
+            ),
+        }
+    }
+
+    /// How many entries the ring currently holds.
+    pub fn entry_count(&self) -> u64 {
+        self.native_recorder.entry_count() as u64
+    }
+
+    /// How many entries the ring has dropped over the recorder's lifetime to
+    /// keep its capacity.
+    pub fn entries_overwritten(&self) -> u64 {
+        self.native_recorder.entries_overwritten()
+    }
+
+    /// Empties the ring and answers its entries in sequence order.
+    pub fn drain(&self) -> Vec<crate::records::NavigationRecordingEntry> {
+        self.native_recorder
+            .drain()
+            .iter()
+            .map(crate::records::NavigationRecordingEntry::from_native_recording_entry)
+            .collect()
+    }
 }
 
 /// The exported navigation controller: drives the native reducer's session,
@@ -220,6 +290,14 @@ pub struct Navigator {
     /// active-trip lock and never across a broadcaster dispatch or a
     /// listener callback.
     reroute_gate: Mutex<RerouteRecalculationGate>,
+    /// The recorders attached to the controller's navigation stream. The
+    /// shared handle lets a cancelled recording subscription detach itself;
+    /// the lock is held only over a snapshot, a push or a removal, never
+    /// across a dispatch or a recorder method.
+    recordings: Arc<Mutex<Vec<RecordingAttachment>>>,
+    /// The next recording attachment's identity, so each subscription detaches
+    /// exactly its own recorder even when one recorder is attached twice.
+    next_recording_identity: AtomicU64,
 }
 
 impl Navigator {
@@ -231,6 +309,8 @@ impl Navigator {
             broadcaster: NavigationStateBroadcaster::new(),
             speech_planner: Mutex::new(SpeechInstructionPlanner::new()),
             reroute_gate: Mutex::new(RerouteRecalculationGate::new()),
+            recordings: Arc::new(Mutex::new(Vec::new())),
+            next_recording_identity: AtomicU64::new(0),
         }
     }
 }
@@ -312,6 +392,46 @@ impl Navigator {
                 .subscribe_to_speech_utterances(native_listener),
         ];
         Arc::new(Subscription::composite(subscriptions))
+    }
+
+    /// Starts recording the navigation stream into `recorder`, including the
+    /// raw fixes delivered through `update_location`, and answers the
+    /// subscription that stops the recording when cancelled. Attaching the
+    /// same recorder twice creates two recording streams.
+    pub fn start_navigation_recording(
+        &self,
+        recorder: Arc<NavigationRecorder>,
+    ) -> Arc<Subscription> {
+        let identity = self.next_recording_identity.fetch_add(1, Ordering::Relaxed);
+        let native_recorder = recorder.native_recorder.clone();
+        let native_listener: Arc<dyn rustic_maps_navigation::NavigationStateChangeListener> =
+            Arc::new(native_recorder.clone());
+        let subscriptions = vec![
+            self.broadcaster
+                .subscribe_to_navigation_instructions(Arc::clone(&native_listener)),
+            self.broadcaster
+                .subscribe_to_deviation_status(Arc::clone(&native_listener)),
+            self.broadcaster.subscribe_to_phase_changes(native_listener),
+        ];
+        let recordings = Arc::clone(&self.recordings);
+        crate::panic_boundary::state_lock_guard(
+            &recordings,
+            "the navigation controller's recordings",
+        )
+        .push(RecordingAttachment {
+            identity,
+            recorder: native_recorder,
+        });
+        // Cancelling the subscription detaches the recorder from the
+        // fix-forwarding list as well as unsubscribing it from the topics;
+        // the detach is idempotent, so a second cancel is a no-op.
+        Arc::new(Subscription::with_cleanup(subscriptions, move || {
+            crate::panic_boundary::state_lock_guard(
+                &recordings,
+                "the navigation controller's recordings",
+            )
+            .retain(|attachment| attachment.identity != identity);
+        }))
     }
 
     /// Evaluates the active trip's speech-trigger policy over one dispatch's
@@ -448,7 +568,57 @@ impl Navigator {
         step_advance_policy: StepAdvancePolicy,
         deviation_policy: DeviationPolicy,
     ) -> Result<(), SdkError> {
+        self.start_navigation_with_policies(
+            route,
+            unit_system,
+            step_advance_policy,
+            None,
+            crate::records::CourseFiltering::Raw,
+            deviation_policy,
+        )
+    }
+
+    /// Begins navigating `route` with an arrival-window advance policy and an
+    /// explicit course-reporting policy, replacing any active trip. The
+    /// initial instruction payload is dispatched; no deviation or phase
+    /// transitions exist yet.
+    ///
+    /// A route without traversable steps represents an already-arrived trip
+    /// (the reducer's own semantics), not a rejection.
+    pub fn start_trip_with_arrival_policy(
+        &self,
+        route: Route,
+        unit_system: crate::records::UnitSystem,
+        step_advance_policy: StepAdvancePolicy,
+        arrival_step_advance_policy: Option<StepAdvancePolicy>,
+        course_filtering: crate::records::CourseFiltering,
+        deviation_policy: DeviationPolicy,
+    ) -> Result<(), SdkError> {
+        self.start_navigation_with_policies(
+            route,
+            unit_system,
+            step_advance_policy,
+            arrival_step_advance_policy,
+            course_filtering,
+            deviation_policy,
+        )
+    }
+
+    /// The shared trip-start path behind both public start members.
+    fn start_navigation_with_policies(
+        &self,
+        route: Route,
+        unit_system: crate::records::UnitSystem,
+        step_advance_policy: StepAdvancePolicy,
+        arrival_step_advance_policy: Option<StepAdvancePolicy>,
+        course_filtering: crate::records::CourseFiltering,
+        deviation_policy: DeviationPolicy,
+    ) -> Result<(), SdkError> {
         let step_advance_condition = build_step_advance_condition(&step_advance_policy)?;
+        let arrival_step_advance_condition = match &arrival_step_advance_policy {
+            Some(policy) => Some(build_step_advance_condition(policy)?),
+            None => None,
+        };
         let deviation_detector = build_deviation_detector(&deviation_policy)?;
         let native_route = route.into_native_route_data()?;
         let native_unit_system = unit_system.to_native_unit_system();
@@ -461,15 +631,8 @@ impl Navigator {
                     route: native_route,
                     step_advance_condition,
                     deviation_detector,
-                    // The arrival-aware advance condition (Ferrostar's B5
-                    // semantics) is not yet an FFI-configurable policy: the
-                    // frozen UDL contract carries no parameter for it, and
-                    // `None` keeps the trip's ordinary condition end-to-end.
-                    arrival_step_advance_condition: None,
-                    // Raw course reporting preserves today's behavior; the
-                    // SnapToRoute policy (Ferrostar's B7) is internal-only
-                    // until its FFI surface is an agreed addition.
-                    course_filtering: rustic_maps_navigation::CourseFiltering::Raw,
+                    arrival_step_advance_condition,
+                    course_filtering: course_filtering.to_native_course_filtering(),
                 },
             ),
             "a StartTrip event always produces a session",
@@ -565,6 +728,18 @@ impl Navigator {
             let Some(trip) = active_trip.as_mut() else {
                 return;
             };
+            // The raw fix reaches the reducer only with an active trip, so the
+            // attached recorders observe exactly the fixes the trip consumed.
+            let attached_recorders = crate::panic_boundary::state_lock_guard(
+                &self.recordings,
+                "the navigation controller's recordings",
+            )
+            .iter()
+            .map(|attachment| attachment.recorder.clone())
+            .collect::<Vec<_>>();
+            for attached_recorder in attached_recorders {
+                attached_recorder.record_location_fix(&native_update);
+            }
             let previous_state = trip.session.state.clone();
             let session = crate::panic_boundary::required_invariant(
                 reduce_navigation_event(
