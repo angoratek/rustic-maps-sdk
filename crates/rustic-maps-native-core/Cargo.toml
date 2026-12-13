@@ -110,7 +110,7 @@ rustic-maps-web-bindings = { path = "../rustic-maps-web-bindings" }
 # see them. The crate exposes no safe JNI API, so the higher-level `jni`
 # crate would add nothing the shim uses.
 [target.'cfg(target_os = "android")'.dependencies]
-jni-sys = "0.3"
+jni-sys = "0.4"
 ndk-sys = "0.6"
 
 [build-dependencies]
