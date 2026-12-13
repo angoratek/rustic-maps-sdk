@@ -45,7 +45,7 @@
     }
   },
   "dependencies": {
-    "@ubjs/core": "0.31.0-6",
+    "@ubjs/core": "0.31.0-8",
     "@babel/runtime": "^7.29.15",
     "uniffi-bindgen-react-native": "0.31.0-6"
   },
