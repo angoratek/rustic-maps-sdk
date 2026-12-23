@@ -7,7 +7,7 @@
 // never embedded at build time.
 plugins {
     id("com.android.application") version "9.5.3"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.4.21"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.5.0"
 }
 
 // The repository root two levels above `platform/android`: the single sources
@@ -198,7 +198,7 @@ dependencies {
     androidTestImplementation("androidx.test:core:1.6.1")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     // The connected suite reads the Compose semantics tree (the removed
     // settings sections, the layers panel's scene home and the shared 40-unit
     // control diameter), so the androidTest source set needs the Compose test
